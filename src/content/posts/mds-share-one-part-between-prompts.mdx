@@ -57,7 +57,7 @@ You tag and publish a release.
 
 You still get three complete prompts, with the rule written out in each. That's the work of [Markdown Script](https://github.com/dean0x/markdown-script), a language I made for prompts. Its command is `mds`, and it writes normal `.md` files:
 
-```console title="mds 0.12.0, December 2026"
+```console title="mds 0.13.0, December 2026"
 $ mds build src --out-dir dist
 Compiled to dist/migrator.md
 Compiled to dist/release.md
@@ -93,7 +93,13 @@ None of these writes a prompt with a hole in it. The exit code isn't 0, so a CI 
 
 For a rule that must not get lost, take the form with `as`, from `reviewer.mds`. `shared.safety` can only come from one file, and two files with the same alias are an error. If you import the rule and forget to use it, `mds lint` reports an `unused-import`.
 
-The other two forms are shorter, because the name `safety` goes straight into the prompt. With the one in `release.mds`, a second `safety` from another file stops the build with `name collision: 'safety' is already defined`. With the one in `migrator.mds`, the last import wins without a warning. In both forms, a `@define safety` in the prompt itself wins too.
+The other two forms are shorter, because the name `safety` goes straight into the prompt. With the one in `release.mds`, the build stops if there's already a `safety` from another file: `name collision: 'safety' is already defined`. The one in `migrator.mds` replaces the `safety` that's already there, and `mds` prints a warning:
+
+```text title="Two files that both define safety"
+'safety' from "./_b.mds" (named.mds:2) replaces 'safety' from "./_a.mds" (named.mds:1). To keep both, import one file with `as`.
+```
+
+A `@define safety` below the import replaces it too, in both forms and with the same kind of warning. The build still writes the prompt and exits with 0. To stop a CI job there, run [`mds lint`](/posts/prompt-linting/), which exits with 1.
 
 ## When the prompts share more than a rule
 

@@ -23,6 +23,7 @@ Remove one variable and build the prompt. `envsubst` gives you half a sentence a
 | --- | --- | --- |
 | Old single braces, `{language}` | passes, and the braces reach the model | warning |
 | The same condition twice in one `@if` | passes, and the second text never appears | error |
+| `@import { safety }` from two different files | passes with a warning, and the last one wins | warning |
 | A wrong role, `@message sytem:` | passes | nothing |
 
 The last row is there because no check gets everything. A formatter needs care as well: in a prompt, most of the whitespace is part of the text. `mds fmt` compiles the file before and after, and saves it only if the result is the same. If a value is missing and the file can't compile, it compares the structure.
