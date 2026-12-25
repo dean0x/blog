@@ -1,0 +1,106 @@
+---
+title: "100 times the spend, 30 times the code, 9 times the finished work"
+date: 2026-12-25
+written: 2026-12-25
+theme: limits-and-cost
+related: [claude-code-pricing-what-a-task-costs, claude-code-agent-teams-cost, ai-code-review-bottleneck]
+seoTitle: "AI coding agent ROI: what one finished task costs"
+description: "Get the cost of one finished task from your own repo, with one command, one prompt and your AI bill. And a line for the 2027 budget that you can copy."
+kind: guide
+tags: [ai-agents, pricing, engineering]
+draft: false
+---
+
+Your AI bill is easy to find. What you got for it is harder to see, and neither tokens nor lines of code will tell you.
+
+Anthropic has [numbers about its own research](https://www.anthropic.com/research/ai-changing-ai-research) that show the gap. This is how much each one grew from January to October 2026:
+
+| | Measured for | Growth |
+| --- | --- | ---: |
+| Spend on AI agents | the median researcher | about 100 times |
+| Lines of code | each contributor, on average | about 30 times |
+| Completed work | each person, in the median line of work | about 9 times |
+
+If you plan 2027 with one of the first two rows, you pay for growth that the third one doesn't show. So count finished tasks, and what each one costs. You can do that today on your own repo, with the GitHub CLI, one prompt and your bill.
+
+## What "finished" means
+
+Anthropic counts a piece of work only if it was "finished and used", and if a person asked for it, worked on it or approved it. For a repo, that can be: merged, not reverted within 28 days, and not a repair of something you merged in the 28 days before.
+
+That last part matters. Siddhant Khare followed [84,589 merged pull requests](https://siddhantkhare.com/writing/what-happens-after-an-agent-pull-request-merges) in 200 public repos. Within 28 days, 13.7% of the ones from agents were reverted or had their own lines fixed, against 7.0% of the ones from people. Most of that gap was size. Only 0.2% were reverted, so nearly all the rework was in the fixes. Khare found them with rules. Two AI models then checked a sample, and only about half of the flagged ones had a real defect. So read the list of repairs before you trust its count.
+
+## Count your October
+
+Take a month that ended at least 28 days ago. On 25 December, that's October. For another month, change the dates in the command and in the prompt. The second date in step 2 is 28 days after the end of the month.
+
+This shows what kinds of pull requests you merged in it. If your default branch isn't `main`, change it here and in the prompt, or you get an empty list.
+
+```bash title="Merged in October, by the start of the title"
+gh pr list --state merged --base main --limit 1000 \
+  --search "merged:2026-10-01..2026-10-31" --json title \
+  --jq '.[].title | split("(")[0] | split(":")[0]' |
+  sort | uniq -c | sort -rn
+```
+
+That works if your titles start with `feat:` or `fix:`. If they don't, you get a list of titles. GitHub's search [stops at 1,000](https://docs.github.com/en/rest/search/search). If your counts add up to exactly that, run it for each half of the month.
+
+Releases aren't tasks, so take them off. The fixes need a closer look. A fix for a bug from two years ago is a finished task. A fix for something you merged last week is the rest of that task, and it shouldn't count again.
+
+Your agent can sort them. Bring your local `main` up to date, then paste this:
+
+```text title="Prompt" wrap
+Only read. Change no file, branch or pull request.
+
+1. List the pull requests that were merged into main from 2026-10-01 to 2026-10-31, with gh pr list and --limit 1000. Leave out releases and version bumps, also those of dependencies.
+2. List the ones from 2026-10-01 to 2026-11-28 the same way. If a list has exactly 1,000 entries, split the dates and list again. Go through each fix and each revert in it. Judge by the title, the labels and the description. It's a repair if it says that it fixes or reverts a pull request that was merged at most 28 days before it. A mention alone isn't enough. It's also a repair if at least half of the lines it changes or deletes were written by one such pull request. Use git blame on the commit before the fix. If it only adds lines, look at the lines around them, and mark the match as not sure. Skip docs and lock files.
+3. Finished = the list from step 1, without the repairs in it and without the pull requests that were reverted within 28 days. Take each one away only once.
+
+Show me a table of the repairs: the fix, what it repairs, the days between them, and why you matched them. Mark the matches you aren't sure of.
+Then give me three numbers: merged, repairs in October, finished.
+```
+
+A task that needed a repair still counts, once. The repair doesn't, but its cost stays in the bill. That way, rework makes a task more expensive, and it can't make your output look bigger.
+
+## Divide the whole bill
+
+Now take everything you spent on AI coding in that month, with the runs that never led to a merge, and divide it by the finished tasks. Where to find the sum:
+
+- **API:** the [Cost page](https://platform.claude.com/cost) of the Claude Console, or the billing page of your cloud. If your product uses the API too, take only the part for coding. In the Console, Claude Code [can have its own workspace](https://code.claude.com/docs/en/costs).
+- **Team or Enterprise plan:** the seats on your invoice, plus the [spend report](https://support.claude.com/en/articles/12883420-view-usage-analytics-for-team-and-enterprise-plans). An owner has to export it, it goes back 90 days, and it lists Chat and Cowork too, so filter by product.
+- **Your own subscription:** the price of the plan, plus any usage credits.
+- **At list prices:** [`ccusage monthly`](https://ccusage.com/guide/monthly-reports) adds up the logs on your disk. Claude Code [deletes those after 30 days](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) by default, so for October it's probably too late, and the sum would be too small. Save the report at the end of each month from now on.
+
+List prices and your real bill can be far apart, so pick one and stay with it.
+
+Keep big and small tasks apart if you can. In our own work, the median small task costs [about $8 at API prices](/posts/claude-code-pricing-what-a-task-costs/), and a full one, with a plan, a build, a review and the fixes, about $84. The full one also changes eleven times as many lines. If you do more of those next year, your cost per task goes up, and nothing has gone wrong.
+
+Our numbers stop at the merge, so a later repair isn't in them. And for a budget, use your average and not a median. A quarter of our full tasks cost more than $151, and a median hides that.
+
+## The lines for the budget
+
+```text title="Copy this and fill it in"
+Month: ____            Prices: list / what we paid
+Finished tasks: ____   (merged, not reverted in 28 days, repairs not counted)
+Repairs: ____ of ____ merged pull requests
+AI cost per finished task:      $____   (whole AI bill / finished tasks)
+People cost per finished task:  $____   (salaries / finished tasks)
+2027: ____ finished tasks a month x $____ AI cost = $____ a month
+```
+
+Don't leave out the people. Jellyfish, which sells this kind of measurement, looked at its own data [from September 2025 to November 2026](https://jellyfishresearch.substack.com/p/tokens-are-the-cheap-part). The AI spend for each merged pull request went up 45 times. With salaries included, the cost of one fell by 41%, because each engineer merged more of them. In November, AI was $18 of it, or 2.5%. That's with engineers at $150,000 a year and AI at list prices.
+
+So a higher AI cost per task isn't a reason to cut on its own. If both costs go up together, you have something to look for.
+
+## What the count can't see
+
+It doesn't know if a feature was worth building. It also misses the work that never becomes a pull request, like research, planning or a prototype that you throw away on purpose.
+
+Use it for a team. For one person, token spend doesn't tell you much either. At JetBrains, [404 engineers were followed for five weeks](https://arxiv.org/abs/2611.13396). When one of them spent twice as many tokens in a week, there were only about 10% more commits. The authors say that spend shows how much someone uses agents, and not what the work is worth.
+
+## What 100, 30 and 9 mean together
+
+They don't mean that 91% was wasted. Divide 100 by 9, and a finished piece of work took about 11 times the spend. That's more finished work, at a higher price for each piece, and it can still be worth it for Anthropic.
+
+The 11 is rough. The three numbers cover different groups of people. The 100 is at list prices, which isn't what Anthropic pays. Some internal models have no price, so it could be anything from 60 to 350, and that alone turns the 11 into anything from 7 to 39. The 9 is a middle value too: half of the lines of work grew between 3 and 25 times. It comes from Claude agents that read internal channels, and Anthropic calls such estimates approximate. In its own logs, merged code changes per author grew about 16 times.
+
+Your own number has fewer of these problems, because the bill and the pull requests are both yours. Start with the command for October. From 29 December, you can do November too.

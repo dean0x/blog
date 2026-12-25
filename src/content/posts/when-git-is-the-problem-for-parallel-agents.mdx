@@ -1,0 +1,117 @@
+---
+title: "A few dozen agents: when git is your problem, and when it isn't"
+date: 2026-12-25
+written: 2026-12-25
+theme: agents-together
+related: [parallel-agents-one-test-suite-at-a-time, ai-code-review-bottleneck, run-several-claude-code-sessions]
+checkAgain: 2027-03-25
+seoTitle: "Git with many AI agents: is it really the slow part?"
+description: "Three checks for your own repo show if your parallel coding agents wait for git, for the tests or for something else, and what to fix first."
+kind: guide
+tags: [git, ai-agents, github, worktrees]
+draft: false
+---
+
+Anthropic [replaced git](https://www.anthropic.com/research/redesigning-source-control) for its main repository this year, and OpenAI built [a new git server](https://openai.com/index/scaling-git-at-openai). Both did it because of the amount of work that comes from their agents. If you run coding agents in parallel too, that can sound like your next problem.
+
+It probably isn't. Three checks show you today whether your agents wait for git, for the tests or for something else. Two of them need a repo on GitHub and the GitHub CLI. None of them changes your code or anything on GitHub.
+
+## Count the busiest minute
+
+GitHub keeps a list of every branch update. This fetches the last month of it, then prints the five busiest minutes, first for pushes and then for merges:
+
+```bash title="In your repo"
+gh api --paginate "repos/{owner}/{repo}/activity?time_period=month&per_page=100" \
+  --jq '.[] | [.timestamp[:16], .activity_type] | @tsv' > /tmp/activity.tsv
+grep -v -e merge -e deletion /tmp/activity.tsv | cut -f1 | sort | uniq -c | sort -rn | head -5
+grep merge /tmp/activity.tsv | cut -f1 | sort | uniq -c | sort -rn | head -5
+```
+
+Leave `{owner}/{repo}` as it is, because `gh` fills it in. If one push updates three branches, it counts as three. With a merge queue, GitHub's own `gh-readonly-queue` branches count too.
+
+[GitHub recommends](https://docs.github.com/en/repositories/creating-and-managing-repositories/repository-limits) at most 6 pushes and 1 merged pull request per minute, for the whole repository. Those are recommendations. Above them the risk goes up that git and the website get slow, or that GitHub throttles you. But nothing on that page says that a seventh push is refused.
+
+Here's what the command found in two repos:
+
+| | Busiest minute | Minutes with more than 6 pushes |
+| --- | ---: | ---: |
+| [skim](https://github.com/dean0x/skim), a tool of mine, one month | 8 pushes | 1 |
+| [Next.js](https://github.com/vercel/next.js), one week | 10 pushes | 11 |
+
+A short peak like that is no reason to change anything. GitHub doesn't say how long is too long. As a rule of thumb, start to look closer when you're over six a minute for hours.
+
+## Time git while the agents work
+
+Run this at your busiest moment, and not on a quiet morning:
+
+```bash
+time git fetch
+time git --no-optional-locks status
+git count-objects -vH
+```
+
+In the first of the two repos, a fetch with nothing new took 0.4 seconds and the status less than a tenth of a second. `size-pack` in the last output is roughly what your history weighs, and an older checkout can show more than a fresh clone. A fresh clone there has 29 MB, and GitHub recommends staying under 10 GB.
+
+If your fetch takes longer than your tests, git is the slow part. Otherwise, look at the pull requests.
+
+## See what the pull requests wait for
+
+This compares two times for the 20 newest pull requests that are already merged: how long each one was open, and how long the last round of checks took. The list goes by the opening date, so one that waited for weeks can be missing.
+
+```bash
+gh pr list --state merged --limit 20 \
+  --json number,createdAt,mergedAt,statusCheckRollup --jq '
+  .[] | [.statusCheckRollup[]? | select(.completedAt > "2000")] as $c
+  | [.number,
+     (.mergedAt|fromdate) - (.createdAt|fromdate),
+     (if $c == [] then 0 else
+       ($c|map(.completedAt|fromdate)|max) - ($c|map(.startedAt|fromdate)|min)
+      end)]
+  | "#\(.[0])  open \(.[1]/60|floor) min  checks \(.[2]/60|floor) min"'
+```
+
+```text title="The first repo again, 4 of the 20 lines"
+#782  open 15 min  checks 14 min
+#781  open 35 min  checks 8 min
+#776  open 186 min  checks 16 min
+#769  open 246 min  checks 18 min
+```
+
+In the first line, nearly all of the time is the checks. In the last one, they're 18 minutes out of four hours. The rest is earlier rounds, fixes, or waiting for somebody to decide. If the checks column shows hours, look for a check that waits for a person, such as a code owner check. A faster git doesn't shorten any of that by much.
+
+At many companies, that wait has grown. In a [working paper](https://fion.ac/jellyfish.pdf) from December, so without peer review, two Harvard economists looked at 655 firms. A year after a firm adopted coding agents, the time from submitting a pull request to its merge was up by 56%, or about two days. If your list looks like that, start with [the review](/posts/ai-code-review-bottleneck/).
+
+Then see which files several open pull requests change at once:
+
+```bash
+gh pr list --limit 100 --json number,files --jq '
+  [.[] | .number as $n | .files[] | {path, n: $n}]
+  | group_by(.path)[] | select(length > 1)
+  | "\(length)  \(.[0].path)  \(map("#\(.n)") | join(" "))"' | sort -rn | head
+```
+
+In Next.js, 11 of the 100 newest open pull requests changed `router-server.ts` on December 25. Ten of them come from two people, and seven build on another branch, so somebody planned that order. If yours come from agents that don't know about each other, each merge can force the others to rebase and test again. Give the tasks that meet in one file to one agent, or do them one after the other.
+
+## Do this before you change a tool
+
+From the cheapest to the one that needs a talk with your team:
+
+1. **One worktree for each agent.** If you see `index.lock': File exists`, two git commands met in the same folder, or one of them crashed there. Every worktree has an index of its own, so a lock in one doesn't stop a `git add` in another. In Claude Code, that's `claude --worktree <name>`. The fetched branches are shared, so one `git fetch` is enough for all of them.
+2. **Update git.** In [Git 2.98](https://blog.github.com/open-source/git/highlights-from-git-2-98/), from December 21, `git status` holds that lock only while it writes, and no longer while it looks through your files. With an older version, set `GIT_OPTIONAL_LOCKS=0` for status bars and scripts that call it all the time.
+3. **Download less in CI.** Search your workflows for `fetch-depth: 0`. It gets the whole history for every job, and [the default](https://github.com/actions/checkout) is one commit. Keep it only where a job reads the history.
+4. **Push when the tests pass**, and not after every commit. Put that line into your `CLAUDE.md` or `AGENTS.md`. It saves CI runs too.
+5. **Relax one merge rule.** If you use a merge queue, GitHub recommends turning off "require this branch to be up to date before merging". The queue already tests each change against the newest state.
+
+## When it really is git
+
+Anthropic merged [more than 30,000 changes a day](https://www.anthropic.com/research/redesigning-source-control) in September. That's about 21 a minute, around the clock, into a main branch with almost 100 GB of history. By its own account, its system is "by no means a suitable replacement for git for general use".
+
+OpenAI kept git, and its engineers and agents work with it as before. It's the server behind it that's new. Before that, OpenAI says, [reliability was at times below 90%](https://openai.com/index/scaling-git-at-openai).
+
+Size alone doesn't force you there. An engineer at Databricks [writes](https://typesanitizer.com/blog/scion.html) that fewer than 10 git mirrors, which are extra copies for reading, are enough for the CI there. Anthropic had several hundred, for a repo that the engineer puts in roughly the same order of magnitude.
+
+The simplest line comes from [a Google slide](https://hosted-files.sched.co/ossjapan2026/f6/How%20an%20Open-Source%20Project%20Helped%20Shield%20Google%20from%20the%20Impact%20of%20Coding%20Agents%20at%20Scale.pdf) of December 9: "A few dozen agents on one laptop with traditional VCS works ok. Swarms across many machines break it." The slide shows no measurement for that. The same talk presents JJ Server for the swarms, an early open-source prototype and "not a supported Google product". It also says that every team with coding agents is about to get there. Anthropic also expects more teams to have this problem within a year.
+
+If you're on GitHub, part of the answer is on its way to you. GitHub is [replacing its git storage](https://blog.github.com/engineering/architecture-optimization/inside-githubs-new-git-storage-architecture/) with one made for thousands of pushes per second, and plans a wider release early next year.
+
+So the rule of thumb is: look for another tool when you're over 6 pushes a minute for hours, or a fetch takes minutes, and the five steps didn't help. Until then, save the first command as a script and run it again when you double the number of agents.

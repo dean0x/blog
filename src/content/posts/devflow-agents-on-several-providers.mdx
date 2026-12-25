@@ -61,7 +61,7 @@ You don't need any of this to choose between Opus, Sonnet and Haiku. [That works
 
 ## Who sees what
 
-An agent sends its whole conversation to its provider: its instructions, the files it reads, the results of its commands. A reviewer on `sol` shows OpenAI your diff, and the code around it.
+An agent sends its whole conversation to its provider: its instructions, the files it reads, the results of its commands. With Codex and Kimi, that includes pictures. A reviewer on `sol` shows OpenAI your diff, and the code around it.
 
 One case is easy to miss. If you've picked a model for an agent and you aren't signed in at that provider, the choice waits. Sign in later, for some other reason, and devflow can switch it on by itself, and your code goes there from then on. `npx devflow-kit agents --list` shows every choice that's saved, the waiting ones included.
 
@@ -87,7 +87,7 @@ The substitute can be a model from Codex or Kimi, up to three in a row, and it r
 
 ## What gets lost, and what it costs
 
-The models don't all take what Claude takes. With the relay that devflow installs today, Codex doesn't get to see images that come out of a tool, and Grok Build refuses images and documents. If your reviewer has to look at screenshots, leave it on Claude.
+The models don't all take what Claude takes. With the relay that devflow installs today, Codex and Kimi get pictures too, but Grok Build refuses images and documents. If your reviewer has to look at screenshots, don't put it on Grok Build.
 
 Grok Build is also the slow starter, because the relay runs its command-line program `agent` for each request. A new conversation takes about 6 to 9 seconds until the first word. For this you need `agent`, from the install script at [cursor.com/install](https://cursor.com/install), and not Grok Build's newer program `grok`. The relay was only checked with `agent`, on a Mac.
 

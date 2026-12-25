@@ -140,6 +140,19 @@ export const titleNodes = (title: string): ElementContent[] => {
 const wholeNames = (nodes: readonly ElementContent[]): ElementContent[] =>
   nodes.flatMap((node) => (node.type === 'text' ? partNodes(promptParts(node.value)) : isElement(node) ? [{ ...node, children: wholeNames(node.children) }] : [node]));
 
+/** The sign of a changed line, its indentation and the start of its text stay together. A line could break after the indentation, and then the sign stands alone. */
+const withSign = (line: Element): Element => {
+  const [sign, start, next, ...rest] = line.children;
+  if (!sign || !isElement(sign) || start?.type !== 'text') return line;
+  const [, indent, first = ''] = /^(\s+)(\S?)/u.exec(start.value) ?? [];
+  if (!indent || (!first && !next)) return line;
+  const after = start.value.slice(indent.length + first.length);
+  const children = first
+    ? [element('span', { class: 'start' }, [text(indent + first)]), ...(after ? [text(after)] : []), ...(next ? [next] : [])]
+    : [element('span', { class: 'start' }, [text(indent), ...(next ? [next] : [])])];
+  return { ...line, children: [sign, ...children, ...rest] };
+};
+
 const copyButton = (): Element =>
   element('button', { type: 'button', class: 'copy', 'aria-label': 'Copy code' }, [element('span', { class: 'copy-icon' }, [])]);
 
@@ -168,7 +181,8 @@ export const codeTransformer: ShikiTransformer = {
       const children = line.children.map((node) => (isElement(node) && !node.properties['class'] ? text(plainText(node)) : node));
       return element('span', { class: lineClass(line, index + 1, lang, fence) }, children);
     });
-    code.children = wrapped ? wholeNames(lines) : lines;
+    const whole = wrapped ? wholeNames(lines) : lines;
+    code.children = lang === 'diff' ? whole.map((line) => (isElement(line) ? withSign(line) : line)) : whole;
     pre.properties = { tabindex: '0', 'data-lang': lang };
 
     const kind = terminal ? 'code term' : fence.numbered && code.children.length > 1 ? 'code num' : 'code';

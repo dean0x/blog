@@ -129,6 +129,14 @@ test('the lines of a diff break, and other code keeps its long lines', async () 
   assert.match(await draw('text'), /<figure class="code num">/);
 });
 
+test('the sign of a changed line stays with the start of its text', async () => {
+  const html = await codeToHtml('-  expect(total).toBe(30.5);\n+  --dry-run\n+  a\n+Text', { lang: 'diff', theme: codeTheme, transformers: [codeTransformer] });
+  assert.match(html, /<span class="start">  e<\/span>xpect\(total\)/);
+  assert.match(html, /<span class="start">  <span class="whole">--dry-run<\/span><\/span>/);
+  assert.match(html, /<span class="start">  a<\/span><\/span>/);
+  assert.match(html, /<\/span>Text<\/span>/);
+});
+
 /** The parts of a title that keep their letters. */
 const exact = (title: string): readonly string[] => {
   const textOf = (node: ElementContent): string => (node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(textOf).join('') : '');
