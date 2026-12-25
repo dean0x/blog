@@ -194,7 +194,7 @@ test('releases show on the time line and on the page of their project, drafts do
   const all = read('releases/index.html');
   const versions = [...all.matchAll(/projects\/skim\/#v([\d.]+)"/g)].map(([, version]) => version);
   assert.deepEqual(versions, ['11.0.0', '1.10.0']);
-  assert.ok(!all.includes('mdscript 0.1.0'));
+  assert.ok(!/Markdown Script<\/span> 0\.1\.0/.test(all));
   assert.ok(!read('projects/mds/index.html').includes('0.1.0'));
   const project = read('projects/skim/index.html');
   assert.match(project, /id="v1\.10\.0"/);

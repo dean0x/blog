@@ -6,7 +6,7 @@ import { site } from '../site.config.ts';
 
 interface Named {
   readonly name: string;
-  /** One or two sentences without the name in front, for the About page and for search results. */
+  /** One to three sentences without the name in front, for the About page and for search results. */
   readonly summary: string;
 }
 
@@ -30,65 +30,65 @@ const entries = {
     name: 'devflow',
     repository: github('devflow'),
     language: 'TypeScript',
-    summary: 'is a toolkit for Claude Code. It takes a change through plan, build, review and pull request.',
+    summary: 'powers your enterprise-grade dark factory. The state-of-the-art meta harness for Claude Code, with quality and compliance built in. It knows your code better after every iteration, learns from its mistakes and remembers.',
   },
   skim: {
     name: 'skim',
     repository: github('skim'),
     language: 'Rust',
-    summary: 'is a context optimization engine. It shows coding agents the structure of code and prose in place of the full text.',
+    summary: 'shows your agents the shape of a whole codebase at a fraction of the tokens. By far the most advanced context optimization engine: code, search, call graphs, command output and git history.',
   },
   mds: {
-    name: 'mdscript',
+    name: 'Markdown Script',
     repository: github('markdown-script'),
     language: 'Rust',
-    summary: 'is a template language for prompts, rules and skills. It compiles to clean Markdown.',
+    summary: 'turns plain English into a programming language. The evolution of Markdown: prompts you can compose, compile and maintain like software.',
   },
   subswitch: {
     name: 'subswitch',
     repository: github('subswitch'),
     language: 'TypeScript',
-    summary: 'is a local relay for Claude Code. It sends a subagent to the model you name, at OpenAI, Kimi or Cursor for example, on the subscriptions you have.',
+    summary: 'puts Codex, Kimi, Grok, Devin, Antigravity and GLM on your Claude Code team. The most powerful model router, on the subscriptions you already pay for.',
   },
   tokenmeter: {
     name: 'tokenmeter',
     repository: github('tokenmeter'),
     language: 'TypeScript',
-    summary: 'counts the tokens of Claude Code and Codex on your own machine. It shows how much of your limits you used and gives a forecast.',
+    summary: 'lets your agents estimate the cost of a job before they start it. The smartest token analytics for coding agents: where your limits stand, what each task used, and where your week will end.',
   },
   townhall: {
     name: 'townhall',
     repository: github('townhall'),
     language: 'TypeScript',
-    summary: 'is a command line tool for structured debates between agents. It stores each argument by its content, the way Git does.',
+    summary: 'sets the protocol for agents that argue, vote and agree. The toughest debate floor for AI today, and the road to one protocol for whole swarms.',
   },
   factory: {
     name: 'factory',
     repository: github('factory'),
     language: 'TypeScript',
-    summary: 'runs many Claude Code sessions as one team. A coordinator gives work to the workers, and each worker has its own copy of the project.',
+    summary: 'runs a whole team of agents from one conversation. The most efficient way to run your factory: one lead hands out the work, and one command shows it the whole team for almost no tokens.',
   },
   archive: {
     name: 'archive',
     repository: github('archive'),
     language: 'TypeScript',
-    summary: 'keeps your Claude Code sessions on your own machine, with secrets redacted. You and your agents can search them later.',
+    summary: 'gives Claude Code a memory that lasts. Every session of your project, with its fixes and its lessons, stays on your machine, searchable and ready for the next one.',
   },
   curation: {
     name: 'curation',
     repository: github('archive'),
     language: 'JavaScript',
-    summary: 'is a library that keeps what a project learned from its agent sessions. The archive command has it built in.',
+    summary: 'teaches Claude Code your project from its own sessions. Built into archive: a correction you repeat becomes a lesson that the next session starts with.',
   },
   mesh: {
     name: 'mesh',
     stage: 'early',
-    summary: 'lets Claude Code and Codex sessions on one Mac write to each other and wake each other.',
+    summary: 'unlocks peer-to-peer communication between agents, across machines and networks. Create self-evolving swarms.',
   },
   decided: {
     name: 'decided',
     stage: 'early',
-    summary: 'keeps a log of the decisions that you make with your agents: the question, the options, your answer and your reason.',
+    summary: 'hands every agent your judgment. Decide once, and they all know what you chose and why.',
   },
 } as const satisfies Readonly<Record<string, Released | Early>>;
 
