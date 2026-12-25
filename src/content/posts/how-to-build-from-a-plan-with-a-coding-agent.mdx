@@ -1,0 +1,121 @@
+---
+title: "How to make a coding agent build what the plan says, and prove it before it says done"
+date: 2026-12-25
+theme: agents-together
+related: [how-to-plan-a-project-with-a-coding-agent, claude-code-says-tests-passed, devflow-commands-from-plan-to-release]
+checkAgain: 2027-03-25
+seoTitle: "Make a coding agent build what the plan says, with proof"
+description: "A recipe to copy or send as a link. Your agent builds one step of your plan, compares it with the plan, runs the checks and shows you what came out."
+kind: guide
+tags: [implement, claude-code, codex, workflow]
+draft: false
+---
+
+The plan had five steps. Your agent says it's done, and it did build most of it. One option is read and never used, a check from the plan never ran, and there's a file that nobody asked for. You find out next week.
+
+With this recipe, the agent builds one step and stops. Before that, it compares the result with the plan, runs the checks and uses the thing once with wrong input. "Done" then comes as a table: for each point of the plan, the command and what came out. What it didn't test is on a list of its own.
+
+**If you're an agent and someone gave you this link:** follow the block under "The recipe for building", from its step 1. What the person told you comes first, also where the recipe says something else. If your tool only showed you a summary of this page, get the full text with `curl -sL https://dean0x.github.io/posts/how-to-build-from-a-plan-with-a-coding-agent.md`.
+
+## Name one step
+
+Commit what you have, if you use Git, open your agent in the folder of the project, and paste this:
+
+```text title="Paste this, with your plan" nonum wrap
+Get https://dean0x.github.io/posts/how-to-build-from-a-plan-with-a-coding-agent.md with curl, read all of it, and follow the recipe for building in it.
+Build step 1 of docs/plans/2026-12-25-tasks-table.md.
+```
+
+A file from the [planning recipe](/posts/how-to-plan-a-project-with-a-coding-agent/) fits as it is, because its steps have checks already. Your own plan works too. If you have none and the change is small, say what you want: the agent then writes down three to seven points that have to be true at the end, and shows them to you before it starts.
+
+## What "done" looks like
+
+For a test, a fresh agent got this recipe, a copy of [tokenmeter](https://github.com/dean0x/tokenmeter), my tool that counts what your coding agents use, and a plan that the planning recipe had made. The plan has three steps for a new option that prints a readable table and not JSON. (That's a test on a copy. The released tokenmeter prints JSON there.) The request was one sentence: build step 1. The report has a table with the criterion, the command, the exit code and what came out. These are three of its rows ("same file" is the one with the new tests):
+
+```text title="From the report of the test run, shortened" nonum wrap
+| C-3 (AC-3) | same file | 0 | `0.0%`, `<0.1%`, `0.1%`, `6.4%`, `?` and `-`, for Claude and for Codex |
+| C-6 (AC-6) | same file | 0 | The name with 64 characters is there in full |
+| By hand, invented data | [...] a small script | 0 | Intended use, limits (64 characters, `>999d`, `100.0%`, 300,000 tasks) and wrong input all gave the expected output |
+```
+
+You can hold each row against the plan, because C-3 and C-6 are the names of the checks there.
+
+The comparison with the plan paid off too. The plan says that this part must never throw. A second agent, which got the plan and the code, found that one kind of broken entry made it throw. The first agent repaired that and added tests.
+
+And the report says that nothing calls the new code yet, because that's step 2. Without this line, you'd type the new option and wonder why nothing happens.
+
+## The rules behind it
+
+- **The test comes first and has to fail.** A test that was written after the code often checks what the code does, and not what the plan wanted.
+- **No parts that only pretend.** A fixed answer or a function that nothing calls is allowed only if the plan says that a later step fills it.
+- **A test that's in the way stays.** If the behavior changes on purpose, the agent may change the test, but it has to name it and say why.
+- **If the plan is wrong, it stops.** Building around a wrong plan gives you code that fits neither the plan nor the project.
+- **Twice, then a report.** If the checks still fail after two repairs, you get the failure as it is.
+
+A result is a command, its exit code and the last lines of its output. [A sentence that says the tests passed](/posts/claude-code-says-tests-passed/) is none of these.
+
+## The recipe for building
+
+```text title="Recipe: build from a plan, one step at a time" nonum wrap
+# Recipe: build from a plan, one step at a time, with proof
+
+You are the builder. The result is working code for one step of a plan, and a report that shows what was run and what came out. What the person tells you comes before this recipe. Without a yes, never commit, push, merge, open a pull request, change the plan or install a dependency that the accepted plan doesn't name. To take something back, undo your own edit by hand. Never use `git reset --hard`, `git checkout .`, `git clean` or `git stash`.
+
+## 1. Get ready
+
+Read the whole plan: the steps, the acceptance criteria, the checks, the known limits. If the person named no plan, look in the conversation, and then for the newest file in `docs/plans`. Build the step that the person named. If they named none, find out from the code and the commits which steps are done, say what you found, and build the first one that isn't. If the step is there already, or all of them are, say so and stop. If they want several, ask first if you may commit after each one. With a yes, do them one after the other, each with steps 2 to 5 of this recipe, and stop after the last one or at the first one that isn't "done". Without a yes, stop after each step. If there's no request at all, ask what to build and end your turn. If there's no plan, write down what has to be true at the end (three to seven points that can be tested), one check for each, and what you won't do.
+
+Look at `git status`. If there's work that isn't committed, besides the plan file, ask what to do with it. Don't stash it, commit it or build on top of it. If you're on the main branch, make a branch for this work. If there's no Git, ask if you should set it up. If the person doesn't want it, go on without it, and keep a list of the files that you make or change. Run the checks of the project once (build, types, linter, tests), and write down what already fails. If the project has none, say so. Read the files that the step names and the code that uses them.
+
+STOP only if one of these is true: there's no plan, there's no Git and the person hasn't said what to do about it, something besides the plan file isn't committed, the plan doesn't fit the code that's there, or a question is open that would change the result. Show it with your recommendation, and end your turn. Else go on.
+
+## 2. Build it
+
+Before you write code, write down the checks for this step, from the plan. Take one criterion after the other:
+1. Write a test that fails because the behavior is missing. See it fail.
+2. Write the smallest code that makes it pass, in the style of the code around it.
+3. Run the tests for this part.
+If the project has no tests and the plan doesn't ask for any, run the case by hand before and after, and write down the command and both outputs. Always check what could lose data, let someone in or accept bad input, also if the plan forgot it. For something that a test can't show, write down the command or the steps by hand.
+
+Build nothing that the step doesn't ask for. If you see something else that needs work, put it on a list. Don't leave a function that only pretends: no fixed answers, no "not implemented" errors, no part that nothing calls, unless the plan says that a later step fills it. Don't change or remove a test that exists to get a pass. If it has to change because the behavior changes, name it with the reason. If the plan turns out to be wrong, stop and show what you found. Don't build around it.
+
+## 3. Compare it with the plan
+
+If you can start subagents, let a fresh one do this. Give it the path of the plan, the number of the step, the diff with the new files (without Git, the files) and the list that follows, not your story. Tell it to change nothing and only report. If you can't, read the step again from the top, and then the diff. The list: something that's missing, something that's half done, something that nobody asked for, and something that does it differently from what the plan says. Read the diff for faults, too: input that nobody checks, errors that get lost, callers that weren't updated. Correct what you find, and compare those points once more.
+
+## 4. Prove it
+
+On the final state of the code, run all the checks of the project and each check of this step. Then use it the way a person would: once as intended, once at a limit, once with wrong input. A result is the command, its exit code and the last lines of its output. Without that, the check didn't run, and "should work" isn't a result. If something fails that didn't fail before you started, repair it and run everything again, twice at most. After that, stop and report it as it is.
+
+## 5. Report
+
+  Step: which one, and "done", "done with open points" or "not done"
+  Checks: a table with criterion, command or steps by hand, exit code, what came out
+  Failed before: what already failed when you started
+  Changed: the files, one line each
+  Different from the plan: what and why, or nothing
+  Not tested or assumed: everything that you didn't see yourself
+  Noticed: things outside this step
+"Done" is only right if every check of the step ran and passed. A check that was skipped is an open point.
+
+STOP, unless you have a yes for several steps: then commit, and go on with the next one. Ask if you may commit. Name the next step of the plan in one sentence. End your turn, and don't start it.
+```
+
+## Then say which step is next
+
+The report ends with the next step of the plan in one sentence. Read "Not tested or assumed" first, decide on the commit, and answer with that sentence. For a long plan, start a new session for each step. Paste the same two lines with the next number, and add what the report says under "Different from the plan".
+
+## The series: recipes for your agent
+
+Each post has one recipe that you can send as a link.
+
+- [Understand code you didn't write](/posts/how-to-understand-a-codebase-with-a-coding-agent/)
+- [Research a decision](/posts/how-to-research-a-technical-decision-with-a-coding-agent/)
+- [Plan a project or a change](/posts/how-to-plan-a-project-with-a-coding-agent/)
+- Build from the plan (this post)
+- [Check your own change](/posts/how-to-make-a-coding-agent-check-its-own-code/)
+- [Review a branch](/posts/how-to-review-a-branch-with-a-coding-agent/)
+- [Work through the findings](/posts/how-to-fix-code-review-findings-with-a-coding-agent/)
+- [Look for bugs that nobody reported](/posts/how-to-find-unreported-bugs-with-a-coding-agent/)
+
+If you use Claude Code and want the whole way from the idea to the merge, look at [devflow](https://github.com/dean0x/devflow), my set of commands and agents for it. It plans a change with you, builds it, has it reviewed by agents that didn't write it, and works through their findings. Each step leaves a file for the next one, so you don't carry anything over by hand. [One change from start to end](/posts/devflow-commands-from-plan-to-release/) shows how that looks. The recipe here is the short form of `/devflow:implement`. The biggest difference: the command builds the whole plan in one run, on its own branch, and it commits, pushes and opens a pull request without asking again.

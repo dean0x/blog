@@ -138,6 +138,10 @@ Each post has one recipe that you can send as a link.
 - [Understand code you didn't write](/posts/how-to-understand-a-codebase-with-a-coding-agent/)
 - [Research a decision](/posts/how-to-research-a-technical-decision-with-a-coding-agent/)
 - [Plan a project or a change](/posts/how-to-plan-a-project-with-a-coding-agent/)
+- [Build from the plan](/posts/how-to-build-from-a-plan-with-a-coding-agent/)
+- [Check your own change](/posts/how-to-make-a-coding-agent-check-its-own-code/)
 - Review a branch (this post)
+- [Work through the findings](/posts/how-to-fix-code-review-findings-with-a-coding-agent/)
+- [Look for bugs that nobody reported](/posts/how-to-find-unreported-bugs-with-a-coding-agent/)
 
 If you use Claude Code and want the whole way from the idea to the merge, look at [devflow](https://github.com/dean0x/devflow), my set of commands and agents for it. It plans a change with you, builds it, has it reviewed by agents that didn't write it, and works through their findings. Each step leaves a file for the next one, so you don't carry anything over by hand. [One change from start to end](/posts/devflow-commands-from-plan-to-release/) shows how that looks. The recipe here is the short form of `/devflow:code-review`. The biggest difference: [the command](/posts/devflow-code-review-many-angles/) wants a pull request, so it commits and pushes your branch first and opens one.

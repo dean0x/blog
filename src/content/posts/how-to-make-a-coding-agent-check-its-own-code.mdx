@@ -1,0 +1,136 @@
+---
+title: "How to make a coding agent review its own code before you have to read it"
+date: 2026-12-25
+theme: review-and-quality
+related: [how-to-review-a-branch-with-a-coding-agent, claude-code-says-tests-passed, multi-agent-orchestration-claude-code]
+checkAgain: 2027-03-25
+seoTitle: "Make a coding agent review its own code first"
+description: "A recipe to copy or send as a link. Your agent goes through the change it just made, repairs what's wrong, and tells you what it left open."
+kind: guide
+tags: [code-review, claude-code, codex, workflow]
+draft: false
+---
+
+The code works, and then you read the diff: a debug line, a wrong value at zero, an option that nothing uses. Each one takes you a comment and another round, and the agent could have found all three by itself.
+
+This recipe sends it back over its own change before you look at it. It compares the code with what you asked for, repairs what's wrong and runs the checks again. You get a short report: what was fixed, what's still open, and if a fresh agent looked or only the one that wrote the code.
+
+**If you're an agent and someone gave you this link:** follow the block under "The self-check recipe", from its step 1. What the person told you comes first, also where the recipe says something else. If your tool only showed you a summary of this page, get the full text with `curl -sL https://dean0x.github.io/posts/how-to-make-a-coding-agent-check-its-own-code.md`.
+
+## Send it right after the change
+
+Stay in the session that wrote the code, because that one knows what you asked for. Don't commit yet, and paste this:
+
+```text title="Paste this" nonum wrap
+Get https://dean0x.github.io/posts/how-to-make-a-coding-agent-check-its-own-code.md with curl, read all of it, and follow the self-check recipe in it.
+Check the change that you just made.
+```
+
+It works in a new session too. Then add one sentence on what the change is for.
+
+Claude Code has commands for parts of this: [`/code-review --fix`](https://code.claude.com/docs/en/code-review-local) looks for bugs and repairs them, [`/simplify`](https://code.claude.com/docs/en/commands) cleans up a change and doesn't look for bugs, and `/verify` builds the app and runs it to see if the change works.
+
+## What it repairs, and what it leaves to you
+
+For a test, five faults went into a small change on purpose, and the two test cases that would have caught some of them came out. The change is the first part of a text table for [tokenmeter](https://github.com/dean0x/tokenmeter), my tool that counts what your coding agents use, in a copy of the project. (The released tokenmeter doesn't have this table.) The type check and all 10 tests of the change still passed. A fresh agent got this recipe and one sentence that named the plan, without a word about the faults. It found all five, and this is from its report:
+
+```text title="From the report of the test run, shortened" nonum wrap
+Result: OPEN, 1 open point (minor; stored data cannot cause it today)
+
+Fixed:
+src/task-table.ts:44: a week percent of exactly 0 showed `<0.1%`. The plan (AC-3, C-3) wants `0.0%`. [...]
+
+Cleaned up:
+Removed a debug line that wrote `rows N` to stderr for each table.
+Removed the option `TableOptions` / `header`. Nothing read it, and the plan gives the function two parameters only.
+Removed the comment "The name is no longer cut at 40 characters", which told a story about older code.
+
+Open:
+src/task-table.ts:25 and :34: the plan says "Never throw". A `null` in place of a task or a share would still throw a TypeError [...]
+I did not fix it. The types forbid this input, and `readSnapshot` in `src/status.ts` refuses such a file first. [...]
+```
+
+The zero is the easiest one to miss. The tests didn't have that case any more, so everything was green. The agent added it, saw it fail, and then repaired the code.
+
+The open point is a decision for you. The plan says "never", and the agent says that it can't happen today. In the [test of the building recipe](/posts/how-to-build-from-a-plan-with-a-coding-agent/), another agent had the same fault in front of it and repaired it. If you want that too, one sentence is enough.
+
+On the same change without the faults, the recipe found nothing to repair and changed nothing. That's a valid result too. And on a small new project, it found two tests that couldn't fail for the mistake they were there for. The agent proved it on copies of the code that it broke on purpose, and then repaired the tests.
+
+## Six questions, in this order
+
+The first one is the most important: does the code do everything that you asked for, and nothing else? Then come parts that only pretend to work, strange input, errors halfway, everything that uses the changed code, and tests that would pass without the change.
+
+An agent that has just written the code tends to remember what it meant. So if your tool can start a second agent, the recipe gives these questions to a fresh one. It gets your request and the diff, without the story of how it came about. It only reports, and the first agent decides and repairs.
+
+Cleaning up comes after that and stays small: debug output, unused imports, comments about how the code used to be. Don't expect much from that part. In [our own runs](/posts/multi-agent-orchestration-claude-code/), a separate clean-up agent made no fix that mattered in 70 runs.
+
+## The self-check recipe
+
+```text title="Recipe: check your own code before the person has to" nonum wrap
+# Recipe: check your own code before the person has to
+
+You wrote code, or you got some that isn't committed yet. Go through it before a person reads it. The result is code that does what was asked, cleaner than before, and a list of what you changed and what's still open. What the person tells you comes before this recipe. Don't commit, push or add a dependency without a yes. Touch only what belongs to this change.
+
+## 1. Find out what belongs to it
+
+You need two things: what was asked for, in one sentence, and which files are part of it. Take the sentence from the conversation or the plan, not from an old commit message. For the files, take the changes that aren't committed, and the new files that Git doesn't know yet: `git status --short --untracked-files=all` shows both. If the work, or a part of it, is committed already, take everything since the branch left its base, together with what isn't committed. On the main branch, ask how many commits to go back. If there's no Git, take the files that you wrote, or ask which. If there's nothing, say so and stop. If some of the changes look like the person's own work, or if you can't tell what was asked for, ask before you go on, and end your turn.
+
+Save the diff in a temporary folder, together with a copy of the new files, so that every edit can be taken back. Without Git, copy all the files there that belong to the change. Run the checks of the project (build, types, linter, tests), and write down the result. If something fails already, say so in the report.
+
+## 2. Check what it does
+
+Read the request once more, then the whole diff from the top. If you can start subagents, let a fresh one do this step. Give it the request, the diff with the new files and the questions below, not your story. Tell it to change nothing and only report. Then open each place yourself, decide and fix. For each point, look at the code and not at your memory of it:
+1. Does it do everything that was asked, and nothing else?
+2. Is there a part that only pretends: a fixed answer, a "not implemented" error, an option that's read and never used, a function that nothing calls, a call that isn't awaited?
+3. What happens with wrong, empty or very large input? Can it reach a path, a command, a query or a page without a check?
+4. If something fails halfway: is the error shown, and is no data lost?
+5. Does everything that uses the changed code still fit: callers, types, settings, docs?
+6. Would each new test fail without the change? Is there a test for what was asked, and for everything that could lose data or let someone in? A fresh agent that can't tell says so. Then you break the code on purpose, see the test fail, and undo the break by hand.
+
+Fix what's wrong and belongs to the change. For wrong behavior, write a test that fails first. If the project has no tests, run the case by hand before and after. If a fix would change what was asked for, or needs work outside of these files, don't do it. Put it on the list for the person. If you find nothing, that's a valid result. Don't invent something.
+
+## 3. Clean up
+
+Now make it easier to read, without any change in what it does:
+- Take out debug output, code in comments, unused imports and variables, and comments that tell the story of the change ("no longer does X", "new version").
+- Take out checks for things that can't happen inside your own code. Never take out a check of input from outside or one that keeps data safe.
+- Use what the project has already in place of a copy. Use its names and its order.
+- Make deep nesting flat, and split a function if it does two things.
+- If code looks odd and a comment gives the reason, leave it.
+Leave everything alone that isn't part of this change.
+
+## 4. Prove it
+
+Run all the checks again, also if you changed nothing. Compare with the result from step 1. Something that fails now and didn't before is yours. Repair it, twice at most. If it still fails, take back the edit that broke it, by hand, and say so. Never use `git reset --hard`, `git checkout .`, `git clean` or `git stash`.
+
+## 5. Report
+
+  Asked for: the sentence from step 1
+  Result: OK, or OPEN with the number of open points
+  Fixed: file:line, what was wrong, what you changed, and the test
+  Cleaned up: one line for each file
+  Open: file:line, what's wrong, and why you didn't fix it
+  Checks: each command with its result, before and after. If there are none, say that nothing was run
+  Who looked: a fresh agent, or the one that wrote the code
+
+STOP. Ask what to do with the open points, and if you should commit. Name the files that would be in the commit. End your turn.
+```
+
+## What it doesn't replace
+
+This is a repair of the agent's own work, and it ends with changed code. For a branch that you want to merge, take the [review recipe](/posts/how-to-review-a-branch-with-a-coding-agent/) in a new session after it. That one changes nothing and gives you the whole list.
+
+## The series: recipes for your agent
+
+Each post has one recipe that you can send as a link.
+
+- [Understand code you didn't write](/posts/how-to-understand-a-codebase-with-a-coding-agent/)
+- [Research a decision](/posts/how-to-research-a-technical-decision-with-a-coding-agent/)
+- [Plan a project or a change](/posts/how-to-plan-a-project-with-a-coding-agent/)
+- [Build from the plan](/posts/how-to-build-from-a-plan-with-a-coding-agent/)
+- Check your own change (this post)
+- [Review a branch](/posts/how-to-review-a-branch-with-a-coding-agent/)
+- [Work through the findings](/posts/how-to-fix-code-review-findings-with-a-coding-agent/)
+- [Look for bugs that nobody reported](/posts/how-to-find-unreported-bugs-with-a-coding-agent/)
+
+If you use Claude Code and want the whole way from the idea to the merge, look at [devflow](https://github.com/dean0x/devflow), my set of commands and agents for it. It plans a change with you, builds it, has it reviewed by agents that didn't write it, and works through their findings. Each step leaves a file for the next one, so you don't carry anything over by hand. [One change from start to end](/posts/devflow-commands-from-plan-to-release/) shows how that looks. The recipe here is the short form of `/devflow:self-review`. Two differences: in the command, the agents that look also repair, and they commit without asking you. Here, a fresh agent only reports, and you get asked before a commit.
