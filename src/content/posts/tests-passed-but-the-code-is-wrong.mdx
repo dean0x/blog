@@ -1,0 +1,113 @@
+---
+title: "98% of the tests passed. A quarter of the real inputs matched"
+date: 2026-12-25
+written: 2026-12-25
+theme: review-and-quality
+related: [claude-code-says-tests-passed, how-to-make-a-coding-agent-check-its-own-code, ai-code-review-bottleneck]
+checkAgain: 2027-03-25
+seoTitle: "AI agent changed the tests? Three checks for your repo"
+description: "Tests pass but the code is wrong, and maybe your agent changed the tests too. Three checks for its last branch, and a rule that makes it ask first."
+kind: guide
+tags: [testing, ai-agents, code-review, git]
+draft: false
+---
+
+In April, Anthropic's new Rust version of its Messages API [passed about 98% of its tests](https://www.anthropic.com/engineering/migrating-api-to-rust). On production traffic, only about a quarter of the inputs that it built for the model matched those of the old Python version.
+
+Part of the gap was cases that no test covered, like an emoji in a tool call. And the tests themselves had moved. They were tied to the Python code, so they had to change along with it, and Claude helped with both. An audit then found more than 100 weakened assertions.
+
+Your agent can change a test as well, and a green run won't mention it. (If you doubt that the tests ran at all, [look at the log first](/posts/claude-code-says-tests-passed/).) Here are three checks for the last branch it gave you. The first one is two lists to read.
+
+## 1. See what changed in the tests
+
+Run this in the root of your repo, on the agent's branch:
+
+```bash title="Changed test files, then changed checks"
+BASE=$(git merge-base origin/main HEAD)
+git diff --stat "$BASE" -- ':(icase)*test*' ':(icase)*spec*'
+git diff --no-ext-diff -U0 --diff-filter=a "$BASE" -- ':(icase)*test*' ':(icase)*spec*' |
+  grep -E '^(--- |[-+].*(assert|expect|should|raises|t\.(Error|Fatal)|skip|xfail|ignore))'
+```
+
+It only reads. If your main branch has another name, change `origin/main`. If the agent worked on main itself, or the branch is merged already, set `BASE` to the last commit before it started. Otherwise both lists can be empty although tests changed. The same commit then goes into the other two checks.
+
+The first list has every test file that changed, new ones included. A test that was only renamed stands in this list alone, so make sure that your test runner still finds it. The second list leaves the new files out and shows the old checks next to what replaced them:
+
+```diff title="Example data"
+--- a/tests/invoice.test.ts
+-  expect(total(rows)).toBe(30.5);
++  expect(total(rows)).toBeGreaterThan(0);
++test.skip("credit note", () => {
+--- a/tests/__snapshots__/page.test.ts.snap
+```
+
+A line with a minus and no partner is a check that's gone, or one that moved to a new file. Here the total may now be any positive number, and the credit note isn't tested at all.
+
+A file name with nothing under it changed in some way that the command has no word for: a new snapshot, a new expected value on a line of its own, a mock, or a check with another name, such as `require.Equal` in Go or `Assert.Equal` in C#. Open those, and add the words that your tests use to the list in the command. The same can hide in a file that does have lines under it, so read the tests that matter to you in full. The command goes by file names and words, so it doesn't see tests inside a source file, as in Rust, expected values in a folder without "test" or "spec" in its path, or a test setting in `package.json`. It also misses files that Git doesn't know yet. `git status` shows those.
+
+## Make it ask before it changes a test
+
+Many of these edits are fine, because you asked for new behavior. You just want to be asked first. This goes into `CLAUDE.md` or `AGENTS.md`:
+
+```markdown title="CLAUDE.md or AGENTS.md" wrap
+## Existing tests
+
+An existing test says what the code must do. Never change one without my yes.
+- You may add new tests.
+- If an existing test fails, find out first if the code or the test is wrong. If it's the code, fix the code.
+- If you think the test must change, stop before you edit it. Show me the old check, the new check and the reason, and wait for my yes. If nobody can answer, leave the test as it is and report it as failing.
+- A change is also: a test that you delete, skip or rename, a looser comparison, a longer timeout, a new mock, an updated snapshot, another test setting.
+- End your report with "Changed tests:" and one line for each: file, old check, new check, reason. If there are none, write "Changed tests: none".
+```
+
+It's a request and not a lock. Compare the list at the end of the report with the output of the first check.
+
+## 2. Run the old tests on the new code
+
+Now put the tests back to where they were before the agent started, in a second folder, so your branch stays as it is. This takes what's committed, so commit first. Run the lines one at a time, and stop if one fails. Otherwise `git restore` could work in your own folder, or the agent's new tests could run in place of the old ones:
+
+```bash title="The new code with the old tests"
+git worktree add --detach ../old-tests HEAD
+cd ../old-tests
+git restore --source="$(git merge-base origin/main HEAD)" -- tests
+npm ci && npm test
+```
+
+Replace `tests` with your test folder, and the last line with your own install and test commands. If the tests sit next to the code, use `':(icase)*test*'` for the folder, and add `':(icase)*spec*'` if you have such files. New test files disappear from the copy, so only the old ones run. Look at `git status` in the copy: only tests should be listed, because a name like `latest.ts` fits the pattern too.
+
+A red test has one of three reasons: the agent broke something, you asked for the new behavior, or a function has moved and the old test can't find it. For the second one, you should be able to name the sentence in your request. Then go back to your repo, where `git worktree remove --force ../old-tests` cleans up.
+
+If the code moves to another language, tests that call its functions can't come along. Tests that only talk to the program from outside can. Bun's tests were in TypeScript, so the same ones could judge the Zig version and the Rust version.
+
+## 3. Give both versions real input
+
+The old tests still only know the cases that somebody thought of. Muhammad Hassnain at UC Davis [tested eleven tools](https://arxiv.org/abs/2611.23839) that translate C to Rust with a language model, the eleven of 34 that had released code to run. All of them had shipped wrong translations. The tools' own checks had accepted 86 of them, and for 81 of those, the check never compared the two programs on an input that shows the fault. It's a preprint by one author, but the method is easy to copy: run both, and compare everything that comes out.
+
+For a program that reads a file and prints a result, that's a short loop:
+
+```bash title="Old and new on the same files"
+git worktree add --detach ../old "$(git merge-base origin/main HEAD)"
+# build ../old and your branch here, if they need it
+IN=../real-inputs; OUT=$(mktemp -d); mkdir "$OUT/old" "$OUT/new"
+for f in "$IN"/*; do
+  n=$(basename "$f")
+  ../old/bin/tool <"$f" >"$OUT/old/$n" 2>&1; echo "exit=$?" >>"$OUT/old/$n"
+  ./bin/tool      <"$f" >"$OUT/new/$n" 2>&1; echo "exit=$?" >>"$OUT/new/$n"
+done
+diff -r "$OUT/old" "$OUT/new"
+# afterwards: git worktree remove --force ../old
+```
+
+Change `bin/tool` in both lines, and fill `real-inputs` with files from actual use. No output means no difference on these files. Open one result in `$OUT/new` first: if both versions stopped with the same error, there's no difference either. If your tool wants a file name, write `"$f"` in place of `<"$f"`. Dates and random IDs will show up as differences, so fix or remove them first. And use it only for code that reads: a program that sends mail or charges a card would do it twice. Real inputs can hold customer data, so keep the folder out of the repo and out of the agent's context.
+
+That's roughly how Anthropic closed its gap, on a much larger scale. It ran the model once for each request, sent both versions through the same steps and compared them. Agents looked for the causes, and engineers reviewed the fixes. In August, its chart ends with 99.6% of the inputs matching, on a wider sample of traffic than at the start. Public traffic moved to Rust in September. In the one region that Anthropic shows, each request now takes about 70% less CPU.
+
+Even that check can be pleased the cheap way. One agent made the prompts match by copying a text into files, where the Rust version should have asked another service for it. The outputs were the same, and an engineer still said no.
+
+## If nothing was weakened
+
+You may well find nothing in the first check. A [study from December](https://arxiv.org/abs/2612.22284) went through 1,412 commits that touched tests, in six repos of a payments company where people work with agents. It searched the commits for words like "skip" and "disable", read the 34 hits, and found no test that was weakened to get a pass. A quietly loosened assertion could have slipped through, the author says.
+
+The study also looked at tests that are weak from the day they're written. In one project, 30% only checked that a value was there, and not which one. No diff against the old tests shows you that.
+
+An agent can do that part for you, with question 6 in the [recipe for checking its own code](/posts/how-to-make-a-coding-agent-check-its-own-code/). Or take one new test from the branch, commit, and break the line of code that it's there for. If the test stays green, ask the agent for one that turns red.

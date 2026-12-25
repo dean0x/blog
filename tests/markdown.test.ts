@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { ElementContent } from 'hast';
 import { markdownToHtml } from 'satteri';
+import { codeToHtml } from 'shiki';
 
 import { toMarkdown } from '../src/lib/markdown.ts';
-import { parseFence } from '../src/markdown/code.ts';
+import { codeTheme, codeTransformer, parseFence, titleNodes } from '../src/markdown/code.ts';
+import { textParts } from '../src/markdown/names.ts';
 import { prosePlugins } from '../src/markdown/prose.ts';
 
 const HOME = 'https://example.com/blog/';
@@ -95,17 +98,61 @@ test('the text of a heading is one box, with its code inside and its link after 
   assert.match(html, /<h2 id="start-with-the-true-groups"><span>Start with the <code[^>]*>true<\/code> groups<\/span><a class="anchor" href="#start-with-the-true-groups" aria-label="Link to section: Start with the true groups"><\/a><\/h2>/);
 });
 
-test('an option and a short value with a hyphen stay in one line, and a long name can break', async () => {
+test('a name stays in one line, and a long one breaks only where a part of it ends', async () => {
   const command = await toHtml('Run `kimi login --region mainland-cn`.');
   assert.match(command, /<span class="whole">--region<\/span> <span class="whole">mainland-cn<\/span>/);
-  const quoted = await toHtml('Add `"kimi": { "region": "mainland-cn" }`.');
-  assert.match(quoted, /<span class="whole">mainland-cn<\/span>/);
-  const long = await toHtml('Read `run-a-claude-code-subagent-on-an-openai-model`.');
-  assert.doesNotMatch(long, /whole/);
+  assert.match(await toHtml('Use `devflow-kit@latest`.'), /<code class="whole">devflow-kit@latest<\/code>/);
+  assert.match(await toHtml('Set `literal-credential-header`.'), /<code><span class="fit">literal-credential-header<\/span><\/code>/);
+  const path = await toHtml('Read `.devflow/features/hud-status-line/KNOWLEDGE.md`.');
+  assert.match(path, /<span class="whole">hud-status-line\/<\/span><wbr class="joint"><span class="whole">KNOWLEDGE.md<\/span>/);
 });
 
-test('a command in a table can break after the colon, but not after its first slash', async () => {
-  const html = await toHtml('| A | B |\n| --- | --- |\n| `/devflow:plan` | `src/markdown` |');
-  assert.match(html, /<code>\/devflow:<wbr>plan<\/code>/);
-  assert.match(html, /<code>src\/<wbr>markdown<\/code>/);
+test('an option and a name in a sentence stay in one line, and other text does not change', async () => {
+  const html = await toHtml('Search for zotero-mcp-server and CVE-2026-105519, on-demand.');
+  assert.equal(html.trim(), '<p>Search for <span class="whole">zotero-mcp-server</span> and <span class="whole">CVE-2026-105519</span>, on-demand.</p>');
+  assert.deepEqual(textParts('You do not need --dangerously-skip-permissions here.').map(({ className }) => className), [undefined, 'fit', undefined]);
 });
+
+test('in a table a package and a file stay in one line, and a command can break after its colon', async () => {
+  const html = await toHtml('| A | B | C |\n| --- | --- | --- |\n| `/devflow:plan` | `@mdscript/webpack-loader` | `.townhall/agents/` |');
+  assert.match(html, /<code><span class="whole">\/devflow:<\/span><wbr class="joint"><span class="whole">plan<\/span><\/code>/);
+  assert.match(html, /<code><span class="whole">@mdscript\/webpack-loader<\/span><\/code>/);
+  assert.match(html, /<code><span class="whole">\.townhall\/agents\/<\/span><\/code>/);
+});
+
+test('the lines of a diff break, and other code keeps its long lines', async () => {
+  const draw = (lang: string) => codeToHtml('-Never do it.\n+Never do it --dry-run.', { lang, theme: codeTheme, transformers: [codeTransformer] });
+  const diff = await draw('diff');
+  assert.match(diff, /<figure class="code num wrap">/);
+  assert.match(diff, /<span class="l del">/);
+  assert.match(diff, /<span class="whole">--dry-run<\/span>/);
+  assert.match(await draw('text'), /<figure class="code num">/);
+});
+
+/** The parts of a title that keep their letters. */
+const exact = (title: string): readonly string[] => {
+  const textOf = (node: ElementContent): string => (node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(textOf).join('') : '');
+  const nodes = titleNodes(title);
+  assert.equal(nodes.map(textOf).join(''), title);
+  return nodes.filter((node) => node.type === 'element').map(textOf);
+};
+
+test('code in a title keeps its letters, and the other words do not', () => {
+  const titles: readonly (readonly [string, ...string[]])[] = [
+    ['The same file, with {{tol}} in the loop', '{{tol}}'],
+    ["The fields of the error for 'Hello {{name}}'", "'Hello {{name}}'"],
+    ['Dear {{name}}, hello.  with name: undefined', 'Dear {{name}}, hello.', 'name: undefined'],
+    ['~/.zshrc or ~/.bashrc', '~/.zshrc', '~/.bashrc'],
+    ['CLAUDE.md, shortened', 'CLAUDE.md'],
+    ['townhall log --graph (the same example data)', 'townhall log --graph'],
+    ['devflow design --status, 3.32.0', 'devflow design --status'],
+    ['After /clear', '/clear'],
+    ['gateLevel is Lean', 'gateLevel'],
+    ['skim 3.16.0, subswitch v0.15.1, December 2026'],
+    ['A Claude Code session on macOS'],
+    ['Example data, shortened'],
+  ];
+  for (const [title, ...code] of titles) assert.deepEqual(exact(title), code, title);
+});
+
+

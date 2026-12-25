@@ -7,12 +7,15 @@
  *   {2,5-7}              marked lines
  *   ins={3} del={4}      added and removed lines
  *   nonum                no line numbers
- *   wrap                 long lines break, for prose in a code block
+ *   wrap                 long lines break, for prose in a code block. A diff always has this.
  * The language `console` is terminal output: a line that starts with "$ " is a command.
  * The language `diff` reads the + and - at the start of each line.
+ * A title is in capitals, but a file, a command or other code in it keeps its letters.
  */
 import type { Element, ElementContent, Text } from 'hast';
 import type { ShikiTransformer, ThemeRegistrationRaw } from 'shiki';
+
+import { codeParts, partNodes, promptParts } from './names.ts';
 
 // Each color is only a key: the transformer replaces it with a class name.
 const CLASS_BY_COLOR: Readonly<Record<string, string>> = {
@@ -103,6 +106,40 @@ const terminalLine = (line: Element): Element => {
     : element('span', { class: 'l out' }, [text(value)]);
 };
 
+/** The programs whose commands appear in titles. */
+const PROGRAMS = ['bash', 'cargo', 'claude', 'codex', 'decided', 'devflow', 'factory', 'git', 'mds', 'npm', 'npx', 'skim', 'subswitch', 'tokenmeter', 'townhall'];
+
+/** The code in a title. Each line finds one kind. */
+const CODE_IN_TITLE = new RegExp(
+  [
+    /'[^']*\{\{[^']*'/, // a quoted template: 'Hello {{name}}'
+    /^.*\{\{\w+\}\}.*?(?= {2})/, // a template before two spaces
+    /\{\{[^}]*\}\}/, // {{name}}
+    /\b[a-z]\w*: undefined\b/, // name: undefined
+    new RegExp(`(?<![\\w-])(?:${PROGRAMS.join('|')}) (?!v\\d)[a-z][^,(]*[^\\s,(]`), // townhall log --graph
+    /[^\s,()']*\/[^\s,()']+/, // src/app.ts, /clear
+    /[\w.-]*\.[a-z]\w*/, // CLAUDE.md
+    /(?<![\w-])--?[a-z][\w-]*/, // --graph
+    /\b(?=[a-f]*\d)[\da-f]{7,}\b/, // the id of a commit
+    /\b[a-z]+[A-Z][a-z]\w*/, // gateLevel
+  ].map(({ source }) => source).join('|'),
+  'g',
+);
+
+export const titleNodes = (title: string): ElementContent[] => {
+  const nodes: ElementContent[] = [];
+  let end = 0;
+  for (const { 0: code, index } of title.matchAll(CODE_IN_TITLE)) {
+    if (index > end) nodes.push(text(title.slice(end, index)));
+    nodes.push(element('span', { class: 'exact' }, partNodes(codeParts(code))));
+    end = index + code.length;
+  }
+  return end < title.length ? [...nodes, text(title.slice(end))] : nodes;
+};
+
+const wholeNames = (nodes: readonly ElementContent[]): ElementContent[] =>
+  nodes.flatMap((node) => (node.type === 'text' ? partNodes(promptParts(node.value)) : isElement(node) ? [{ ...node, children: wholeNames(node.children) }] : [node]));
+
 const copyButton = (): Element =>
   element('button', { type: 'button', class: 'copy', 'aria-label': 'Copy code' }, [element('span', { class: 'copy-icon' }, [])]);
 
@@ -118,24 +155,27 @@ export const codeTransformer: ShikiTransformer = {
     const lang = this.options.lang;
     const fence = parseFence(String(this.options.meta?.__raw ?? ''));
     const terminal = lang === 'console';
+    // The two sides of a change must both be in view.
+    const wrapped = fence.wrapped || lang === 'diff';
     const pre = root.children.find((node): node is Element => node.type === 'element' && node.tagName === 'pre');
     const code = pre?.children.find((node): node is Element => isElement(node) && node.tagName === 'code');
     if (!pre || !code) return;
 
     // Each line is a block of its own, so the line breaks between them are not needed.
-    code.children = code.children.filter(isElement).map((line, index) => {
+    const lines = code.children.filter(isElement).map((line, index) => {
       if (terminal) return terminalLine(line);
       // Tokens without a class need no element around them.
       const children = line.children.map((node) => (isElement(node) && !node.properties['class'] ? text(plainText(node)) : node));
       return element('span', { class: lineClass(line, index + 1, lang, fence) }, children);
     });
+    code.children = wrapped ? wholeNames(lines) : lines;
     pre.properties = { tabindex: '0', 'data-lang': lang };
 
     const kind = terminal ? 'code term' : fence.numbered && code.children.length > 1 ? 'code num' : 'code';
     const caption = fence.title ?? (terminal ? 'Terminal' : undefined);
     const children = caption
-      ? [element('figcaption', {}, [element('span', {}, [text(caption)]), copyButton()]), pre]
+      ? [element('figcaption', {}, [element('span', {}, titleNodes(caption)), copyButton()]), pre]
       : [pre, copyButton()];
-    root.children = [element('figure', { class: fence.wrapped ? `${kind} wrap` : kind }, children)];
+    root.children = [element('figure', { class: wrapped ? `${kind} wrap` : kind }, children)];
   },
 };

@@ -121,8 +121,21 @@ html:not(.js) .needs-js {
   font-weight: 500;
 }
 
-.whole {
+.whole,
+.fit {
   white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .fit {
+    white-space: normal;
+  }
+}
+
+@media (min-width: 641px) {
+  .joint {
+    display: none;
+  }
 }
 
 /* The page is a sheet that slides away from the footer below it. */

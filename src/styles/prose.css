@@ -272,7 +272,12 @@
   white-space: nowrap;
 }
 
-/* Six columns fit next to each other when their names can wrap. */
+.prose th code {
+  text-transform: none;
+}
+
+/* Four columns fit next to each other when the first name can wrap, six when all names can. */
+.prose thead:has(th:nth-child(4)) th:first-child,
 .prose thead:has(th:nth-child(6)) th {
   white-space: normal;
 }
@@ -303,11 +308,11 @@
   }
 
   .prose table:has(th:nth-child(4)) :is(th, td) {
-    padding-inline: 4px;
+    padding-inline: 3px;
   }
 
   .prose table:has(th:nth-child(4)) td code {
-    padding-inline: 3px;
+    padding-inline: 2px;
   }
 }
 
