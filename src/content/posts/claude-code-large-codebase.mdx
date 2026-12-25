@@ -2,6 +2,7 @@
 title: "Claude Code in a large codebase: let it read what a file offers, not every line"
 date: 2025-10-15
 written: 2026-12-23
+updated: 2026-12-25
 theme: context
 related: [claude-code-grep-vs-lsp, skim-token-budget-cap-what-a-read-costs, skim-symbol-read-one-declaration]
 checkAgain: 2027-03-23
@@ -26,9 +27,9 @@ In a large codebase, let Claude Code look at what the files offer before it read
 | everything except the function bodies | 283,961 | 63% |
 | function signatures only | 60,820 | 92% |
 
-An agent that only wants to call a function needs the name, the parameters and the return type. It doesn't need every line that runs behind them. The signatures tell it what exists and where. Then it opens the one file that it needs, whole.
+An agent that only wants to call a function needs the name, the parameters and the return type. It doesn't need every line that runs behind them. The signatures tell it what exists and where. Then it opens the one file that it needs, whole. A big context window doesn't change that: a focused context [gets you better answers and costs less](https://code.claude.com/docs/en/best-practices).
 
-The folder is `crates/mds-core/src` in [mdscript](https://github.com/dean0x/markdown-script). The view comes from [skim](https://github.com/dean0x/skim), a command-line code reader that I made for coding agents:
+The folder is `crates/mds-core/src` in [Markdown Script](https://github.com/dean0x/markdown-script). The view comes from [skim](https://github.com/dean0x/skim). I made it so that a coding agent can see the shape of a whole codebase for a fraction of the tokens, and it takes one command:
 
 ```console
 $ skim crates/mds-core/src --mode=signatures --show-stats
@@ -46,19 +47,21 @@ $ git grep -nE '^ *(pub(\([a-z]+\))? |export )' -- crates/mds-core/src
 
 For the same folder that's 1,398 lines with file name and line number. They're 4% of the size of the source. It leaves out private functions, and a signature that runs over several lines gets cut after the first.
 
+Claude Code can also do a part of this itself. With a [code intelligence plugin](https://code.claude.com/docs/en/plugins/code-intelligence) and a language server, it can list the symbols in a file and look up a name across the workspace.
+
 The [official guide for large codebases](https://code.claude.com/docs/en/large-codebases) covers the setup around this: where to start Claude, which `CLAUDE.md` files load, which folders it may not open, and a language server that finds definitions.
 
 ## What a view can hide
 
 The comment says 500 bytes. The code reads 512.
 
-Both are in `frontmatter.ts`, a 64-line file in mdscript that decides which files are templates. Read the file through a view that cuts the function bodies, and you get the comment's number. So a view like this is for finding a function, and it's the wrong thing to read before you change one.
+Both are in `frontmatter.ts`, a 64-line file in Markdown Script that decides which files are templates. Read the file through a view that cuts the function bodies, and you get the comment's number. So a view like this is for finding a function, and it's the wrong thing to read before you change one.
 
 ## The default view
 
 Without a mode, skim keeps the comments and drops only the bodies. This is that file:
 
-```console title="mdscript, read with skim 3.12.0 in December 2026"
+```console title="Markdown Script, read with skim 3.16.0 in December 2026"
 $ skim packages/bundler-utils/src/frontmatter.ts --show-stats 2>&1 | grep -v 'view:'
 import { open } from 'node:fs/promises';
 
@@ -119,7 +122,7 @@ On a bigger file, the signatures look like this:
   width={1080}
   height={1080}
   label="A terminal runs skim cache.rs with mode signatures. The function bodies disappear and 97 of 1,402 lines stay. 11,853 tokens become 1,389, which is 88 percent fewer."
-  caption="cache.rs from mdscript, recorded with skim 3.7.0 in December 2026."
+  caption="cache.rs from Markdown Script, recorded with skim 3.7.0 in December 2026."
 />
 
 skim doesn't count braces to find the bodies. It parses the file with [tree-sitter](https://tree-sitter.github.io/tree-sitter/), so it knows where each function starts and ends. It reads 18 languages, among them TypeScript, Python, Rust, Go and Java.

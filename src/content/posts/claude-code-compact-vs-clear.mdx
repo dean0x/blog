@@ -25,7 +25,7 @@ In a test with two long sessions, each with more than 190,000 tokens, the summar
 
 ## What you said stays
 
-Both sessions prepare the same new feature for [Markdown Script](https://github.com/dean0x/markdown-script), a compiler for prompts. Claude read 16 of its source files. Between the files, the prompts gave it decisions, all invented for the test: a branch name, an error code, a code freeze. Four were changed later. Four ideas were dropped, each with a reason.
+Both sessions prepare the same new feature for [Markdown Script](https://github.com/dean0x/markdown-script), which builds your prompts from shared files and stops when a value is missing. It's a compiler I made. Claude read 16 of its source files. Between the files, the prompts gave it decisions, all invented for the test: a branch name, an error code, a code freeze. Four were changed later. Four ideas were dropped, each with a reason.
 
 Then came the questions. What's the folder called now? Why isn't SQLite the store? The changed decisions were right every time, with `/compact` and with the notes. The two misses in the table are a number that was only in a file.
 
@@ -79,4 +79,6 @@ There's also a way between the two. In `/rewind`, pick a message and choose "Sum
 
 Claude Code compacts by itself. On the current models with a window of a million tokens, [the docs](https://code.claude.com/docs/en/model-config) say about 367,000. That can happen in the middle of a task, so the docs' advice is to run `/compact` yourself at a break in the work.
 
-`/context` shows how far away you are, and `/autocompact 500k` moves the limit for the model you're on. When you change to a new model, set it again.
+An early compaction doesn't have to hurt the result. In [a paper from an NVIDIA lab](https://arxiv.org/abs/2611.05306), with 889 coding tasks in three sets, Opus 4.5 and GPT-5.6 Sol solved slightly more of each set with a limit of 48,000 tokens than with the whole conversation. At 16,000, four of the six results were lower than with no limit, and GPT cost more at list prices. The gaps are small, the paper gives no error range, and the agent was a bare test program, not Claude Code.
+
+`/context` shows how far you are from the automatic one, and `/autocompact 500k` moves that limit for the model you're on. When you change to a new model, set it again.

@@ -2,10 +2,11 @@
 title: "What an agent needs to see from a test run"
 date: 2026-03-27
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [claude-code-hooks-example, reduce-claude-code-token-usage, skim-token-budget-cap-what-a-read-costs]
 checkAgain: 2027-01-15
-description: "skim shortens the output of tests, builds and linters for coding agents. A passed test run becomes one line, and a failed one keeps the message, the values and the position."
+description: "For your coding agent, a passed test run becomes one line, and a failed one keeps the message, the values and the position. skim does this for tests, builds and linters."
 kind: feature
 project: skim
 version: "2.0.0"
@@ -20,7 +21,7 @@ $ skim cargo test
 pass: 30 fail: 0 skip: 0
 ```
 
-[skim](https://github.com/dean0x/skim) is a command-line tool that makes code and command output shorter for coding agents. You put `skim` in front of a test, build or lint command. It runs the command, reads the result and prints a shorter one, with the same exit code.
+With [skim](https://github.com/dean0x/skim), your agent reads what a command found out, without the noise around it. It's a command-line tool, and you put `skim` in front of a test, build or lint command. It runs the command, reads the result and prints a shorter one, with the same exit code.
 
 The names of thirty tests that passed don't help an agent with its next step. Two that failed do.
 
@@ -56,7 +57,7 @@ What happens to compiler warnings depends on the result. If a test fails, you ge
 
 This project has two type errors:
 
-```console title="A failed build"
+```console title="A failed build, skim 3.14.0"
 $ skim cargo build
 [skim] cargo: 2 diagnostics summarised (source snippets, help/note lines, explain hints dropped) — run 'cargo' directly for the full output
 FAILED warnings: 0 errors: 2
@@ -90,17 +91,19 @@ For everything that skim took out, put one variable in front:
 $ SKIM_PASSTHROUGH=1 cargo build
 ```
 
-This also works if skim's [hook](/posts/claude-code-hooks-example/) is installed, which otherwise turns `cargo build` into `skim cargo build` for your agent. The hook leaves a command with this variable alone, and also one with a pipe, such as `cargo test | tail -5`. Put the variable in front of `cargo`, not in front of `skim`: `SKIM_PASSTHROUGH=1 skim cargo build` still gives an agent the short text.
+This also works if skim's [hook](/posts/claude-code-hooks-example/) is installed, which shortens the output without a `skim` in the command. The hook leaves a command with this variable alone, and also one with a pipe, such as `cargo test | tail -5`.
 
 Sometimes the original comes without the variable. skim compares sizes before it prints, and if its own version isn't smaller, you get the tool's. A very short result, such as a single finding from ruff, can still come out a little longer, because of the line that says it's compressed.
 
 ## The commands it knows
 
+In Claude Code, new sessions in the terminal and in VS Code [start in auto mode](https://code.claude.com/docs/en/permission-modes), unless you set another one. There, skim's hook doesn't change the command. It shortens the result afterwards, if the run succeeded. That covers `cargo test`, pytest and most of the linters, as long as the command is plain, without `2>&1`, a pipe or a variable in front. Builds, `cargo nextest`, vitest, jest, go test and the default format of `ruff check` stay as they are.
+
+In the other modes, the hook puts `skim` in front of the command. That way, and when you or your agent type `skim` yourselves, the list is longer:
+
 - **Tests:** cargo test and nextest, go test, pytest, vitest, jest, playwright, cypress, swift, dotnet
 - **Builds:** cargo (build, check, clippy), tsc, make, gradle, mvn
 - **Linters and formatters:** eslint, ruff, mypy, golangci-lint, biome, oxlint, rubocop, swiftlint, prettier, black, dprint, gofmt, rustfmt
-
-In Claude Code's auto mode, the list is shorter. skim doesn't change the command there, and shortens the result afterwards, if the run succeeded. That covers `cargo test`, pytest and most of the linters, as long as the command is plain, without `2>&1`, a pipe or a variable in front. Builds, `cargo nextest`, vitest, jest, go test and the default format of `ruff check` stay as they are.
 
 ## Try it on your last 24 hours
 
@@ -108,4 +111,4 @@ In Claude Code's auto mode, the list is shorter. skim doesn't change the command
 $ npx rskim discover
 ```
 
-`discover` reads the stored sessions of your agents from the last day and shows which kinds of commands skim could have shortened. `--since` sets another time. It changes nothing, so it's a good first look before you [install the hook](/posts/claude-code-hooks-example/), which puts `skim` in front of the commands for you.
+`discover` reads the stored sessions of your agents from the last day and shows which kinds of commands skim could have shortened. `--since` sets another time. It changes nothing, so it's a good first look before you [install the hook](/posts/claude-code-hooks-example/).

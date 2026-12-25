@@ -17,7 +17,7 @@ draft: false
 
 import Aside from '@post/Aside.astro';
 
-A Claude Code subagent runs on the model that its file names in `model:`. If the file names none, it normally runs on the model of your conversation. Which one to put there depends on the job. The 21 agents that [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, installs by default follow one rule: Opus for analysis, Sonnet for execution, Haiku for running things and reporting back.
+A Claude Code subagent runs on the model that its file names in `model:`. If the file names none, it normally runs on the model of your conversation. Which one to put there depends on the job. [devflow](https://github.com/dean0x/devflow) gives you a whole team for Claude Code, from planning to review, with a model already picked for each agent. I made it, and the 21 agents that it installs by default follow one rule: Opus for analysis, Sonnet for execution, Haiku for running things and reporting back.
 
 That's mostly a question of money. A token costs [half as much on Sonnet as on Opus](/posts/claude-code-pricing-what-a-task-costs/), and far less on Haiku. So you pay for Opus where an agent has to judge something, and not where it runs the tests. Here are all 21:
 
@@ -44,6 +44,8 @@ For an agent that you wrote yourself, an editor is all you need. Don't leave the
 Evaluate compares the code with the request. That's analysis, and it runs on Sonnet all the same, because of the cost.
 
 The effort is the second dial. Planning, review and writing code get `high`, and nearly everything else gets `medium`. If your reviews need more, raise that one agent and leave the rest alone.
+
+For a job that a test can check, there's a cheaper way: put `effort: low` in the agent's file, and ask Claude to start only the failed ones again at `high`. In [Anthropic's own test](https://claude.dev/blog/which-claude-model-should-you-build-with/) with Opus 5.5, that passed about 97% of a subset of SWE-bench Pro for about $0.17 a task. With `high` from the start, it was 95.3% for $0.29. The failures get a second try that way, and Anthropic doesn't say how many tasks it used. The agent that writes code here runs on Sonnet, so try it on your own tasks first. A plan or a review has no such test, so those stay at `high`.
 
 ## Which setting wins
 

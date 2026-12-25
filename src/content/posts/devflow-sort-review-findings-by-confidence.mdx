@@ -15,7 +15,7 @@ draft: false
 
 When a devflow reviewer is 59% sure of a finding, you never hear about it. At 60% you get a short suggestion. At 80% it can change the verdict on your pull request.
 
-[devflow](https://github.com/dean0x/devflow) is my set of commands and agents for Claude Code, and `/devflow:code-review` is the one that sends several reviewer agents over a branch, each with its own topic. Eight reviewers can write a lot, and a real bug is easy to miss between remarks about style. So every finding has a confidence from 0 to 100%, and the number decides how loud it gets.
+With [devflow](https://github.com/dean0x/devflow), which I build for Claude Code, you read the findings that are probably real before the less certain ones. Its command `/devflow:code-review` sends several reviewer agents over a branch, each with its own topic. Eight reviewers can write a lot, and a real bug is easy to miss between remarks about style. So every finding has a confidence from 0 to 100%, and the number decides how loud it gets.
 
 The number does sort. In 237 of our reviews, 45% of the findings with a score in the sixties ended in a fix. From 85% up, it was 89%. The agent that decides about the fix sees the score, though, so part of that can be the score itself.
 

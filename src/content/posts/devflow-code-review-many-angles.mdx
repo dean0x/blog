@@ -28,7 +28,7 @@ A branch that only touches `package-lock.json` gets two reviewers from devflow. 
 | … with a manifest like `package.json` | the eight, and dependencies |
 | … with docs, or a lot of code | the eight, and documentation |
 
-[devflow](https://github.com/dean0x/devflow) is my set of commands and agents for Claude Code, and `/devflow:code-review` is the command this post follows from start to end. Each reviewer is an agent of its own, with one topic and its own instructions. So the one that looks for missing tests looks for nothing else, and you still get one list and one verdict: merge, or fix these first.
+You type `/devflow:code-review` once, and you get one list and one verdict: merge, or fix these first. The command is part of [devflow](https://github.com/dean0x/devflow), my harness for Claude Code, and this post follows it from start to end. Each reviewer is an agent of its own, with one topic and its own instructions. So the one that looks for missing tests looks for nothing else.
 
 ## First it commits
 

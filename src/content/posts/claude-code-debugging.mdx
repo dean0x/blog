@@ -19,7 +19,7 @@ When Claude Code keeps fixing the wrong thing, stop the fixes and have it write 
 
 You can do that with a prompt alone, and there's one to copy below. If you're here because Claude Code itself misbehaves, type `/debug` and describe the problem: it turns on Claude Code's log and reads it. To have the log from the start, run `claude --debug`.
 
-The long form is `/devflow:debug` in [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. `/devflow:debug "login fails after session timeout"` starts three to five agents. They all get the same bug, and none of them is told what the other explanations are.
+The long form does the set-up for you. You describe the bug, and `/devflow:debug "login fails after session timeout"` starts three to five agents. The command is part of [devflow](https://github.com/dean0x/devflow), my open-source harness for Claude Code. The agents all get the same bug, and none of them is told what the other explanations are.
 
 That separation is the reason to use more than one agent. A single agent that goes through its theories one by one still has everything it read for the first in its context when it gets to the third.
 

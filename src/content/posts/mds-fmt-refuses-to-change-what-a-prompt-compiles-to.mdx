@@ -2,6 +2,7 @@
 title: "A formatter for prompts that won't save if the compiled prompt would change"
 date: 2026-09-02
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [prompt-linting, mds-message-blocks-compile-to-chat-json]
 description: "mds fmt cleans up a prompt template, compiles it before and after, and saves it only if the finished prompt is the same. What it changes, and a check for CI."
@@ -16,7 +17,7 @@ Two spaces at the end of a line are a line break in Markdown. A formatter that t
 
 In JavaScript, an extra space between two words of code means nothing. In a prompt template, nearly all of the whitespace ends up in the output.
 
-[mdscript](https://github.com/dean0x/markdown-script) is my compiler for such templates, and `mds fmt` is its formatter. It compiles the file before and after its changes. If the two prompts aren't the same, byte for byte, it doesn't save. So for a template that compiles on its own, you don't have to read the finished prompt again.
+`mds fmt` cleans up the template and leaves the finished prompt alone. It's the formatter of [Markdown Script](https://github.com/dean0x/markdown-script), my compiler for such templates, and it compiles the file before and after its changes. If the two prompts aren't the same, byte for byte, it doesn't save. So for a template that compiles on its own, you don't have to read the finished prompt again.
 
 ## Before and after, with the line ends showing
 

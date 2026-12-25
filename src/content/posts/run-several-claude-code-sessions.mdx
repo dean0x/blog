@@ -2,11 +2,12 @@
 title: "Run several Claude Code sessions, and talk to only one of them"
 date: 2026-12-17
 written: 2026-12-24
+updated: 2026-12-25
 theme: agents-together
 related: [multi-agent-orchestration-claude-code, claude-code-agents-talk-to-each-other, ai-code-review-bottleneck]
-checkAgain: 2027-03-24
+checkAgain: 2027-02-16
 seoTitle: "Run multiple Claude Code sessions from one place"
-description: "factory starts one Claude Code session that hands out the work and watches the others. Each worker gets its own branch, and the questions for you wait in one list."
+description: "Tell one Claude Code session what you want, and it hands out the work and watches the others. Each worker gets its own branch, and the questions for you wait in one list."
 kind: guide
 project: factory
 version: "0.2.0"
@@ -14,11 +15,21 @@ tags: [factory, claude-code, ai-agents, tmux]
 draft: false
 ---
 
-With four Claude Code sessions open, you're the one who knows which terminal waits for an answer, whose branch is whose, and what you told the third one an hour ago. The agents do the work, and you've become their switchboard.
+With four Claude Code sessions open, you're the one who decides what each of them does next, and who remembers whose branch is whose and what you told the third one an hour ago. The agents do the work, and you've become their switchboard.
 
-[factory](https://github.com/dean0x/factory), my command-line tool, gives that job to a session of its own. You tell the coordinator what you want. It starts the workers with their tasks and keeps an eye on who's stuck. If a question is yours to answer, it goes on a list, where you'll find it when you have a minute.
+With [factory](https://github.com/dean0x/factory), my command-line tool, you run the whole team from one conversation. One session is the coordinator, and you tell it what you want. It starts the workers with their tasks and keeps an eye on who's stuck. If a question is yours to answer, it goes on a list, where you'll find it when you have a minute.
 
-Each worker is a normal Claude Code session that you can open and type in. It has its own copy of the project and its own branch, so two of them never write to the same files.
+Each worker is a normal Claude Code session on your machine that you can open and type in. It has its own copy of the project and its own branch, so two of them never write to the same files.
+
+## Try Claude Code's own ways first
+
+One of these may be all you need:
+
+- **[Agent view](https://code.claude.com/docs/en/agent-view)**, a research preview, opens with `claude agents` and shows all your background sessions on one screen: what's running, what needs you, what's done. You still start each one and give it its task.
+- **[Projects](https://code.claude.com/docs/en/claude-projects)**, in public beta and not on every account yet, have a coordinator. You write in one conversation, and Claude starts the threads and keeps track of them. They run in the cloud, unless you let Claude run one on your computer.
+- **[Agent teams](https://code.claude.com/docs/en/agent-teams)** have a lead on your own machine. One session starts teammates for a task and hands out the work, and they message each other. They're experimental and off by default.
+
+factory fits when the work needs your own machine and goes on for longer than one task. Each worker keeps its own branch, you can put a guard in front of merges and releases, and one command brings the team back after a restart.
 
 ## From one repo to the first worker
 
@@ -30,7 +41,7 @@ cd ~/work/web
 factory init
 ```
 
-`init` proposes a folder next to your repo, `~/work/web-factory`. Your own checkout stays as it is. It asks who approves merges and releases. Keep `owner`: that's you. Then it shows the hook settings for the coordinator and asks again. Say yes to those. They're how factory sees what a session is doing, and how it finds the conversation again after a restart. Each new worker needs the same yes.
+`init` proposes a folder next to your repo, `~/work/web-factory`. Your own checkout stays as it is. It asks who approves merges and releases. Keep `owner`: that's you. Then it shows the hook settings for the coordinator and asks again. Say yes to those. They're how factory sees what a session is doing, and how it finds the conversation again after a restart.
 
 `owner` alone doesn't make anybody wait for you. That takes three guards, and in a new factory they're off: the coordinator can merge and release without asking, and all sessions run in Claude Code's auto mode. If you want the last word, turn them on before you start:
 
@@ -43,7 +54,7 @@ factory guard set approval-release on
 
 These are rules for the agents and for factory's own merge command. They don't lock anything on GitHub, so keep your branch protection.
 
-factory merges a pull request only if it belongs to an item on the work list and has at least one CI check. For the list, copy the `board` block from [the example file](https://github.com/dean0x/factory/blob/main/examples/factory.board.yaml) into your `factory.yaml`. You can also skip that today and merge the first one yourself on GitHub.
+factory merges a pull request only if it belongs to an item on the work list and its CI checks have passed. With no CI check at all, it refuses. For the list, copy the `board` block from [the example file](https://github.com/dean0x/factory/blob/main/examples/factory.board.yaml) into your `factory.yaml`. You can also skip that today and merge the first one yourself on GitHub.
 
 Then start it:
 
@@ -70,9 +81,9 @@ It runs in the pane %3 of the window workers.
 
 ## Questions wait for you in a list
 
-An agent that needs a decision usually stops in its own terminal, and you find out when you happen to look there. Here the coordinator can file the question with its options. You see it in `factory board` as `D-3` and answer in a terminal of your own, in the factory folder:
+The coordinator can file a question with its options. You see it in `factory board` as `D-3` and answer in a terminal of your own, in the factory folder:
 
-```text title="factory decide D-3 a (example data)"
+```text title="factory decide D-3 a (example data, shortened)"
 Decision D-3
 Title:    Which database?
 Question: Which database do we use for the queue?
@@ -81,26 +92,26 @@ Options:
   b: Use Postgres.
 ```
 
-It asks for a `y`. Your answer is stored with the date.
+It asks for a `y`, and the choice stays in the list with both options.
 
-`factory decide` refuses inside a Claude Code session, so an agent doesn't answer for you by mistake. For a small question, you can also tell the coordinator what you want. It closes the question for you, and the entry then says that the coordinator did it. For a merge or a release with the guards on, use `factory decide`, because a plain yes in the chat isn't enough. Three weeks later you can still look up what you chose, and what the other option was.
+`factory decide` refuses inside a Claude Code session, so an agent doesn't answer for you by mistake. For a small question, you can also tell the coordinator what you want. It closes the question for you, and the entry then says that the coordinator did it. For a merge or a release with the guards on, use `factory decide`, because a plain yes in the chat isn't enough.
 
 ## Everything on one screen
 
 `factory board` prints the workers with their state, the open questions, and whether the machine still has memory and disk space for another worker. `factory status` is the short version, with one line per worker.
 
-If you also use [tokenmeter](/posts/claude-code-weekly-limit-what-will-this-task-use/), the board shows how much of your Claude and Codex limits was gone at the last count. That's worth having here. Every worker is one more session on your subscription, and four of them use it up faster than one.
+If you also use [tokenmeter](/posts/claude-code-weekly-limit-what-will-this-task-use/), the board shows how much of your Claude and Codex limits was gone at the last count. Every worker is one more session on your subscription, and four of them use it up faster than one.
 
 ## After a restart of the computer
 
 Run `factory start` again in the factory folder. It brings back tmux, the coordinator and the workers. Their old conversations continue. For the end of the day there's `factory shutdown`.
 
-When a worker is done, `factory dismiss alpha` shows what it would remove, and `factory dismiss alpha --yes` does it. The branch stays in the clone. The worker's folder goes, and with it the files that Git ignores, such as a local `.env`. Look first whether the branch is pushed, or let factory check that for you with `factory guard set dismiss on`.
+When a worker is done, `factory dismiss alpha` shows what it would remove. `factory dismiss alpha --yes` does it, in a terminal outside tmux. The branch stays in the clone. The worker's folder goes, and with it the files that Git ignores, such as a local `.env`. Look first whether the branch is pushed, or let factory check that for you: run `factory guard set dismiss on` in the same terminal.
 
 One more guard is worth it on the first day: with `merge-quality`, the coordinator is told to merge only with green CI and a posted review. `factory guard list` shows the rest. After a change, run `factory shutdown` and `factory start`, so that the agents get the new text. If you've [edited the instructions](/posts/edit-agent-instructions-keep-updates/), run `factory upgrade` first.
 
 ## What you need
 
-macOS or Linux (on Windows, WSL), Node 22, tmux 3.0, git 2.26, the GitHub CLI, and Claude Code 2.1.224 or later on a plan that has auto mode. The workers are Claude Code sessions only. The [quick start](https://github.com/dean0x/factory/blob/main/docs/quick-start.md) shows how to check almost all of these.
+macOS or Linux (on Windows, WSL), Node 22, tmux 3.0, git 2.26, the GitHub CLI, and Claude Code 2.1.345 or later, with auto mode allowed in your organization. factory itself starts from 2.1.224, but auto mode needs the newer one from February 16, 2027. The workers are Claude Code sessions only. The [quick start](https://github.com/dean0x/factory/blob/main/docs/quick-start.md) shows how to check almost all of these.
 
 Then take one project and one small bug, and let one worker fix it before you start the second.

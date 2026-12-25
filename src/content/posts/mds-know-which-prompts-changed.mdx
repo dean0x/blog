@@ -2,6 +2,7 @@
 title: "Know which prompts changed before you ship them"
 date: 2026-12-11
 written: 2026-12-24
+updated: 2026-12-25
 theme: prompts-as-code
 related: [mds-share-one-part-between-prompts, mds-watch-check-and-source-maps, prompt-linting]
 description: "One edit in a shared file changes several prompts. A lock file for prompts lists which ones, a diff shows the new text, and a CI job stops when nobody rebuilt them."
@@ -33,7 +34,7 @@ It takes one prompt at a time, though. Which ones do you have to look at?
 
 ## A lock file for prompts
 
-[mdscript](https://github.com/dean0x/markdown-script) compiles prompts from shared parts, and `mds` is its command. A build can write down what it made and from what:
+[Markdown Script](https://github.com/dean0x/markdown-script), my compiler that builds prompts from shared parts, can tell you. Its command is `mds`, and a build can write down what it made and from what:
 
 ```bash
 mds build src --out-dir dist --manifest prompts.lock.json

@@ -28,7 +28,7 @@ The last 6% couldn't be matched to a step. So start with the build. It costs alm
 
 A full task goes through all four steps. In the middle case that's 46 agents, about 3,400 changed lines and $84 at API prices. A small task has 3 agents and about 310 lines, and costs about $8. The $84 isn't the same work done in a more expensive way: it's eleven times as many lines. [The pricing post](/posts/claude-code-pricing-what-a-task-costs/) has the full table, and what that means for a subscription.
 
-The agents here are subagents that [devflow](https://github.com/dean0x/devflow), my set of commands for Claude Code, starts for each step. Some of them run on OpenAI models, which make about a quarter of the cost. [Agent teams](https://code.claude.com/docs/en/agent-teams), the experimental feature of Claude Code, go one step further: the agents also write to each other, and those messages cost tokens too.
+You don't have to start 46 agents by hand. The ones here are subagents, and [devflow](https://github.com/dean0x/devflow), which I make for Claude Code, starts them for each step. Some of them run on OpenAI models, which make about a quarter of the cost. [Agent teams](https://code.claude.com/docs/en/agent-teams), the experimental feature of Claude Code, go one step further: the agents also write to each other, and those messages cost tokens too.
 
 Across all 173 tasks, 69% of the money goes to the agents and 31% to the main session that leads them. In a small task it's the other way round, and the agents get 35%.
 

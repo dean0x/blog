@@ -71,7 +71,7 @@ Keep it to one hook that rewrites. If two of them change the same command, Claud
 
 ## The same idea for many commands
 
-A script like this covers one command. An agent runs many, and it reads all of their output: logs, test runs, builds, linters. [skim](https://github.com/dean0x/skim) is a command-line tool that makes code and command output shorter for coding agents, and it brings a hook of this kind. Your agent types `git log`, and the command that runs is `skim git log`. The agent doesn't have to know that skim exists.
+A script like this covers one command. An agent runs many, and it reads all of their output: logs, test runs, builds, linters. With [skim](https://github.com/dean0x/skim), my command-line tool for coding agents, one hook of this kind shortens that output for many commands. Your agent types `git log`, and outside [auto mode](#permissions-and-auto-mode), the command that runs is `skim git log`. The agent doesn't have to know that skim exists.
 
 Here are two commits from skim's own history, first from git and then through skim:
 

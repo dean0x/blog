@@ -2,6 +2,7 @@
 title: "Claude Code: grep, LSP or a call graph? It depends on what you ask"
 date: 2026-12-04
 written: 2026-12-23
+updated: 2026-12-25
 theme: context
 related: [claude-code-large-codebase, skim-symbol-read-one-declaration, skim-heatmap-what-breaks-with-a-file]
 checkAgain: 2027-03-23
@@ -18,17 +19,23 @@ Let Claude Code use grep for text and for a name that's rare in your code. Give 
 
 | Property | grep | LSP | Call graph by name |
 | --- | --- | --- | --- |
-| Setup | none | a plugin, and a server for each language | one command-line tool |
+| Setup | none | a plugin, and a server for each language; not in cloud sessions | one command-line tool |
 | Compares | text | the symbol, with its types | the name in a call |
 | Wrong rows | every other use of the word | none, if the server has read the project | other functions with the same name |
 
-For grep against LSP, [CircleCI measured both](https://circleci.com/blog/claude-code-lsp) in June, on three functions in the code of Vue. With LSP, Claude had about a third less tool output to read. With grep, Sonnet missed uses in two of the three tasks, and with LSP in none. If you install a language server, do what they did and tell Claude in `CLAUDE.md` to prefer it, because it goes for grep by default.
+Grep alone gets far. In [a test from December](https://github.com/vkuprin/grep-vs-serena-vs-semble) on two codebases, Claude Code with Sonnet 5.5 and only grep found the right code in 98 of 99 runs. With Serena, which asks a language server, and no grep, it was all 99, for 50 to 65% more tokens.
 
-The call graph here is from [skim](https://github.com/dean0x/skim), a command-line code reader for coding agents. Take one Rust function that an agent is about to change, and ask who depends on it, first with grep.
+A server helps when the name is a common one. In [a small study](https://arxiv.org/abs/2608.13568), Opus 4.8 had to list every call of five functions in a Python library. With grep, about a quarter of the calls it listed were wrong. With a server, none were, for about 19% more tokens. Both ways missed about a third of the real calls. Where a name had only one meaning, the server added nothing.
+
+It can also mean less to read. [CircleCI compared both](https://circleci.com/blog/claude-code-lsp) in June, on three functions of Vue, and Claude got about a third less tool output with LSP. With grep, Sonnet 4.6 missed uses of two of the three, and Opus 4.8 of none.
+
+If you install a server, tell Claude in `CLAUDE.md` to use it for the uses of a common name, and to trust its rows without opening every file again. By default it goes for grep. For a rename, let it grep too, because a server doesn't list comments.
+
+The call graph here is from [skim](https://github.com/dean0x/skim), which shows an agent how the code hangs together before it opens a file. Take one Rust function that an agent is about to change, and ask who depends on it, first with grep.
 
 ## The same question with grep
 
-```console title="mdscript, December 2026"
+```console title="Markdown Script, December 2026"
 $ git grep -nw cacheable -- '*.rs' '*.ts' '*.js' '*.mjs' | wc -l
 4
 $ git grep -nw pending -- '*.rs' '*.ts' '*.js' '*.mjs' | wc -l
@@ -45,7 +52,7 @@ Its caller is called `pending`, and that word is on 216 lines in 39 files. With 
 
 `skim graph` does both steps at once and names the function around each call:
 
-```console title="mdscript, skim 3.12.0, December 2026"
+```console title="Markdown Script, skim 3.16.0, December 2026"
 $ skim graph callers cacheable --depth 2
 hop 1: rust fn cacheable
 crates/mds-fetch/src/drive.rs:315: [pending] (name_only) let store = self.store.as_deref().filter(|_| cacheable(&request));
@@ -57,7 +64,7 @@ complete: false
 skim graph: coverage: complete false; syntax_error: 21 files, 3 matched; walk_cap: 2 files, 0 matched — use --root to narrow the graph
 ```
 
-`cacheable` is a function in [mdscript](https://github.com/dean0x/markdown-script). It decides whether a request may use the response cache. `pending` calls it, and `round` calls `pending`. That's the chain the agent needs.
+`cacheable` is a function in [Markdown Script](https://github.com/dean0x/markdown-script). It decides whether a request may use the response cache. `pending` calls it, and `round` calls `pending`.
 
 The `pending` in `lint.rs` is something else: a closure inside a linter test, in another crate. It has the same name, and a name is all that skim compares here. These are the two test lines that grep found as well.
 
@@ -67,7 +74,7 @@ Each row has the function that holds the call, in brackets, and then how sure sk
 
 `(def 305)` means the call and the one definition of that name are in the same file, the definition is on line 305, and the form of the call fits. `(name_only)` means the name matched and that's it. Every call from one file to another is `name_only`, even the correct ones, because skim doesn't resolve imports or types. The first row above is right and still `name_only`.
 
-So the mark doesn't say "wrong". It says "open the file". A language server that knows the types should leave the two lint rows out. What you get in exchange is an answer with no project setup and no index, over 371 parsed files, in less than half a second.
+So the mark doesn't say "wrong". It says "open the file". The LSP tool can trace callers too, and a server that knows the types should leave the two lint rows out. What you get in exchange is an answer with no project setup and no index, over 371 parsed files, in less than half a second.
 
 More depth and common names bring more of these rows, because every caller found at one hop is a name to look up at the next. If you know which part of the repo you mean, `--root` cuts them:
 
@@ -81,6 +88,8 @@ complete: true
 ```
 
 It would also cut any real caller outside that folder.
+
+A graph can save steps and still cost more tokens. In [a test of SpannerCG](https://tadadakcode.com/posts/google-spannercg-coding-agent-tokens/), Google's code graph, Claude followed one long call chain in 8 tool calls and not 17, but used more tokens on all six questions. skim wasn't part of that test. So ask a graph about chains, and grep about a rare name.
 
 ## The use that isn't a call
 

@@ -2,6 +2,7 @@
 title: "Write a chat prompt as plain text, and compile it to the JSON list of messages"
 date: 2026-06-28
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [prompt-template-with-variables, mds-fmt-refuses-to-change-what-a-prompt-compiles-to]
 description: "Write a chat prompt without quotes and brackets. @message blocks in a template become the JSON list with roles, examples come from a loop, and pasted code stays text."
@@ -16,7 +17,7 @@ A code review prompt with two examples in it is six messages: the instructions, 
 
 Written in JSON, the instructions are one long string with `\n` and `\"` in it. Written in code, they're pieces of string between brackets. Either way, you edit prose through quotes and brackets.
 
-Here's the same prompt as a template for [mdscript](https://github.com/dean0x/markdown-script), my compiler for Markdown templates. Its command is `mds`.
+In [Markdown Script](https://github.com/dean0x/markdown-script), you write the same prompt as plain text, and my compiler makes the list. Its command is `mds`.
 
 ```md title="review.mds"
 ---
@@ -52,7 +53,7 @@ If the code is fine, answer "OK." and nothing else.
 
 Each `@message` block has a role and a body, and it compiles to one entry in the list:
 
-```console title="mds 0.11.0"
+```console title="mds 0.12.0"
 $ mds build review.mds --set-string code='defer f.Close()' -o -
 [
   {
@@ -139,7 +140,7 @@ These three build without an error, so check them once in the output:
 
 ## From the list to a request
 
-mds makes the list, and you send it with your own client. OpenAI's chat format takes the list as `messages`, with the system message in it (for its current reasoning models, that role is called `developer`). Anthropic wants the system text in a field of its own, and `jq` can move it:
+mds makes the list, and you send it with your own client. OpenAI's chat format takes the list as `messages`, with the system message in it. The Responses API, which OpenAI [recommends for new projects](https://developers.openai.com/api/docs/guides/migrate-to-responses), takes the same list as `input`. Anthropic wants that first system text [in a field of its own](https://platform.claude.com/docs/en/build-with-claude/working-with-messages), and `jq` can move it:
 
 ```console
 $ mds build review.mds --set-string code="$(cat get.go)" -o - \

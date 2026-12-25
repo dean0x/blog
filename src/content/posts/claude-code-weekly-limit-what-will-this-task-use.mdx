@@ -17,7 +17,7 @@ draft: false
 
 Claude Code tells you how much of your weekly limit is gone, and not how much the next task will take. That can be very different from one task to the next. In my repos, a small task costs about $8 at API prices, in the middle case. One with a plan, a review and a round of fixes costs about $84. About a quarter of that runs on OpenAI models. On a subscription, the rest comes out of your Claude week.
 
-[tokenmeter](https://github.com/dean0x/tokenmeter) makes a guess from the tasks that you've already finished. It's a command line tool that counts tokens from the logs that Claude Code and Codex leave on your disk. You describe what's waiting, and it answers with a range for each task, in percent of your Claude week.
+You can ask before you start: describe what's waiting, and [tokenmeter](https://github.com/dean0x/tokenmeter) answers with a range for each task, in percent of your Claude week. It's my command-line tool, and it guesses from the tasks that you've already finished. The tokens come from the logs that Claude Code and Codex leave on your disk.
 
 ```console title="tokenmeter 0.14.0, my own finished tasks"
 $ tokenmeter estimate < items.json | jq -r -f columns.jq | column -t

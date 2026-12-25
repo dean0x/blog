@@ -24,7 +24,7 @@ For a coding agent, the other parts are the files, the command output and the in
 | `git log` for 10 commits, with `--oneline` | 27,516 characters | 530 | author, date, and the reasons in the messages |
 | 24 diffs, through skim | 294,311 characters | 282,951 | very little |
 
-skim is a command-line tool of mine. It made the signatures and the short diffs, and the log is plain git. Its token counter is made for GPT-4, and Claude's own count is higher.
+[skim](https://github.com/dean0x/skim) shows an agent the shape of a codebase for a fraction of the tokens. It's my command-line tool, and it made the signatures and the short diffs. The log is plain git. Its token counter is made for GPT-4, and Claude's own count is higher.
 
 The signatures are for finding the right place. Before a change, the agent has to read the real code: in one of the examples, a comment says 500 and the code below it says 512.
 

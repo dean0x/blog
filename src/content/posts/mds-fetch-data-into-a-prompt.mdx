@@ -2,9 +2,10 @@
 title: "Fetch data into a prompt when you build it"
 date: 2026-11-30
 written: 2026-12-24
+updated: 2026-12-25
 theme: prompts-as-code
 related: [mds-compile-prompts-from-javascript-and-python, prompt-template-with-variables, mds-share-one-part-between-prompts]
-description: "A prompt with today's open issues: mdscript reads a file and a web API at build time. The network is off until you name a host, and a build can repeat offline."
+description: "A prompt with today's open issues: Markdown Script reads a file and a web API at build time. The network is off until you name a host, and a build can repeat offline."
 kind: feature
 project: mds
 version: "0.8.0"
@@ -32,7 +33,7 @@ Sort these open issues of {{product}}. Ask {{oncall.name}} if you're not sure.
 
 The usual ways are a script that puts the text together, or an agent that calls the API itself. With the script, the prompt often sits between quotes in the code. With the agent, each run spends tokens on the call and on the whole JSON. Here the model only gets the finished list.
 
-`.mds` files are templates of [mdscript](https://github.com/dean0x/markdown-script), my compiler for prompts. `on-call.yml` has one line, `name: Ann`.
+You name the sources at the top, and [Markdown Script](https://github.com/dean0x/markdown-script), my compiler for prompts, reads them. The template is an `.mds` file, and `on-call.yml` has one line, `name: Ann`.
 
 ## The first build fails
 
@@ -58,9 +59,9 @@ Sort these open issues of Tidemark. Ask Ann if you're not sure.
 - #219 Login loops on Safari {{product}}
 ```
 
-Look at the last line. The title in the tracker has `{{product}}` in it, and it stays that way. What comes back is text, and mdscript doesn't run it as a template.
+Look at the last line. The title in the tracker has `{{product}}` in it, and it stays that way. What comes back is text, and Markdown Script doesn't run it as a template.
 
-The model still reads it. If strangers can write issue titles, a stranger can write into your prompt. mdscript doesn't filter that.
+The model still reads it. If strangers can write issue titles, a stranger can write into your prompt. Markdown Script doesn't filter that.
 
 ## What the host name covers
 

@@ -2,6 +2,7 @@
 title: "Claude Code and Codex limits in one place, and whether each week will last"
 date: 2026-11-20
 written: 2026-12-24
+updated: 2026-12-25
 theme: limits-and-cost
 related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-and-codex-together, reduce-claude-code-token-usage]
 checkAgain: 2027-02-24
@@ -16,7 +17,7 @@ draft: false
 
 Will your week last? Take the percentage that you've used, divide it by the hours since the week began, and multiply by 168. With 62% after three days that's 145%, so at this speed the limit comes about two days before the reset.
 
-You can do that by hand, with `/usage` in Claude Code and `/status` in Codex. With two subscriptions it's two programs, two weeks that start on different days, and a five-hour limit on top. [tokenmeter](https://github.com/dean0x/tokenmeter), my command line tool for the logs of both, does it from one place:
+You can do that by hand, with `/usage` in Claude Code and `/status` in Codex. With two subscriptions it's two programs, two weeks that start on different days, and a five-hour limit on top. [tokenmeter](https://github.com/dean0x/tokenmeter) shows you in one place where your limits stand and when each week runs out. It's a command line tool of mine that gets the numbers from both programs:
 
 ```console title="tokenmeter 0.14.0, my own limits"
 $ tokenmeter status | jq -r -f limits.jq | column -t
@@ -25,7 +26,7 @@ claude  -   -         80%   211%      15h
 codex   -   -         80%   122%      27h
 ```
 
-Read the first row like this: 80% of Claude's week is gone, and at this speed the rest lasts 15 hours. The reset is more than three days after that. Codex is at 80% too, and it runs out about 30 hours before its own reset. So it doesn't help to move work from one to the other: both weeks are too short. The two `5h` columns are empty because neither program reports a five-hour limit for my plans at the moment. If yours do, the percentages are there, and for Codex a forecast too.
+Read the first row like this: 80% of Claude's week is gone, and at this speed the rest lasts 15 hours. The reset is more than three days after that. Codex is at 80% too, and it runs out about 30 hours before its own reset. So it doesn't help to move work from one to the other: both weeks are too short. The two `5h` columns fill when the program reports a five-hour limit that hasn't reset since. For Codex you then get a forecast too.
 
 ## The table is yours to make
 
@@ -58,13 +59,13 @@ Claude Code hands them to its status line command, as part of a JSON text. So to
 
 Codex writes them into its session logs, next to the token counts. `tokenmeter collect` picks them up there, and you don't have to connect anything. A plan that has no five-hour limit works too: the field is `null`, and the forecast for the week stays.
 
-Each percentage is as old as the last time you used that program on this machine, and the one from Codex waits for the next `collect` on top of that. An hour of work in the Claude app counts toward the same limit, and tokenmeter hears about it when Claude Code sends its next update. The field `at` has the time of the reading. When a reset has passed since then, you get no percentage at all, and the status line starts with `Claude wk ?`.
+Each percentage is as old as the last time you used that program on this machine, and the one from Codex waits for the next `collect` on top of that. An hour of work in the Claude app counts toward the same limit, and tokenmeter hears about it when Claude Code sends its next update. It's the same with Codex: on Pro, and on the Plus accounts and Business workspaces that have shared usage, it [shares one allowance with ChatGPT](https://help.openai.com/en/articles/20001275), except for text chats on Instant. The field `at` has the time of the reading. When a reset has passed since then, you get no percentage at all, and the status line starts with `Claude wk ?`.
 
 If you have several sessions open, one that sits idle goes on reporting its old, lower percentage. So tokenmeter doesn't take a lower number at once. It counts when nothing has confirmed the higher one for 10 minutes, for example after a limit was reset early.
 
-`status` can also show Cursor, Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Cursor it uses the sign-in that's already on your machine (Cursor only on a Mac), and for Gemini it runs Google's `agy` program. Since 0.15.0, `status` can also show the last limit that Devin reported, without a percentage, if you use Devin through subswitch.
+`status` can also show Grok Build (formerly Cursor), Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Grok Build it uses the sign-in that's already on your machine (Grok Build only on a Mac, and its switch is called `cursor_limits`), and for Gemini it runs Google's `agy` program. Devin needs tokenmeter 0.15.0, one version above the one installed below. There, `status` shows the last limit that Devin reported, without a percentage, if you use Devin through subswitch.
 
-The table has the limit for the whole plan. If your Claude plan also has a weekly limit for one model, look at that one in Claude Code. And use it with one Claude account per machine, because the readings don't say which account they belong to.
+The table has the limit for the whole plan. If your Claude plan also has a weekly limit for one model, as Max and Ultra have for Fable, look at that one in Claude Code. And use it with one Claude account per machine, because the readings don't say which account they belong to.
 
 ## When to believe the forecast
 

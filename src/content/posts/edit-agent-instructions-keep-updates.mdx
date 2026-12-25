@@ -2,6 +2,7 @@
 title: "You rewrote a prompt that came with factory. The next update works around it"
 date: 2026-12-22
 written: 2026-12-25
+updated: 2026-12-25
 theme: prompts-as-code
 related: [agent-tools-need-a-packet-apply-command, run-several-claude-code-sessions, agent-software-must-be-malleable]
 checkAgain: 2027-03-25
@@ -18,7 +19,7 @@ Some of the instructions that your agent follows came with a tool. One sentence 
 
 In factory you don't have to choose. `factory upgrade` puts the changes of the new version into the text that you've edited. If you and the new version changed the same line, yours stays. The other one is kept for you until you have time to look.
 
-[factory](https://github.com/dean0x/factory) is my command-line tool for [running several Claude Code sessions from one place](/posts/run-several-claude-code-sessions/). One session, the coordinator, hands out the work, and the text you can edit is the one that tells it how. This works for the text that factory writes, not for every `CLAUDE.md`. For other files, there's [a way with Git](/posts/agent-tools-need-a-packet-apply-command/).
+With [factory](https://github.com/dean0x/factory), my command-line tool, you [run a whole team of Claude Code sessions from one conversation](/posts/run-several-claude-code-sessions/). The session you talk to, the coordinator, hands out the work, and the text you can edit is the one that tells it how. This works for the text that factory writes, not for every `CLAUDE.md`. For other files, there's [a way with Git](/posts/agent-tools-need-a-packet-apply-command/).
 
 ## Pick a sentence you disagree with
 

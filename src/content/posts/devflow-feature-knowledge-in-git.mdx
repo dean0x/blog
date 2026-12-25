@@ -2,6 +2,7 @@
 title: "Give the next agent what the last one learned about this code"
 date: 2026-08-23
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [mds-open-knowledge-format-pages, claude-code-compact-vs-clear, devflow-rules-in-every-prompt]
 checkAgain: 2027-02-24
@@ -16,7 +17,7 @@ draft: false
 
 > **KB-AP-7** Adding a component to `COMPONENT_MAP` but not to `LINE_GROUPS`: TypeScript does not catch it and the component never shows, because `render` walks only `LINE_GROUPS`.
 
-That's one line from a file about the status line of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. If an agent adds a part to the status line and forgets the second list, the build is green and nothing shows up. You find that out once by losing time on it. The file is there so that the next agent doesn't have to.
+That's one line from a file about the status line of [devflow](https://github.com/dean0x/devflow), my harness for Claude Code that gets to know your code while it works on it. If an agent adds a part to the status line and forgets the second list, the build is green and nothing shows up. You find that out once by losing time on it. The file is there so that the next agent doesn't have to.
 
 devflow calls this feature knowledge. There's one file for each part of the code, in the same repo, under `.devflow/features/`.
 
@@ -35,9 +36,9 @@ updated: 2026-12-11
 ---
 ```
 
-After that come the rules, one line each. The ones with `INV` in the number say what always has to be true, the ones with `AP` what goes wrong if you do it. A number is never used for a second rule, so a review can point to `KB-AP-7` and still be right a month later. The rest is an overview, how the parts work together, and a list of the important files. [The whole file](https://github.com/dean0x/devflow/blob/v3.31.2/.devflow/features/hud-status-line/KNOWLEDGE.md) has 177 lines.
+After that come the rules, one line each. The ones with `INV` in the number say what always has to be true, the ones with `AP` what goes wrong if you do it. A number is never used for a second rule, so a review can point to `KB-AP-7` and still be right a month later. The rest is an overview, how the parts work together, and a list of the important files. [The whole file](https://github.com/dean0x/devflow/blob/v3.33.0/.devflow/features/hud-status-line/KNOWLEDGE.md) has 177 lines.
 
-A second file, `index.md`, has one line for each of these files, with the sentence that says when to use it. In devflow's own repo there are 44.
+A second file, `index.md`, has one line for each of these files, with the sentence that says when to use it. In devflow's own repo there are 45.
 
 ## An agent writes it, after the work
 
@@ -45,23 +46,23 @@ When `/devflow:implement`, `/devflow:resolve`, `/devflow:self-review` or `/devfl
 
 The update is a commit of its own, `docs(knowledge): update hud-status-line feature knowledge base`, on the branch you're working on. So it's in the pull request, and you can read it, correct it or throw it out like any other change.
 
-In a new project, don't wait for the first file. The folder [can stay empty](https://github.com/dean0x/devflow/issues/458) for weeks, although the feature is on. Run `/devflow:explore` on the part you care about, and say yes when it offers to write the file.
+In a new project, `/devflow:implement` writes the first file, if the change turned up something worth keeping. If you don't want to wait for that, run `/devflow:explore` on the part you care about, and say yes when it offers to write one.
 
 ## Most of it stays in the drawer
 
 An agent doesn't get the whole file. It gets one to three of the rules word for word, plus the path and a list of the headings, and opens the section it needs. That's why the rules are at the top. The model picks the file: it compares your request with the lines of the index.
 
-The small portion comes from [a count of 446 agent runs](https://github.com/dean0x/devflow/issues/427), from the time when agents still got whole files. In about one run of eight, the file changed a finding, a verdict or a fix. But of all the text in those files, the agents used 1 to 2.4%.
+The small portion comes from [a count of 446 agent runs](https://github.com/dean0x/devflow/issues/427) in which each agent got the whole file. In about one run of eight, the file changed a finding, a verdict or a fix. But of all the text in those files, the agents used 1 to 2.4%.
 
 ## Keep a file true and short
 
 - **If the file and the code differ, the code is right.** The agents are told so. If you see a wrong line in a pull request, correct it there, because no script looks for old ones.
-- **Stay well below 40,000 bytes.** The step that loads the rules stops at a file that's larger. If one grows, split it by topic.
+- **Stay well below 40,000 bytes.** The step that loads the rules reports a larger file and skips it. If one grows, split it by topic.
 - **Two branches that both add a file conflict in `index.md`.** Keep both lines.
 
 ## Why not CLAUDE.md, or Claude's own memory
 
-`CLAUDE.md` is in every session, whatever you work on. 44 of these files wouldn't fit in there, and most of them would have nothing to do with the task.
+`CLAUDE.md` is in every session, whatever you work on. 45 of these files wouldn't fit in there, and most of them would have nothing to do with the task.
 
 Claude Code also [keeps notes of its own](https://code.claude.com/docs/en/memory). They're in `~/.claude/projects/` on your machine, so your colleague's agent doesn't have them. The docs say it leaves out what can be read from the code, the architecture for example.
 
@@ -69,9 +70,7 @@ You can do the same as devflow with no tool at all: write `docs/agents/billing.m
 
 ## A format that others can read
 
-The files follow the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81a/SPEC.md), so they aren't only for devflow. [mdscript](https://github.com/dean0x/markdown-script), a compiler for prompts that I also work on, reads them as they are: one file, or all files in a folder that have a certain tag. [What you can do with such pages](/posts/mds-open-knowledge-format-pages/) is in another post.
-
-If you have files from before 3.31.0, run `npx devflow-kit init` after the update and leave no uncommitted changes in `.devflow/features/`. The next time an agent writes there, it converts everything in one commit. That commit lands on whatever branch you're on, so for a large folder, do it on a branch of its own.
+The files follow the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81a/SPEC.md), so they aren't only for devflow. [Markdown Script](https://github.com/dean0x/markdown-script), a compiler for prompts that I also work on, reads them as they are: one file, or all files in a folder that have a certain tag. [What you can do with such pages](/posts/mds-open-knowledge-format-pages/) is in another post.
 
 ## Switches
 

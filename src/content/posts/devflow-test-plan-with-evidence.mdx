@@ -2,6 +2,7 @@
 title: "A test plan where a script sets the ticks, not the model"
 date: 2026-09-27
 written: 2026-12-24
+updated: 2026-12-25
 theme: review-and-quality
 related: [devflow-commands-from-plan-to-release, ai-code-review-bottleneck, devflow-code-review-many-angles]
 checkAgain: 2027-03-24
@@ -14,7 +15,7 @@ tags: [devflow, claude-code, testing, compliance]
 draft: false
 ---
 
-An agent that writes code can also write "all tests pass" under it, and in a normal pull request you can't tell if that's true. So I took the tick away from the model. In [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, the model writes the lines of the test plan. A script looks at the commit and the CI runs, and only the script sets a tick. When the code under a line changes, the tick goes away again.
+An agent that writes code can also write "all tests pass" under it, and in a normal pull request you can't tell if that's true. So I took the tick away from the model. With [devflow](https://github.com/dean0x/devflow), my harness for Claude Code, you can see what's behind an "all tests pass". The model writes the lines of the test plan. A script looks at the commit and the CI runs, and only the script sets a tick. When the code under a line changes, the tick goes away again.
 
 You read the lines without a tick, and you know what's left to check before you merge. Here are two lines from [a real pull request](https://github.com/dean0x/devflow/pull/672):
 
@@ -37,11 +38,11 @@ After the code is written, a test agent works through the plan. For each line it
 
 | State | When |
 | --- | --- |
-| `VERIFIED-CI` ✓ | a `ci` line, claimed as passed, and every Actions run on that commit is green |
+| `VERIFIED-CI` ✓ | a `ci` line, claimed as passed, every Actions run on that commit is green, and at least one of them ran tests |
 | `ATTESTED-LOCAL` ✓ | claimed as passed, with the expected exit code of the local command, or checked by hand, or on a commit without any Actions run |
 | `STALE` | the claim is for an older commit, and one of the line's files has changed since |
 | `FAILED` | claimed as failed, a wrong exit code of the local command, or for a `ci` line a red run on that commit |
-| `UNVERIFIED` | no claim, a skip, or the text of the line was changed after the claim |
+| `UNVERIFIED` | no claim, a skip, green runs without a test in them, or the text of the line was changed after the claim |
 | `INDETERMINATE` | something is missing, for example a run that hasn't finished |
 
 Only the first two get a tick. So if the review leads to another commit, only the lines that name a changed file lose their tick. A line that names no files goes stale with every commit. `/devflow:resolve`, the command that fixes the findings of a review, runs the stale ones again.
@@ -52,7 +53,7 @@ The script does say no. In devflow's own repo, it left 249 of 2,510 lines withou
 
 For `VERIFIED-CI`, GitHub has to agree. For `ATTESTED-LOCAL` you have the word of the agent, and the script doesn't run the command a second time. That's why the comment on a pull request counts them separately: 672 has `VERIFIED-CI 16, ATTESTED-LOCAL 1, UNVERIFIED 2`.
 
-A tick is also only as good as its line. The script knows that all runs on the commit were green, not that one of them tests what the line says. So when you approve the plan, look for lines like "the page works", and ask for the name of the test.
+A tick is also only as good as its line. The script knows that all runs on the commit were green, and from the names of the jobs and steps that one of them ran tests. If yours has another name, start the name of the step with `test`. Whether those tests check what the line says, it doesn't know. So when you approve the plan, look for lines like "the page works", and ask for the name of the test.
 
 ## Put it in the pull request
 

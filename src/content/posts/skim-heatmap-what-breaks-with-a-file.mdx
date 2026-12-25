@@ -2,9 +2,10 @@
 title: "Ask git what usually breaks with a file, before an agent edits it"
 date: 2026-05-08
 written: 2026-12-23
+updated: 2026-12-25
 theme: context
 related: [claude-code-grep-vs-lsp, claude-code-large-codebase]
-description: "skim heatmap reads git history and names the files that change together, the ones that keep needing fixes, and the test you're about to forget."
+description: "Know which files change together, which ones keep needing fixes, and which test you're about to forget. skim heatmap reads it from your git history."
 kind: feature
 project: skim
 version: "2.9.0"
@@ -16,11 +17,11 @@ A coding agent opens `watch.rs`, makes a clean change and stops. The code compil
 
 Git knows. The agent just never asked.
 
-`skim heatmap` is the question, a command of [skim](https://github.com/dean0x/skim), my command-line code reader for coding agents. Give it a file and it answers with a card. This one is from [mdscript](https://github.com/dean0x/markdown-script), another project of mine:
+`skim heatmap` is the question. Give it a file and it answers with a card: what usually changes along with it, and which fixes it has needed. It's a command of [skim](https://github.com/dean0x/skim), my command-line tool that shows coding agents the shape of a codebase for a fraction of the tokens. This card is from [Markdown Script](https://github.com/dean0x/markdown-script), another project of mine:
 
-```console title="mdscript, December 2026"
+```console title="Markdown Script, December 2026"
 $ skim heatmap crates/mds-cli/src/watch.rs
-Heatmap: mdl 2026-05-18..2026-12-23, 186 commits, dual window (count), scoped to 1 file
+Heatmap: mdl 2026-05-18..2026-12-25, 186 commits, dual window (count), scoped to 1 file
 warning: coupling: 18 commits with more than 50 files not paired (5 touch crates/mds-cli/src/watch.rs)
 crates/mds-cli/src/watch.rs: 23 commits
   partners, tests first (confidence, shared commits):
@@ -53,7 +54,7 @@ Without a file, you get a ranked summary in 30 lines or fewer:
 
 ```console title="The same repo, three rows per section"
 $ skim heatmap --top 3
-Heatmap: mdl 2026-05-18..2026-12-23, 186 commits, dual window (count)
+Heatmap: mdl 2026-05-18..2026-12-25, 186 commits, dual window (count)
 warning: coupling: 18 commits with more than 50 files not paired
 Hotspots (commits x lines):
    24 x 13395 = 321480  crates/mds-cli/tests/cli_watch.rs
@@ -89,10 +90,9 @@ All of this is history. For a new file, skim says that there's none. And if two 
 
 Your agent can run the card without you: `skim init` writes it a short guide, and one line in there says to do that before an edit.
 
-Homebrew 7 wants you to trust a third-party formula first. Older versions don't have that command, so skip the first line there.
+Homebrew only loads third-party formulas that you trust. If you install skim by its full name, as here, you trust this one formula and nothing else from the tap.
 
 ```console
-$ brew trust --formula dean0x/tap/skim
 $ brew install dean0x/tap/skim
 $ skim heatmap path/to/the/file/you/are/about/to/edit
 ```

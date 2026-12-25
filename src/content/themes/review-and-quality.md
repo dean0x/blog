@@ -7,7 +7,7 @@ order: 4
 
 To review AI generated code that nobody can read in full, start before the code exists. Write down what it must do, in sentences that a test can check. Then let one agent compare the result with that text, and others look for one kind of problem each. What's left for you is the plan, the security findings that aren't clear, and the merge.
 
-This is the state of December 24, 2026. The numbers are from [devflow](https://github.com/dean0x/devflow), my own tool, on our own repositories.
+This is the state of December 24, 2026. The numbers are from [devflow](https://github.com/dean0x/devflow), which tests a change and compares it with your request before the pull request opens. It's my harness for Claude Code, and the counts are from our own repositories.
 
 ## Before the code and after it
 

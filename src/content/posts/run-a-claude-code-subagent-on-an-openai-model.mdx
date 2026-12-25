@@ -2,6 +2,7 @@
 title: "Run one Claude Code subagent on an OpenAI model and leave the rest on Claude"
 date: 2026-07-24
 written: 2026-12-23
+updated: 2026-12-25
 theme: agents-together
 related: [claude-code-subagent-model, claude-code-and-codex-together, claude-code-subagent-on-kimi-cursor-or-together]
 seoTitle: "Run a Claude Code subagent on an OpenAI model"
@@ -29,7 +30,7 @@ effort: low
 ---
 ```
 
-[subswitch](https://github.com/dean0x/subswitch) is a small proxy on your own machine that uses that name to split the traffic. This agent goes to OpenAI, on the Codex subscription you're signed in to. Everything with a Claude model still goes to Anthropic with your Claude sign-in. There's no API key in either direction.
+With [subswitch](https://github.com/dean0x/subswitch), this agent runs at OpenAI, on the Codex subscription you're signed in to. Everything with a Claude model still goes to Anthropic with your Claude sign-in. subswitch is a small proxy on your own machine that uses the name to split the traffic. There's no API key in either direction.
 
 ## It only reads one field
 
@@ -44,7 +45,7 @@ subswitch models
   sol                  →  gpt-6.2-sol                           codex     gen:6.2  enabled  (derived)
   terra                →  gpt-6.1-terra                         codex     gen:6.1  enabled  (derived)
   luna                 →  gpt-6-luna                            codex     gen:6    enabled  (derived)
-[... 29 more rows: older Codex models, Together, Kimi, Gemini and Cursor ...]
+[... 29 more rows: older Codex models and other providers ...]
 ```
 
 The family name is the safer one to put in a file. An agent from July with `model: gpt-5.5` still gets routed to Codex, but Codex stopped serving that model on October 14.
@@ -119,11 +120,11 @@ The agent isn't told about any of this. The first two only show up as warnings i
 
 An effort value that the model doesn't take is dropped too, and the model uses its own default. And if an agent that worked yesterday only returns errors today, look for a new version of subswitch first: OpenAI doesn't document the backend that Codex uses, so it can change without notice.
 
-Pictures do arrive, since 0.16.0. A PNG, JPEG, GIF or WebP goes to OpenAI, from the task and from a tool result. Older versions dropped them. No setting keeps them back, so don't let this agent open a screenshot that OpenAI shouldn't see. If the relay can't send one, the model gets a short note in its place.
+Pictures do arrive. A PNG, JPEG, GIF or WebP goes to OpenAI, from the task and from a tool result. No setting keeps them back, so don't let this agent open a screenshot that OpenAI shouldn't see. If the relay can't send one, the model gets a short note in its place.
 
 ## Set it up
 
-You need a Claude subscription in Claude Code, the Codex CLI, and Node: 22.15 or a later 22, or 24 and up.
+You need a Claude subscription in Claude Code, the Codex CLI, and Node: 22.15 or a later 22, or 24 and up. Anthropic [doesn't support](https://code.claude.com/docs/en/gateways) routing Claude Code to non-Claude models through any gateway, and this relay does that kind of routing.
 
 ```console
 $ codex login
@@ -143,6 +144,8 @@ It also reads your agent files, and fails if a model name leads nowhere. Then ad
 OpenAI gets everything that this subagent sees: its instructions, the task and the results of its tools.
 </Aside>
 
+What the agent uses counts toward your Codex limit. On Pro, and on the Plus accounts and Business workspaces that have shared usage, [ChatGPT draws on the same allowance](https://help.openai.com/en/articles/20001275), except for text chats on Instant.
+
 While the relay is stopped, Claude Code in that project reaches no model at all, Claude included. To go back, delete `ANTHROPIC_BASE_URL` from `.claude/settings.local.json`.
 
-If you'd like Codex to step in only when your Claude limit is used up, [that's a different switch](/posts/claude-code-and-codex-together/). And one agent can also go to [Kimi, Cursor or Together AI](/posts/claude-code-subagent-on-kimi-cursor-or-together/).
+If you'd like Codex to step in only when your Claude limit is used up, [that's a different switch](/posts/claude-code-and-codex-together/). And one agent can also go to [Kimi, Grok Build (formerly Cursor) or Together AI](/posts/claude-code-subagent-on-kimi-cursor-or-together/).

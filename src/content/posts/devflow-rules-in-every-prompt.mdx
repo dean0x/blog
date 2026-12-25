@@ -2,6 +2,7 @@
 title: "Claude Code rules: five for every session, the rest only when they fit"
 date: 2026-08-23
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [devflow-keep-your-own-version-of-a-skill, reduce-claude-code-token-usage, claude-code-hooks-example]
 checkAgain: 2027-03-24
@@ -14,9 +15,9 @@ tags: [devflow, claude-code, context]
 draft: false
 ---
 
-This file is a Claude Code rule. It's one of the 13 that come with the plugins of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code:
+This file is a Claude Code rule. It's one of the 13 that come with the plugins of [devflow](https://github.com/dean0x/devflow), my harness that brings quality standards into every Claude Code session, so you don't have to repeat them:
 
-```markdown title="go.md, devflow 3.31.2"
+```markdown title="go.md, devflow 3.33.0"
 ---
 paths: ["**/*.go"]
 ---
@@ -45,7 +46,7 @@ A rule without `paths` is there from the start, like your `CLAUDE.md`. devflow w
 | `security` | 379 | queries, secrets, checks at the edges |
 | `context-economy` | 428 | read parts of a file, count before you print |
 | `reliability` | 469 | a limit on every loop and retry |
-| `engineering` | 630 | errors as values, no hidden side effects |
+| `engineering` | 630 | the project's error style, no hidden side effects |
 | `quality` | 1,261 | existing patterns, dead code, tests, docs |
 
 The eight for languages and UI, Go among them, come with optional plugins. Two more, `behavior` and `compliance`, are switches that are off until you turn them on.
@@ -54,7 +55,7 @@ The eight for languages and UI, Go among them, come with optional plugins. Two m
 
 Together the five are around 770 tokens, so the cost isn't the reason to keep a rule short. The [docs of Claude Code](https://code.claude.com/docs/en/memory) name a better one: in long instruction files, the single line gets followed less. They advise staying under 200 lines per `CLAUDE.md`. Nine of devflow's 13 rules have eight lines of text or fewer, and the longest has 13.
 
-For your own rules, start with what your reviews keep finding. In a sample of ours, about a fifth of the findings were about docs that no longer matched the code. A tenth were about something built a second time. Both are now one line in `quality`: update the docs that state the old fact, and look for the existing owner before you build.
+For your own rules, start with what your reviews keep finding. In a sample of ours, about a fifth of the findings were about docs that no longer matched the code. A tenth were about something built a second time. Each has a line in `quality`: update the docs that state the old fact, and look for the existing owner before you build.
 
 ## If an agent ignores your rule
 
