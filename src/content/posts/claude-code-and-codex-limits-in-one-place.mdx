@@ -62,7 +62,7 @@ Each percentage is as old as the last time you used that program on this machine
 
 If you have several sessions open, one that sits idle goes on reporting its old, lower percentage. So tokenmeter doesn't take a lower number at once. It counts when nothing has confirmed the higher one for 10 minutes, for example after a limit was reset early.
 
-`status` can also show Cursor, Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Cursor it uses the sign-in that's already on your machine (Cursor only on a Mac), and for Gemini it runs Google's `agy` program.
+`status` can also show Cursor, Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Cursor it uses the sign-in that's already on your machine (Cursor only on a Mac), and for Gemini it runs Google's `agy` program. Since 0.15.0, `status` can also show the last limit that Devin reported, without a percentage, if you use Devin through subswitch.
 
 The table has the limit for the whole plan. If your Claude plan also has a weekly limit for one model, look at that one in Claude Code. And use it with one Claude account per machine, because the readings don't say which account they belong to.
 
