@@ -4,9 +4,9 @@ The fonts are subsets of the original files: only the characters and features th
 
 | Font | Version | License | Files |
 | --- | --- | --- | --- |
-| [Inter](https://github.com/rsms/inter) | 4.1 | SIL Open Font License 1.1 | `src/assets/fonts/inter*.woff2`, `src/assets/og/Inter-Medium.ttf` |
+| [Inter](https://github.com/rsms/inter) | 4.1 | SIL Open Font License 1.1 | `src/assets/fonts/inter*.woff2`, `src/assets/og/InterDisplay-Bold.ttf` |
 | [Fira Code](https://github.com/tonsky/FiraCode) | 6.2 | SIL Open Font License 1.1 | `src/assets/fonts/fira-code.woff2` |
-| [Departure Mono](https://github.com/rektdeckard/departure-mono) | 1.500 | SIL Open Font License 1.1 | `src/assets/fonts/departure-mono.woff2`, `src/assets/og/DepartureMono-Regular.otf` |
+| [Departure Mono](https://github.com/rektdeckard/departure-mono) | 1.500 | SIL Open Font License 1.1 | `src/assets/fonts/departure-mono.woff2` |
 
 The layout is modeled on [blog.maximeheckel.com](https://github.com/MaximeHeckel/blog.maximeheckel.com). This repo holds no code, text or pictures from it.
 
