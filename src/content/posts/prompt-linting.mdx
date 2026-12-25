@@ -15,7 +15,7 @@ draft: false
 
 This prompt builds without an error, and it's wrong in two places:
 
-```console title="mds 0.11.0"
+```console title="mds 0.13.0"
 $ mds check triage.mds
 OK: triage.mds
 $ mds build triage.mds -o -
@@ -127,11 +127,11 @@ The braces are right now. The second change is safe and still not the right one.
 
 Fixes are careful in one more way. mds lints the changed source again before it accepts it. If the original compiles, it also compares the compiled output before and after, and drops a fix that changes it. There's one exception. A brace fix changes the output on purpose, so when a file has one, mds skips the comparison for every fix in that file. The example here is such a file, and that's a good reason to use `--diff`.
 
-## The 14 rules
+## The 15 rules
 
 - **Dead or double code:** `unreachable-branch`, `duplicate-import`, `duplicate-export`, `redundant-else`, `empty-block`
 - **Unused names:** `unused-variable`, `unused-import`, `unused-function`
-- **Names and syntax:** `legacy-interpolation`, `literal-directive` for an `@if` line in a code fence that stays plain text, and `shadow-variable`, which is off until you turn it on
+- **Names and syntax:** `legacy-interpolation`, `literal-directive` for an `@if` line in a code fence that stays plain text, `import-name-conflict` for [two imports with the same name](/posts/mds-share-one-part-between-prompts/), and `shadow-variable`, which is off until you turn it on
 - **Data from a URL:** `insecure-data-origin`, `literal-credential-header`, `cross-origin-reference`
 
 Three rules are errors by default: the unreachable branch and the two duplicates. The rest are warnings, apart from `shadow-variable`.
@@ -179,19 +179,21 @@ $ mds lint --format json triage.mds | jq .
 
 `mds build` doesn't run the linter, so give `mds lint` its own step in the job.
 
-## Agent files need one rule off
+## Front matter for another program
 
-An agent definition has front matter for the program that loads it. `description` and `model` never appear in the body, so each one gives an `unused-variable` warning, and the exit code is 1. Put an `mds.json` next to the agent files:
+An agent definition has front matter for the program that loads it. `description` and `model` never appear in the body, and that's no fault. `mds lint` knows [the documented fields](https://github.com/dean0x/markdown-script/blob/v0.13.0/spec.md#agent-command-and-skill-files) of Claude Code agents, commands and skills, and an agent file with no other fault is `Clean`. A text in `description` is enough for it to take a template for such a file. So in every template with a `description`, it doesn't report an unused `name` or `model` either.
+
+A key of your own, such as `team: payments`, gives an `unused-variable` warning if the body doesn't use it, and the exit code is 1. If another program reads that key, put an `mds.json` next to the files:
 
 ```json title="mds.json"
 {"lint":{"rules":{"unused-variable":"off"}}}
 ```
 
-After that, an agent file with no other fault is `Clean`. The same warning was right about `triage.mds`, so keep this setting in the folder that needs it.
+The same warning was right about `triage.mds`, so keep this setting in the folder that needs it.
 
 ## Run it on your own prompts
 
-On a folder, `mds lint` reads the `.mds` files, including the shared parts. It skips a template that lives in a `.md` file. Read the diff, then run the last line:
+On a folder, `mds lint` reads the `.mds` files, including the shared parts. A template that lives in a `.md` file needs its own call, with its path. Read the diff, then run the last line:
 
 ```console
 $ cargo install mds-cli

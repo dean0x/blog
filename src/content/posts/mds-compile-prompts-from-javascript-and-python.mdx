@@ -55,7 +55,7 @@ help: "define 'name' in frontmatter or imports",
 span: { offset: 6, length: 4, line: 1, column: 7 }
 ```
 
-In Python it's an `MdsError` with the same fields. If the typo is in an imported file, the line is the one in that file. To see which file it is, run [`mds check`](/posts/mds-watch-check-and-source-maps/) on the template with the same values. That command comes with `cargo install mds-cli`.
+In Python it's an `MdsError` with the same fields. If you compile a file, the error also has `file`, with the path of the file that has the typo. For a shared part, that's the part and not the template that imports it, and the line is the one in there. To look for such typos before the program runs, give [`mds check`](/posts/mds-watch-check-and-source-maps/) the template and a JSON file with the values, as `--vars values.json`. The command comes with `cargo install mds-cli`.
 
 ## When you build
 
@@ -76,7 +76,7 @@ import prompt from './prompts/build.mds';
 
 `prompt` is the finished text. The module that Vite makes from it has the text and a small object with the warnings and the dependencies. It imports nothing from Markdown Script, so the program you ship doesn't need the package. Save a file that the template imports, and the dev server reloads the page with the new text.
 
-The values come from the config, and all templates of that plugin share them. The program can't pass one later. If you need that, write `\{{question}}` with a backslash: the text then has a literal `{{question}}`, and replacing it is your job. A variable that's missing at build time is an error with its line and column. Go by the message: Vite's own error window points at the compiled module.
+The values come from the config, and all templates of that plugin share them. The program can't pass one later. If you need that, write `\{{question}}` with a backslash: the text then has a literal `{{question}}`, and replacing it is your job. A variable that's missing at build time is an error with its file, line and column. Go by the message: Vite's own error window points at the compiled module.
 
 In TypeScript, add `"types": ["@mdscript/bundler-utils/mds"]`. The type is `string | MdsMessage[]` for every template, so check which one you have before you use it as a string.
 

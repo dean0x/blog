@@ -73,7 +73,7 @@ Report each finding with its file and line. Sort by {{order}}.
 
 The build writes a normal Markdown file:
 
-```console title="mds 0.11.0"
+```console title="mds 0.13.0"
 $ mds build src/reviewer.md --out-dir agents
 Compiled to agents/reviewer.md
 $ cat agents/reviewer.md
@@ -143,7 +143,7 @@ The folder for the output should be the one that your program reads, and the tem
 
 For a new template, take `.mds`. The output is `.md` in both cases, and a build, `mds fmt` or `mds lint` on a folder finds every `.mds` file in it.
 
-The marker in a `.md` file is for a template that already exists, has links to it, or has to open as Markdown in an editor that doesn't know `.mds`. It works for `mds build`, `mds check`, imports, and `mds watch` on one file. You name each file yourself, because `mds build src` leaves it out without a message, and `mds fmt` and `mds lint` don't take it by its path. From inside `src`, `mds lint - < reviewer.md` does work.
+The marker in a `.md` file is for a template that already exists, has links to it, or has to open as Markdown in an editor that doesn't know `.mds`. It works for `mds build`, `mds check`, `mds lint`, `mds fmt`, imports, and `mds watch` on one file. You name each file yourself, because on a folder these commands take only the `.mds` files, and `mds build src` leaves the others out without a message. Keep the line as it is, `type: mds` and nothing else. With a comment after it, mds stops with `ambiguous module marker`.
 
 ## A value only for this build
 
