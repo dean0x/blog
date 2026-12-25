@@ -110,4 +110,4 @@ $ skim src/app.ts --tokens 1500 --max-lines 120
 $ skim src/ --tokens 4000
 ```
 
-If you know the name of the function, you don't need a budget: [`--symbol`](/posts/skim-symbol-read-one-declaration/) prints that one declaration.
+If you know the name of the function, you don't need a budget: [`--symbol`](/posts/skim-symbol-read-one-declaration/) prints that one declaration. If you only know some words of the name, [give the search a budget](/posts/skim-search-definition-first/): `skim search "parse config" --def --tokens 1500` prints the best definitions that fit, each one whole.

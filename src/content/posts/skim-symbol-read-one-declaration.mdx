@@ -52,7 +52,7 @@ def packages/bundler-utils/src/project-root.ts:69-91: export function findProjec
 
 Line two is the useful surprise. There are two functions with this name, in two packages. After the definitions come the calls. [Another post](/posts/skim-search-definition-first/) shows the whole answer, and what to do if you don't know the name.
 
-If a name has one definition, you can skip the second step: `skim search NAME --def` prints the body right in the search result.
+If a name has one definition, you can skip the second step: `skim search NAME --def` prints the body right in the search result. If there are more, add a token limit. `skim search findProjectRoot --def --tokens 600` prints both of these functions whole.
 
 ## The comment above stays in the file
 

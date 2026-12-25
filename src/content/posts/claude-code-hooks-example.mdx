@@ -149,6 +149,6 @@ $ SKIM_PASSTHROUGH=1 git log -n 2
 $ skim init --uninstall
 ```
 
-Without `--agent`, `skim init` sets up every supported agent it finds. Today the hook changes commands only in Claude Code. The other agents get the written guide.
+Without `--agent`, `skim init` sets up every supported agent it finds. Today the hook changes commands only in Claude Code. The other agents get the written guide. After an upgrade of skim, run `skim init` again with the same options, so that the hook and the guide match the new version.
 
 The line with `SKIM_PASSTHROUGH=1` is for a single command that you want in full. The last one takes the hook out again.

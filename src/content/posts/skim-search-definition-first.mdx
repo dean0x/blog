@@ -17,7 +17,7 @@ draft: false
 
 The same name with `skim search`:
 
-```console title="skim 3.16.0, Markdown Script at 25cbc5f8, December 2026"
+```console title="skim 3.17.0, Markdown Script at 25cbc5f8, December 2026"
 $ skim search validate_import_path
 def crates/mds-core/src/resolver/import_paths.rs:102-116: pub(super) fn validate_import_path(path: &str) -> Result<(), MdsError> {
 calls: 9 lines in 4 files
@@ -52,7 +52,7 @@ For a rare name, or one where nearly every line is a call, there's nothing to le
 
 ## Two with the same name
 
-```console title="skim 3.16.0"
+```console title="skim 3.17.0"
 $ skim search check_if_block
 def crates/mds-core/src/lint/rules/empty_block.rs:155-251: fn check_if_block(
 def crates/mds-core/src/lint/rules/unreachable_branch.rs:99-109: fn check_if_block(
@@ -70,7 +70,7 @@ With a plain list, an agent could read the wrong one of the two and not notice. 
 
 Put a few words in quotes, and skim lists the files that have all of them. If fewer than three do, files with only some of the words follow.
 
-```console title="skim 3.16.0, the first lines"
+```console title="skim 3.17.0, the first lines"
 $ skim search "lock manifest" --limit 2
 files: 45 hold all 2 words; 2 listed
 crates/mds-cli/src/build/lock.rs  lock=15 manifest=56
@@ -95,10 +95,30 @@ Four things work in another way than you may expect:
 
 ## Two steps in one
 
+With `--def`, the answer has [the lines of the function](/posts/skim-symbol-read-one-declaration/) in it, if there's only one definition. If there are more, or you only know some words of the name, add a token limit:
+
+```console title="skim 3.17.0, the first lines"
+$ skim search "escape path message" --def --tokens 500 2>/dev/null
+bodies: 2 of 4; 2 budget; 5 weaker; 2 unparsed files
+  packages/mds/src/util/path-chars.ts:90-92 escapePathForMessage
+  crates/mds-core/src/lint/diagnostic.rs:1299-1314 escape_path_for_message
+  crates/mds-core/src/lint/diagnostic.rs:2902-2929 escape_path_for_message_leaves_no_forbidden_char: budget; use skim FILE --symbol NAME
+  crates/mds-core/src/lint/diagnostic.rs:2936-2948 escape_path_for_message_mixed_and_clean_input: budget; use skim FILE --symbol NAME
+def packages/mds/src/util/path-chars.ts:90-92:
+export function escapePathForMessage(path: string): string {
+  return sanitizeControlCharsWire(path).replaceAll(String.fromCodePoint(TAB), escapeCodePoint(TAB));
+}
+```
+
+Three words were enough to find the function in TypeScript and its twin in Rust, and both are printed whole. Two tests with the same words in their names didn't fit into 500 tokens, so skim says where they are. It never prints half a function.
+
+The limit is for the whole answer, and `--tokens` works without `--def` too. skim counts with OpenAI's encoding for GPT-4, and [Claude counts more](/posts/skim-token-budget-cap-what-a-read-costs/), so leave some room.
+
 ```console
 $ npm install -g rskim
 $ skim search parseConfig
 $ skim search parseConfig --def
+$ skim search "parse config" --def --tokens 1500
 ```
 
-With `--def`, the answer has [the lines of the function](/posts/skim-symbol-read-one-declaration/) in it, if there's only one definition. For [who calls the callers](/posts/claude-code-grep-vs-lsp/), there's `skim graph`.
+For [who calls the callers](/posts/claude-code-grep-vs-lsp/), there's `skim graph`.
