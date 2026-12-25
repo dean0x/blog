@@ -2,6 +2,7 @@
 title: "Cap what a file read costs, and let skim pick the view"
 date: 2026-03-18
 written: 2026-12-23
+updated: 2026-12-25
 theme: context
 related: [claude-code-large-codebase, reduce-claude-code-token-usage]
 description: "Give skim a number of tokens, and it prints a file in the first view that fits: without bodies, as signatures, or as types. It works for one file and for a whole folder."
@@ -12,7 +13,7 @@ tags: [skim, tokens, coding-agents]
 draft: false
 ---
 
-An agent sees a path, and the path doesn't say how big the file is. It finds out when the text is already in its context. With [skim](https://github.com/dean0x/skim), a command-line code reader for coding agents, it can say first how many tokens the read may cost, and it gets a view of the file that fits:
+An agent sees a path, and the path doesn't say how big the file is. It finds out when the text is already in its context. With [skim](https://github.com/dean0x/skim), it can say first how many tokens the read may cost, and it gets a view of the file that fits. skim is a command-line tool, and the option is `--tokens`:
 
 | `--tokens` | What you get from one Rust file | Tokens used |
 | ---: | --- | ---: |
@@ -23,7 +24,7 @@ An agent sees a path, and the path doesn't say how big the file is. It finds out
 
 skim can print a file in several views, from the full text down to the type declarations. [Another post](/posts/claude-code-large-codebase/) shows each one. With a budget, the agent doesn't have to choose between them. This is the second row:
 
-```console title="skim's own source at v3.12.0, read with skim 3.12.0"
+```console title="skim's own source at v3.12.0, read with skim 3.16.0"
 $ skim crates/rskim-tokens/src/counter.rs --tokens 300
 [skim] token budget: escalated from structure to signatures mode (204 tokens)
 [skim] signatures view: all but signatures removed — SKIM_PASSTHROUGH=1 for full output
@@ -45,7 +46,7 @@ fn build_bpe_err_path_is_exercised()
 fn build_bpe_ok_path_passes_bpe_through()
 ```
 
-The two `[skim]` lines go to stderr and don't count against the budget. They tell the agent which view it got, and how to get the full text.
+The `[skim]` lines go to stderr and don't count against the budget. They tell the agent which view it got, and how to get the full text. If you run the same command again, only the second one shows up.
 
 ## Start from the full text
 
@@ -91,7 +92,11 @@ This is where a budget helps most, because an agent knows even less about the si
 
 ## Leave some room for Claude
 
-skim counts with `cl100k_base`, OpenAI's encoding for GPT-4. A comment in skim's source cites guidance from Anthropic that this kind of count comes out about 15 to 20% too low for Claude on typical text, and further off on code. So leave some room: if you want about 4,000 in Claude, ask for 3,000.
+skim counts with `cl100k_base`, OpenAI's encoding for GPT-4, and Claude counts more tokens for the same text. [Anthropic says](https://github.com/anthropics/skills/blob/main/skills/claude-api/shared/token-counting.md) such a count is about 15 to 20% too low on typical text, and much further off on code.
+
+The model matters too: [from Claude 4.7 on](https://platform.claude.com/docs/en/about-claude/pricing), the same text is about 30% more tokens than in the models before.
+
+Most of what skim prints is code, so be careful and ask for half: 5,000 if the read may cost 10,000 in Claude. That's a rule of thumb and not a measured number. For an exact one, there's Anthropic's [token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting).
 
 Without any option, skim keeps its output under 29,000 characters. `--tokens` takes the place of that limit, so a large budget can print more than no budget at all.
 

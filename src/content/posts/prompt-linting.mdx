@@ -2,6 +2,7 @@
 title: "Prompt linting: find the prompt bug that compiles"
 date: 2026-09-02
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [prompt-template-with-variables, mds-fmt-refuses-to-change-what-a-prompt-compiles-to]
 description: "A prompt template can build without an error and still be wrong. mds lint finds dead branches and leftover braces, shows you a fix as a diff, and fails the job in CI."
@@ -29,7 +30,7 @@ Say nothing.
 
 The model reads `{language}` with the braces. And the source has an instruction for findings that don't block the merge, which can never reach the model.
 
-Prompt linting finds such mistakes before a model reads the prompt. `mds lint` does it for prompt templates: it reports a variable that nothing uses, or a branch that can never run. It's part of [mdscript](https://github.com/dean0x/markdown-script), my compiler for prompts in Markdown. (If you want a check of the wording, for a vague phrase or a missing output format, [prompt-lint-py](https://github.com/ravikiranpagidi/prompt-lint-py) is a small tool for that.)
+Prompt linting finds such mistakes before a model reads the prompt. `mds lint` does it for prompt templates: it reports a variable that nothing uses, or a branch that can never run. It's part of [Markdown Script](https://github.com/dean0x/markdown-script), my compiler for prompts that you want to build and check like software. (The wording is another job. In Claude Code, [`/doctor prompt-audit`](https://code.claude.com/docs/en/memory) has Claude look for outdated or conflicting lines in your instruction files, and [prompt-lint-py](https://github.com/ravikiranpagidi/prompt-lint-py) is a small tool that finds a vague phrase or a missing output format.)
 
 This is the source:
 

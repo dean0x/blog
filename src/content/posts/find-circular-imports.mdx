@@ -2,6 +2,7 @@
 title: "Find circular imports, and see which ones can break at load"
 date: 2026-12-13
 written: 2026-12-25
+updated: 2026-12-25
 theme: context
 related: [claude-code-grep-vs-lsp, skim-heatmap-what-breaks-with-a-file, claude-code-large-codebase]
 checkAgain: 2027-03-25
@@ -22,13 +23,13 @@ ReferenceError: Cannot access 'defaultRole' before initialization
 
 Two files import each other, and now the wrong one loads first. You could go and hunt down every circular import in the repo. But in TypeScript, some of them can never do this: they only carry types, and the types are gone when the program runs.
 
-`skim graph cycles` lists the circular imports it finds and marks the groups that can fail at load. So you, or your agent, can fix those and leave the others for later. It works for TypeScript, JavaScript and Python. [skim](https://github.com/dean0x/skim) is my command-line code reader for coding agents, and this command only reads your files.
+`skim graph cycles` lists the circular imports it finds and marks the groups that can fail at load. So you, or your agent, can fix those and leave the others for later. It works for TypeScript, JavaScript and Python, and it only reads your files. The command is part of [skim](https://github.com/dean0x/skim), my tool that shows coding agents the shape of a codebase for a fraction of the tokens.
 
 ## Three groups, and one that matters
 
 Here's the run on [subswitch](https://github.com/dean0x/subswitch), another project of mine, with 470 TypeScript and JavaScript files:
 
-```console title="skim 3.14.0, subswitch v0.15.1, December 2026"
+```console title="skim 3.16.0, subswitch v0.15.1, December 2026"
 $ skim graph cycles
 group: 3 members, 4 edges; kinds: value, type; load_time: true
   members: src/claude-adapter.ts, src/claude-cache.ts, src/claude-state.ts
@@ -108,7 +109,7 @@ A normal import of something that's only a type counts as `value`, because skim 
 
 ## A fix in subswitch
 
-This is what an agent did with that prompt, in a copy of the repo at v0.15.1. (0.16.0 no longer has these two files.) `claude-state.ts` took an error class and a type from `claude-adapter.ts`, which only passes both on from other files. Now it goes to those files directly:
+This is what an agent did with that prompt, in a copy of the repo at v0.15.1. `claude-state.ts` took an error class and a type from `claude-adapter.ts`, which only passes both on from other files. Now it goes to those files directly:
 
 ```diff title="src/claude-state.ts"
 -import { ReverseContractError, type Item } from "./claude-adapter.js";

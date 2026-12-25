@@ -16,7 +16,7 @@ draft: false
 
 That's the AI code review bottleneck: agents write the code, and every change still waits for a person to read it. My team got past it with five layers of checks. They are criteria that you can test in the plan, one agent that compares the result with the request, our own conventions as rules, many reviewers with one job each, and agents from other companies on top. The hardest part was releasing control of such a critical step.
 
-The slides had room for a few short sentences on each layer, and this is the longer version. Most of the system is public, in [devflow](https://github.com/dean0x/devflow), my workflow kit for Claude Code, so you can put it on your own repo today.
+The slides had room for a few short sentences on each layer, and this is the longer version. You can put most of the system on your own repo today. It's public, in [devflow](https://github.com/dean0x/devflow), my workflow kit for Claude Code with the quality checks built in.
 
 ## Others merge without a review too
 
@@ -61,6 +61,8 @@ A reviewer can be wrong, and an agent that fixes everything it's told will chang
 So between the review and the fixes there's one more agent that only sorts. It gives each finding one verdict, and to call something a false positive, it has to show the proof. A security finding can't be put off: it gets fixed, or it goes to a person. [How the sorting moved from a person to a rule](/posts/dark-factory-ai-software-development/) has its own post.
 
 After the fixes, the build, the type check, the linter and the tests run again.
+
+The review also has to end at some point. At Anthropic, one pull request [went through more than fifty rounds](https://claude.dev/blog/solving-code-review-at-anthropic/) of review and fixes overnight, until its author stopped it. By their own count, about 59% of what the reviewer kept flagging was in code that had been there since its first pass. So it rarely found new bugs, only a few more old ones each round. They don't say how many pull requests that covers. After three rounds, their reviewer asks the author to step back and rethink the approach.
 
 In May I wrote "Eventually it got better than we were." That's my judgment and not a measurement, because you can count what the reviewers find, but not what they all missed.
 

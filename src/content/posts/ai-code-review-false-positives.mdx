@@ -17,7 +17,7 @@ An AI reviewer once asked us for a named constant in place of a literal `2000`. 
 
 You could call that a false positive, but it isn't one: the reviewer was right. If you put it on the same pile as findings that are plain wrong, you'll tune the wrong thing. A reviewer that misreads code needs more context. One that asks for changes you'd never make needs other rules. So sort the two apart before you fix anything, and there's a prompt for that at the end.
 
-The numbers here come from 512 runs of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. `/devflow:code-review` sends several reviewers over a branch, each with one topic. `/devflow:resolve` then gives every finding a verdict and fixes the ones that should be fixed now, so you don't have to argue with each comment yourself.
+The numbers here come from 512 runs of [devflow](https://github.com/dean0x/devflow), which reviews a branch and fixes what's worth a fix, so you don't have to argue with each comment yourself. It's my set of commands and agents for Claude Code. `/devflow:code-review` sends several reviewers over a branch, each with one topic. `/devflow:resolve` then gives every finding a verdict and fixes the ones that should be fixed now.
 
 ## Two labels for one word
 
@@ -28,7 +28,7 @@ For a while, "false positive" in those reports covered three things: the problem
 
 With these, 1.4% of the findings are false positives and 4.1% are by design. The reviewers and the models changed in those months too, but the label did a lot of it: when a model sorted 60 random reasons from the old pile, the reviewer had been wrong about the code in only 10.
 
-A [study of 31,073 developer replies](https://arxiv.org/html/2607.03316v2) to CodeRabbit reviews found the same two piles. Developers rejected 56% of the findings that they answered. Of those, about 43% were false positives and 24% were intentional trade-offs. So when a review tool gives you a false positive rate, ask what's in it. In [ReviewBench](https://github.com/review-bench/ReviewBench/blob/main/docs/METHODOLOGY.md), the public benchmark from GitHub, which sells an AI reviewer itself, one label holds both: statements that are wrong, and findings that a senior reviewer "would not consider worth addressing".
+A [study of 31,073 developer replies](https://arxiv.org/html/2607.03316v2) to CodeRabbit reviews found the same two piles. Developers rejected 56% of the findings that they answered. Of those, about 43% were false positives and 24% were intentional trade-offs. So when a review tool gives you a false positive rate, ask what's in it. In [ReviewBench](https://github.com/review-bench/ReviewBench/blob/main/docs/METHODOLOGY.md), the public benchmark from GitHub, which sells an AI reviewer itself, one label holds both: statements that are wrong, and findings that a senior reviewer "would not consider worth addressing". Cloudflare's [security audits by agents](https://github.com/cloudflare/security-audit-skill) mix them too: by its own count, most of the high findings were real, and about half of the medium and low ones were "noise or overstated". It doesn't say how many runs are behind that.
 
 ## True, and still not worth it
 

@@ -2,6 +2,7 @@
 title: "From a request to a merged change: the devflow commands in one run"
 date: 2026-08-23
 written: 2026-12-24
+updated: 2026-12-25
 theme: agents-together
 related: [devflow-code-review-many-angles, multi-agent-orchestration-claude-code, dark-factory-ai-software-development]
 checkAgain: 2027-03-24
@@ -23,7 +24,7 @@ draft: false
 
 These four lines take an issue to a pull request that's been reviewed and repaired. You approve the plan at the start and read the result at the end. In between, agents write the code, test it, review it and fix what the review found.
 
-They're commands of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. What makes them a workflow is the hand-over: what the next one needs is in a file, in Git or on GitHub, and not in the conversation. So you can run `/clear` between any two, stop for the day, or start in the middle.
+They're commands of [devflow](https://github.com/dean0x/devflow), my harness for Claude Code: each change gets tested and compared with your request before the pull request opens, and you don't have to ask for it. What makes them a workflow is the hand-over: what the next one needs is in a file, in Git or on GitHub, and not in the conversation. So you can run `/clear` between any two, stop for the day, or start in the middle.
 
 ## The plan asks you three times
 
@@ -43,7 +44,7 @@ It prints a second suggestion next to it, with the issue number, and the two are
 
 From here you aren't asked anything unless something breaks. `/devflow:implement` makes a branch, and one agent writes the code, or several in a row for a large plan. The next one goes over it and repairs what it finds. Another compares the result with what you asked for. Then come build and tests, a round of trying the change out against the test plan, and the pull request. If your repo has CI, it waits for the result and tries to repair a red run, twice at most.
 
-It stops and gets you when an agent reports that it can't finish, when a mismatch with the request can't be repaired, or when the tests or the trial run keep failing. Then no pull request opens. If a mismatch was repaired, the report says so. By default the repair isn't compared with the request again, so look at that part of the diff yourself.
+It stops and gets you when an agent reports that it can't finish, when a mismatch with the request can't be repaired, or when the tests or the trial run keep failing. Then no pull request opens. If the trial run had to skip a required check, the command goes on, and the report says `INCOMPLETE`. If a mismatch was repaired, the report says that too. By default, only a mismatch in a security criterion is checked again after the repair. If that one is still open, the pull request opens anyway, and the report says that the branch isn't ready to merge. The other repairs aren't compared with the request again, so look at them in the diff yourself.
 
 ## The review finds the branch, the fixer finds the review
 

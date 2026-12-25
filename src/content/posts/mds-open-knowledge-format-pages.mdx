@@ -2,9 +2,10 @@
 title: "Use your knowledge pages in a prompt, without a copy"
 date: 2026-12-13
 written: 2026-12-24
+updated: 2026-12-25
 theme: prompts-as-code
 related: [mds-share-one-part-between-prompts, mds-fetch-data-into-a-prompt, mds-know-which-prompts-changed]
-description: "Keep your rules as Markdown pages, and let each prompt pick the ones it needs by tag. mdscript reads the Open Knowledge Format, so an edit in a page is in the prompt after the next build."
+description: "Keep your rules as Markdown pages, and let each prompt pick the ones it needs by tag. Markdown Script reads the Open Knowledge Format, so an edit in a page is in the prompt after the next build."
 kind: feature
 project: mds
 version: "0.12.0"
@@ -14,7 +15,7 @@ draft: false
 
 Your rules often exist twice: once as pages that people read, and once pasted into the prompts of your agents. When a page changes, the pasted text doesn't.
 
-With [mdscript](https://github.com/dean0x/markdown-script), my compiler for prompts, you don't need the pasted text. Give each page a few lines of front matter, and a prompt takes the pages themselves at each build:
+With [Markdown Script](https://github.com/dean0x/markdown-script), my compiler for prompts, you don't need the pasted text. Give each page a few lines of front matter, and a prompt takes the pages themselves at each build:
 
 ```markdown title="knowledge/rules/money.md"
 ---
@@ -81,7 +82,7 @@ For a single page there's a shorter form: `@import "../knowledge/rules/money.md"
 
 ## What the format asks for
 
-The pages follow the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81a/SPEC.md), version 0.3. For mdscript, one field is required: `type`, with any text in it except `mds`. Everything else in the header is yours, as long as it's valid YAML, and a template reaches it through `rule.meta`.
+The pages follow the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81a/SPEC.md), version 0.3. For Markdown Script, one field is required: `type`, with any text in it except `mds`. Everything else in the header is yours, as long as it's valid YAML, and a template reaches it through `rule.meta`.
 
 The files stay plain Markdown. An editor, GitHub or a person without any of these tools can read them.
 

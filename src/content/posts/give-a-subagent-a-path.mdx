@@ -2,11 +2,12 @@
 title: "Hand work from one subagent to the next with a file path"
 date: 2026-11-11
 written: 2026-12-25
+updated: 2026-12-25
 theme: context
 related: [claude-code-compact-vs-clear, reduce-claude-code-token-usage, devflow-commands-from-plan-to-release]
 checkAgain: 2027-03-25
 seoTitle: "Claude Code subagent context: pass a path, not text"
-description: "Let one Claude Code subagent write its findings to a file and give the next one the path. It reads the exact text, and your main session stays small."
+description: "Let one Claude Code subagent write its findings to a file and give the next one the path. It reads the exact text, and you don't pay for the report again with every request."
 kind: feature
 project: devflow
 version: "3.19.0"
@@ -16,11 +17,11 @@ draft: false
 
 One subagent has found the bug, and a second one should fix it. Between them sits your main session. It gets the whole report, and then it types it out again for the second agent, a bit shorter and in its own words.
 
-Have the first agent write its findings to a file, and give the second one the path. It then works from the exact text, with every line number still in it. Your main session only sees where the file is, so it has more room for the rest of your day.
+Have the first agent write its findings to a file, and give the second one the path. It then works from the exact text, with every line number still in it. Your main session only sees where the file is, so you don't pay for the whole report again with every later request.
 
-You can do this with two prompts and nothing installed. [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, does it for you when it builds from a plan.
+You can do this with two prompts and nothing installed. Or [devflow](https://github.com/dean0x/devflow), my harness for Claude Code, does it for you: when it builds from a plan, the agents that write, compare and test the code read the plan itself, not a retelling of it.
 
-## Why the main session fills up
+## What the retyping costs
 
 A subagent [doesn't see your conversation](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup). It gets its own instructions, usually your `CLAUDE.md`, and a task message that Claude writes for it. If a report has to go into that message, Claude writes the whole report again, word by word. That's model output, the [most expensive kind of token](https://platform.claude.com/docs/en/about-claude/pricing), and you wait while it's typed.
 
@@ -48,7 +49,7 @@ is the input for another agent. Its reply to you is only the absolute
 path and one sentence.
 ```
 
-The line about the other agent matters. Claude Code tells its subagents not to write report files and to answer with the text. For the general-purpose agent, [it makes an exception](https://github.com/dean0x/devflow/blob/v3.32.0/docs/reference/platform-assumptions.md) for files "written as input to another tool", so the prompt says that this one is input for another agent. The built-in Explore agent comes without the Write tool, so don't pick it for this step.
+The line about the other agent matters. Claude Code tells its subagents not to write report files and to answer with the text. For the general-purpose agent, [it makes an exception](https://github.com/dean0x/devflow/blob/v3.33.0/docs/reference/platform-assumptions.md) for files "written as input to another tool", so the prompt says that this one is input for another agent. The built-in Explore agent comes without the Write tool, so don't pick it for this step.
 
 When the answer with the path comes, open the file yourself if you want to check the cause. Then comes the fix:
 
@@ -61,7 +62,7 @@ and don't repeat what's in it.
 
 For something you already have as a file, like a plan, a spec or a long log, skip the first prompt.
 
-There's also a subagent that needs no path. [A fork](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation) starts with your whole conversation, so it already knows what was said.
+There's also a subagent that needs no path. [A fork](https://code.claude.com/docs/en/sub-agents#fork-the-current-conversation) starts with your whole conversation, so it already knows what was said. If the next agent needs the discussion and not only the report, start one with `/subtask` and the task.
 
 ## Make it a rule
 
@@ -112,6 +113,6 @@ devflow needs Node 22 or later, and the installer asks you a few questions:
 npx devflow-kit init
 ```
 
-In a new Claude Code session, plan something small with `/devflow:plan` and a sentence about what you want. At the end it suggests `/implement` with the path in it. Type it as `/devflow:implement`, and take the path, not the issue number.
+In a new Claude Code session, plan something small with `/devflow:plan` and a sentence about what you want. At the end it suggests `/devflow:implement` with the path, and with the issue number if there's an issue. Take the one with the path.
 
 Or stay with the two prompts, and use them on the next bug where one agent searches and another one repairs. While the second one works, open its file in `agent-notes/`. That's the report it's working from, word for word.

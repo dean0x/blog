@@ -2,6 +2,7 @@
 title: "From a line in the finished prompt back to the file it came from"
 date: 2026-09-02
 written: 2026-12-24
+updated: 2026-12-25
 theme: prompts-as-code
 related: [mds-share-one-part-between-prompts, mds-compile-prompts-from-javascript-and-python, prompt-linting]
 description: "A prompt built from parts has a bad sentence. A source map and a script of 13 lines say which file it's in. Plus the check before a build and the rebuild on save."
@@ -24,7 +25,7 @@ $ node where.mjs out/support.md 15
 
 Line 15 of the output is line 6 of `_rules.mds`. The path starts at the folder of the output, as long as that's in the same project. The project is the nearest folder above with `.git` or an empty file `.mdsroot`.
 
-`mds` is the command of [mdscript](https://github.com/dean0x/markdown-script), my compiler that builds prompts from Markdown files with variables, loops and imports. It writes the source map, in the same format that browsers use to show your TypeScript when the JavaScript fails. `where.mjs` is a short script that reads it. You can copy it from below.
+With [Markdown Script](https://github.com/dean0x/markdown-script), you can build a prompt from many files and still find your way back. It's my compiler for Markdown files with variables, loops and imports. Its command, `mds`, writes the source map, in the same format that browsers use to show your TypeScript when the JavaScript fails. `where.mjs` is a short script that reads it. You can copy it from below.
 
 ## The two files
 

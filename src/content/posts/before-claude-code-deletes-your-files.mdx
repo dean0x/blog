@@ -22,7 +22,7 @@ If Claude Code has just deleted your files, look in Git first. What you committe
 
 What you can change is the next time. In auto mode, the built-in start mode in the terminal, a second model looks at a delete before it runs, unless one of your allow rules covers it. By default it should [stop one that destroys files from before the session](https://code.claude.com/docs/en/permission-modes#what-the-classifier-blocks-by-default). But that's a judgment call, and if it's wrong once, the files are gone.
 
-You can forbid `rm`, and then the agent can't clean up its own temp files. You can approve each delete by hand, and then you're the slow part of the session. [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, has another way: let the agent delete, and make `rm` move the files to the trash.
+You can forbid `rm`, and then the agent can't clean up its own temp files. You can approve each delete by hand, and then you're the slow part of the session. With [devflow](https://github.com/dean0x/devflow), my commands and agents for Claude Code, the agent can delete and you can still get the files back: `rm` moves them to the trash.
 
 ```console title="A Claude Code session on macOS"
 $ ls

@@ -2,6 +2,7 @@
 title: "Let an agent keep your project's decisions and pitfalls, and take out the old ones"
 date: 2026-03-19
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [devflow-feature-knowledge-in-git, devflow-rules-in-every-prompt, claude-code-compact-vs-clear]
 checkAgain: 2027-01-31
@@ -28,7 +29,7 @@ You'd expect `~/code/shop`. You get this:
 Second line
 ```
 
-`cut` works line by line, and a line without the separator comes out whole. That broke one of the scripts in [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. The repair, in the terms of this example, was `${payload%%|*}`, which looks at the text as a whole.
+`cut` works line by line, and a line without the separator comes out whole. That broke one of the scripts in [devflow](https://github.com/dean0x/devflow), my harness for Claude Code that can learn from its mistakes. The repair, in the terms of this example, was `${payload%%|*}`, which looks at the text as a whole.
 
 For traps like this, devflow can keep a list with two kinds of entries: decisions, numbered `ADR-001` and up, and pitfalls, numbered `PF-001` and up. [The `cut` one was PF-013](https://github.com/dean0x/devflow/blob/617f4c91754f192343fafa8cc530ac3f83745547/.devflow/decisions/pitfalls.md). You don't write the entries. An agent does, from what was said in your sessions, and the agents that plan and review your next change get the ones that fit.
 
@@ -38,7 +39,7 @@ While you work, three hooks write down what you type, the last answer of each tu
 
 An entry is short. The rule has at most 400 characters and the reason 300, and it has to name the files or the area it's for. In that form, the one above could look like this:
 
-```text title="PF-013, rewritten by hand in today's form"
+```text title="PF-013, rewritten by hand in this form"
 Rule:  Take a field from a text that can have several lines with ${var%%|*}, never with cut.
 Why:   cut works line by line and prints every line without the separator in full.
 Scope: area:hooks
@@ -50,7 +51,7 @@ Whether something is worth an entry is for the model to judge. Scripts check the
 
 A list that only grows is soon useless, also one that you keep by hand. In [an audit of devflow's own list](https://github.com/dean0x/devflow/issues/413), about 84 of 110 entries added nothing: a test or `CLAUDE.md` covered them already, or they were out of date, or in there twice. They had been checked when they were written, and never again.
 
-So now every run of Curate also takes up to five old entries and compares them with the code. An entry leaves the list if a test or a rule covers it by now, if another one has replaced it, or if it no longer fits. It keeps its number in a table of inactive ones, so an old reference still leads somewhere.
+That's why every run of Curate also takes up to five old entries and compares them with the code. An entry leaves the list if a test or a rule covers it by now, if another one has replaced it, or if it no longer fits. It keeps its number in a table of inactive ones, so an old reference still leads somewhere.
 
 What hasn't become an entry goes to the archive after 30 days without a second sighting.
 
@@ -66,9 +67,11 @@ For decisions that belong to a team, there's an older form that works with any a
 
 ## Before you switch it on
 
+This works in devflow 3. Version 4.0.0 removes the feature, which is called curation, and your entries stay on your disk. The [session archive](/posts/lessons-from-past-claude-code-sessions/) also learns from your sessions, and you have to turn it on yourself: `npx devflow-kit archive --enable --project` does it for the project you're in, and normally switches curation off there. It keeps a copy of your sessions on your machine and sends parts of them to Claude. With the archive on, `npx devflow-kit archive notes` finds the active entries of your list too.
+
 The list is off in a new install. Two things happen when it's on:
 
-- **It costs a model run.** Curate works on Opus, once per session start if something is waiting. You can choose a smaller model with `curation --configure`. In our test Sonnet stayed well below the bar for these judgments, and Opus at medium effort just missed it, so the default stayed on Opus.
+- **It costs a model run.** Curate works on Opus, once per session start if something is waiting. You can choose a smaller model with `curation --configure`. In our test in October, Sonnet stayed well below the bar for these judgments, and Opus at medium effort just missed it, so the default is Opus.
 - **Your words are on the disk.** The hooks save them as they are, with anything you paste, until Curate has processed them. The folder is `.devflow/curation/`, and Git ignores it. Curate then sends them to the model again.
 
 ```bash
@@ -77,4 +80,4 @@ npx devflow-kit curation --list
 npx devflow-kit curation --disable
 ```
 
-If you had it on before 3.30.0, it's still on, and `--list` shows what it has kept so far.
+An update doesn't change your setting, and `--list` shows what devflow has kept so far.

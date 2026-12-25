@@ -2,6 +2,7 @@
 title: "Search for a name and get the definition first"
 date: 2026-11-13
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [skim-symbol-read-one-declaration, claude-code-grep-vs-lsp, claude-code-large-codebase]
 description: "skim search sorts what it finds: the definition, then the calls with the function around them, then a count of the rest. An agent sees at once what to read next."
@@ -12,11 +13,11 @@ tags: [skim, code-search, coding-agents]
 draft: false
 ---
 
-`rg -n validate_import_path` finds 24 lines in the repo of [mdscript](https://github.com/dean0x/markdown-script). The definition was somewhere in the middle, between a comment and an import. Nothing in the list marks it, and nothing says where the function ends.
+`rg -n validate_import_path` finds 24 lines in the repo of [Markdown Script](https://github.com/dean0x/markdown-script). The definition was somewhere in the middle, between a comment and an import. Nothing in the list marks it, and nothing says where the function ends.
 
 The same name with `skim search`:
 
-```console title="skim 3.13.0, mdscript at 25cbc5f8, December 2026"
+```console title="skim 3.16.0, Markdown Script at 25cbc5f8, December 2026"
 $ skim search validate_import_path
 def crates/mds-core/src/resolver/import_paths.rs:102-116: pub(super) fn validate_import_path(path: &str) -> Result<(), MdsError> {
 calls: 9 lines in 4 files
@@ -35,7 +36,7 @@ total: 26 lines in 9 files, all listed or counted; 763 files searched, 0 left ou
 
 The first line has the file and where the function starts and ends, so the next step can be a read of 15 lines. The name in brackets is the function that the call is in. Imports, comments, plain text and longer names that contain this one are counted, and `--all` prints them.
 
-[skim](https://github.com/dean0x/skim) is a command-line code reader for coding agents. Its search keeps no index. Each query looks through the files as they are on disk, also the edits you haven't committed.
+With [skim](https://github.com/dean0x/skim), your agent finds the lines that matter and reads only those. It's a command-line tool, and its search keeps no index. Each query looks through the files as they are on disk, also the edits you haven't committed.
 
 The answer is also shorter, about half the size of the one from `rg`. The more often a name comes up outside of calls, the more there is to count and not print. These are three more names from the same repo, in bytes:
 
@@ -51,7 +52,7 @@ For a rare name, or one where nearly every line is a call, there's nothing to le
 
 ## Two with the same name
 
-```console title="skim 3.13.0"
+```console title="skim 3.16.0"
 $ skim search check_if_block
 def crates/mds-core/src/lint/rules/empty_block.rs:155-251: fn check_if_block(
 def crates/mds-core/src/lint/rules/unreachable_branch.rs:99-109: fn check_if_block(
@@ -69,7 +70,7 @@ With a plain list, an agent could read the wrong one of the two and not notice. 
 
 Put a few words in quotes, and skim lists the files that have all of them. If fewer than three do, files with only some of the words follow.
 
-```console title="skim 3.13.0, the first lines"
+```console title="skim 3.16.0, the first lines"
 $ skim search "lock manifest" --limit 2
 files: 45 hold all 2 words; 2 listed
 crates/mds-cli/src/build/lock.rs  lock=15 manifest=56
@@ -77,7 +78,7 @@ crates/mds-cli/src/build/lock.rs:1: [top] //! Read a lock manifest without follo
 crates/mds-cli/src/build/lock.rs:20: [top] #[must_use = "a locked build must stop when the manifest cannot be read"]
 ```
 
-Source files come before tests, and tests before docs. Since 3.16.0, a file goes up if it defines a name with two or more of the words, and then if its own name has one of them. After that it is the number of matching lines.
+Source files come before tests, and tests before docs. Within each group, a file goes up if it defines a name with two or more of the words, and then if its own name has one of them. After that, it's how often the words come up, and a file with a fair number of each beats one that's full of a single word. In each file, such a definition is also the line you see first.
 
 Pick words that are in the code, because skim compares text and not meaning. `"lock file changes"` doesn't find `lock.rs`: the file says "differ", and never "changes". Add `-w` for whole words, or "lock" also matches "clock".
 

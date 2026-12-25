@@ -2,6 +2,7 @@
 title: "Compile a prompt inside your program, or when you build it"
 date: 2026-05-31
 written: 2026-12-24
+updated: 2026-12-25
 theme: prompts-as-code
 related: [prompt-template-with-variables, mds-message-blocks-compile-to-chat-json, mds-share-one-part-between-prompts]
 description: "Keep a prompt in a Markdown file and compile it from JavaScript, Python or Rust, or with Vite and other bundlers. A typo in a variable stops the call."
@@ -14,7 +15,7 @@ draft: false
 
 import CodeGroup from '@post/CodeGroup.astro';
 
-A prompt in your code starts as one string. Then it gets a condition, a list and a rule that three other prompts need too, and you edit all of it between quotes. With [mdscript](https://github.com/dean0x/markdown-script), my template language for prompts, it's a Markdown file. Your program passes the values, and a typo in a variable is an error before the model sees anything.
+A prompt in your code starts as one string. Then it gets a condition, a list and a rule that three other prompts need too, and you edit all of it between quotes. With [Markdown Script](https://github.com/dean0x/markdown-script), my template language for prompts, all of that moves out of the quotes and into a Markdown file. Your program passes the values, and a typo in a variable is an error before the model sees anything.
 
 There are two moments to compile that file. If the prompt needs something from the request, like the name of a customer, your program does it while it runs. If everything in it is known before you ship, the bundler can do it, and your program only gets a string.
 
@@ -73,7 +74,7 @@ After that, a template is an import:
 import prompt from './prompts/build.mds';
 ```
 
-`prompt` is the finished text. The module that Vite makes from it has the text and a small object with the warnings and the dependencies. It imports nothing from mdscript, so the program you ship doesn't need the package. Save a file that the template imports, and the dev server reloads the page with the new text.
+`prompt` is the finished text. The module that Vite makes from it has the text and a small object with the warnings and the dependencies. It imports nothing from Markdown Script, so the program you ship doesn't need the package. Save a file that the template imports, and the dev server reloads the page with the new text.
 
 The values come from the config, and all templates of that plugin share them. The program can't pass one later. If you need that, write `\{{question}}` with a backslash: the text then has a literal `{{question}}`, and replacing it is your job. A variable that's missing at build time is an error with its line and column. Go by the message: Vite's own error window points at the compiled module.
 

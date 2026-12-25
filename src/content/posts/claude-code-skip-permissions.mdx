@@ -81,8 +81,8 @@ Rules work in every mode. They're read in a fixed order: [deny, then ask, then a
 Rules have gaps:
 
 - In auto mode, an allow rule also skips the second model. Keep those rules narrow.
-- `Bash(curl *)` doesn't match `/usr/bin/curl`, and `Bash(git push *)` doesn't match `git -C ../app push`. That holds for `ask` rules too.
-- `Read(./.env)` stops the Read tool, and commands like `cat .env`. It doesn't stop `grep -r` over the folder, or a script that opens the file itself.
+- A Bash rule covers the usual form of a command, and [not every other one](https://code.claude.com/docs/en/permissions#bash-rule-limits). With an option between `git` and `push`, `Bash(git push *)` doesn't match. That holds for `ask` rules too, so protect a branch that matters on the server.
+- `Read(./.env)` stops the Read tool, and commands like `cat .env`. It only sees the command, though, and not which files a program opens once it runs. With the [sandbox](#the-sandbox-for-what-a-command-does) on, the same rule [also holds for the programs that run in it](https://claude.dev/blog/rethinking-claude-code-best-practices/).
 - A [mod](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods) that you installed can approve some calls that a deny rule or a hook refuses.
 
 ## A hook for what a rule can't say
@@ -98,18 +98,17 @@ if [[ "$command" =~ git[[:space:]].*push.*(--force|[[:space:]]-f([[:space:]]|$))
 fi
 ```
 
-Here are six commands. A 2 means blocked:
+Here are five commands. A 2 means blocked:
 
 ```console title="Exit code of the hook for each command"
 0  git push
 2  git push --force
 2  git -C ../app push -f origin main
 2  git push --force-with-lease
-0  git push origin +main
 0  ./release.sh
 ```
 
-The last two get through. `+main` is a forced push in another spelling, and the hook can't see what `release.sh` does. The hook also stops a harmless commit whose message mentions `push --force`. If a branch must never be overwritten, protect it on the server.
+The last one gets through, because the hook can't see what `release.sh` does. It doesn't know every way to write a forced push either. The hook also stops a harmless commit whose message mentions `push --force`. If a branch must never be overwritten, protect it on the server.
 
 ## The sandbox, for what a command does
 

@@ -2,6 +2,7 @@
 title: "Make two agents argue about a design before you choose it"
 date: 2026-12-24
 written: 2026-12-25
+updated: 2026-12-25
 theme: agents-together
 related: [claude-code-agents-talk-to-each-other, claude-code-debugging, run-several-claude-code-sessions]
 checkAgain: 2027-03-25
@@ -37,7 +38,7 @@ Participants: 2 | Arguments: 4
    "Agreed, if plugins can still be added later"
 ```
 
-The tool is [townhall](https://github.com/dean0x/townhall), a command-line program of mine that stores a debate as files in your project. It works with any two agents that can run shell commands, for example Claude Code in one terminal and Codex in the other.
+[townhall](https://github.com/dean0x/townhall) keeps the arguments, so you can still look up a year from now why you chose this. It's a command-line program of mine that stores a debate as files in your project. It works with any two agents that can run shell commands, for example Claude Code in one terminal and Codex in the other.
 
 You could also paste the answers from one window into the other. With townhall, a rebuttal can't just say "I disagree": it has to name the entry that it answers and give its reasons. And you read both sides in one log, not in two scrollbacks.
 
@@ -168,6 +169,6 @@ npm run build
 npm link
 ```
 
-`npm link` makes `townhall` available in every folder. If you have a copy from before 0.3.2, pull and build it again, because the tree needs it.
+`npm link` makes `townhall` available in every folder. The tree needs townhall 0.3.2 or later.
 
 townhall itself calls no model, so a debate uses only the tokens of your two sessions. Pick a question where you could defend both sides yourself.

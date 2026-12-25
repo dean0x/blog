@@ -2,11 +2,12 @@
 title: "Run each devflow agent on the provider you want"
 date: 2026-08-23
 written: 2026-12-24
+updated: 2026-12-25
 theme: agents-together
 related: [claude-code-subagent-model, run-a-claude-code-subagent-on-an-openai-model, claude-code-and-codex-together]
 checkAgain: 2027-02-24
-seoTitle: "Claude Code agents on Codex, Kimi, Gemini or Cursor"
-description: "Let a GPT, Kimi, Gemini or Cursor model review what Claude wrote. One command moves one devflow agent to another provider, and the rest of them stay on Claude."
+seoTitle: "Claude Code agents on Codex, Kimi or Grok Build"
+description: "Let a GPT, Kimi or Grok model review what Claude wrote. One command moves one devflow agent to another provider, and the rest of them stay on Claude."
 kind: feature
 project: devflow
 version: "2.0.0"
@@ -14,18 +15,19 @@ tags: [devflow, claude-code, codex, providers]
 draft: false
 ---
 
-If Claude writes your code and Claude reviews it, both can miss the same thing. In [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, you can give the review to a model from another company and leave everything else where it is. The same works for a small job that a cheaper model can do.
+If Claude writes your code and Claude reviews it, both can miss the same thing. A model from another company may catch it.
 
-Besides Claude, four providers can run a devflow agent. Each one uses a sign-in that you may already have on your machine, and none of them needs an API key:
+[devflow](https://github.com/dean0x/devflow) builds quality checks into Claude Code, with my own set of commands and agents, and you pick the provider for each agent. Give the review to a GPT model and leave everything else where it is. The same works for a small job that a cheaper model can do.
+
+Each provider in this table uses a sign-in that you may already have on your machine, and none of them needs an API key:
 
 | Provider | You sign in with | Names you can pick | Your code goes to |
 | --- | --- | --- | --- |
 | Codex | `codex login` | `sol`, `astra`, `terra`, `luna` | OpenAI |
 | Kimi | `kimi login` | `kimi`, `kimi-highspeed` | Moonshot AI |
-| Gemini (macOS only) | `agy` | `hydrogen`, `neon`, `carbon` | Google |
-| Cursor | `agent login` | `composer`, `grok` | Cursor |
+| Grok Build (formerly Cursor) | `agent login` | `composer`, `grok` | SpaceXSI |
 
-You only need the ones you want to use. The sign-in is all it takes, with no entry in a config file.
+You only need the ones you want to use. The sign-in is all it takes, with no entry in a config file. In devflow's list and commands, Grok Build has the name `cursor`.
 
 ## Move one agent
 
@@ -45,13 +47,13 @@ There's a form without the list, too:
 npx devflow-kit agents --set review --provider codex --model sol
 ```
 
-It checks the name against a saved list of models, and right after the first `proxy --enable` that list can be empty. If the command refuses, open `devflow agents` once. That fills it.
+It checks the name against a saved list of models, and right after the first `proxy --enable` that list can be empty. If the command refuses, open `npx devflow-kit agents` once. That fills it.
 
 All other agents stay where they are. The code agent is three entries, `code`, `fix` and `refactor`, so set each one that you want to move. The only entry that can't leave Claude is `memory`, a background job.
 
 ## Everything goes through the relay
 
-Claude Code has one address for its requests, and it's the same for the main conversation and all agents. `proxy --enable` points it to a small program on your own machine, at `127.0.0.1:4141`. That program looks at the model name of each request. Claude models go on to Anthropic, `sol` goes to OpenAI.
+Claude Code has one address for its requests, and it's the same for the main conversation and all agents. `proxy --enable` points it to a small program on your own machine, at `127.0.0.1:4141`. That program is [subswitch](/posts/claude-code-subagent-on-kimi-cursor-or-together/), and devflow installs it for you. It looks at the model name of each request. Claude models go on to Anthropic, `sol` goes to OpenAI.
 
 So your main conversation passes through it as well, even if only one agent uses another provider. If the program isn't running, no request gets out, whether it's for Claude or not. devflow starts it again at the beginning of a session, not in the middle of one.
 
@@ -63,12 +65,12 @@ An agent sends its whole conversation to its provider: its instructions, the fil
 
 One case is easy to miss. If you've picked a model for an agent and you aren't signed in at that provider, the choice waits. Sign in later, for some other reason, and devflow can switch it on by itself, and your code goes there from then on. `npx devflow-kit agents --list` shows every choice that's saved, the waiting ones included.
 
-For Gemini, devflow's docs have a line of their own: "Check Google's terms for your account before you use Gemini through Devflow."
+Kimi has a rule about how you work, too. Its plan is [for interactive use only](https://www.kimi.ai/help/kimi-code/community-guidelines), so pick another provider for an agent in a run that a script starts.
 
 ## When a provider says no
 
 - **You're signed out.** The agent gets an error with the name of the provider and the command to sign in. It doesn't quietly change to Claude.
-- **The provider refuses the sign-in.** If Codex, Kimi or Gemini answers with a 401, the relay can use a Claude model in its place. With Cursor it can't.
+- **The provider refuses the sign-in.** If Codex or Kimi answers with a 401, the relay can use a Claude model in its place. With Grok Build it can't.
 - **The provider's limit is reached.** I know of no switch back to Claude for this one. The agent reports an error.
 
 The other direction exists: Claude first, and another provider when Claude's limit is reached. It's set for one agent at a time:
@@ -85,11 +87,11 @@ The substitute can be a model from Codex or Kimi, up to three in a row, and it r
 
 ## What gets lost, and what it costs
 
-The models don't all take what Claude takes. Codex doesn't get to see images that come out of a tool. Gemini refuses a request with an image, and Cursor refuses images and documents. A new conversation with Cursor takes about 6 to 9 seconds until the first word.
+The models don't all take what Claude takes. With the relay that devflow installs today, Codex doesn't get to see images that come out of a tool, and Grok Build refuses images and documents. If your reviewer has to look at screenshots, leave it on Claude.
 
-Try a Gemini agent on something small first. On Google's free plan, one subagent can already run into the limit, and neither `neon` nor `carbon` has answered a request through the relay yet.
+Grok Build is also the slow starter, because the relay runs its command-line program `agent` for each request. A new conversation takes about 6 to 9 seconds until the first word. For this you need `agent`, from the install script at [cursor.com/install](https://cursor.com/install), and not Grok Build's newer program `grok`. The relay was only checked with `agent`, on a Mac.
 
-The use counts against your plan at the provider. `carbon` and `neon` need a paid Google plan, and `kimi-highspeed` a Kimi plan that has it. Cursor can produce a bill: it sells some models only for extra money. Those are refused unless you write `allowPaidModels: true` into the config yourself. `composer` and `grok` use your plan. When that's used up, they can cost extra too, and the relay can't stop it.
+The use counts against your plan at the provider, and `kimi-highspeed` needs a Kimi plan that has it. Grok Build can produce a bill: it sells some models only for extra money. Those are refused unless you write `allowPaidModels: true` into the config yourself. `composer` and `grok` use your plan. When that's used up, they can cost extra if your account has prepaid credit or on-demand use, and the relay can't stop it.
 
 ## Back to Claude
 
@@ -101,4 +103,4 @@ npx devflow-kit agents --set review --model default
 npx devflow-kit proxy --disable
 ```
 
-After `--disable`, the agents have the Claude models they came with. Sessions that are still open keep sending to the relay, which `--disable` has stopped, so restart them.
+Sessions that are still open keep sending to the relay, which `--disable` has stopped, so restart them. After that, every agent is back on the Claude model it came with.

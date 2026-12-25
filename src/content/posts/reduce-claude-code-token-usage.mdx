@@ -25,7 +25,7 @@ The [docs page on costs](https://code.claude.com/docs/en/costs#reduce-token-usag
 | `git diff` through skim, the same 24 | 294,311 to 282,951 characters | 4% | header lines of the diff |
 | Only the last 100 lines of a long test run that passed | about 2,000 (a preview) to 4,388 characters | nothing | everything above them |
 
-The commits are from the repo of [skim](https://github.com/dean0x/skim), a code reader I made for agents, and its commit messages are long. Each row is about one command, so don't add them up.
+The commits are from the repo of [skim](https://github.com/dean0x/skim), which has long commit messages. skim shows an agent the shape of a codebase for a fraction of the tokens, and I made it. Each row is about one command, so don't add them up.
 
 ## Long output is cut already
 
@@ -42,6 +42,8 @@ In 173 finished tasks in my repos, 95% of the tokens were old conversation, read
 On Opus 5.6 and Sonnet 5.6, reading a token from the cache costs [5% of the normal input price](https://platform.claude.com/docs/en/about-claude/pricing). That sounds like nothing. But with 150,000 tokens in the conversation, each request then costs as much as 7,500 new input tokens before anything new is in it. A request goes out every time Claude has used its tools, too, and not only when you type.
 
 A break is worse. By default, the cache lasts an hour in your main conversation on a subscription, and five minutes for agents, on usage credits and with an API key. Come back later than that, and all 150,000 tokens are written to the cache again, at 1.25 or 2 times the input price. That's as much as 25 or 40 of those requests.
+
+How that adds up, [Requesty counted](https://www.requesty.ai/blog/claude-5-minute-prompt-cache) in 30 days of its own traffic from Claude Code and four other coding agents. Rebuilding the cache after breaks of more than five minutes made 23.1% of the Claude bill, and 9.3% of the bill for GPT models. Requesty sells a gateway with caching, and it doesn't say how many sessions it counted. This is also API traffic: in your main conversation on a subscription, with the one-hour cache, a break of 20 minutes doesn't count.
 
 So if the old conversation has nothing to do with the next task, use `/clear`, which costs nothing. `/compact` has to read the conversation before it can shorten it. That's cheap while the cache is warm and expensive after a long break.
 

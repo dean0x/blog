@@ -19,7 +19,7 @@ In my own chain of Claude Code agents, one agent made no fix that mattered in 70
 
 The one with zero out of 70 is called Polish. Its job is to read the code that another agent just wrote and make it cleaner, and in a third of those runs it changed nothing at all. So I took it out of the default. The useful part of its checklist went into the rules of the agent that writes the code, as one line.
 
-That chain is [devflow](https://github.com/dean0x/devflow), my commands and agents for Claude Code that take a change from a plan to a pull request, with checks in between. Agents add up in such a chain: our median full task runs 46 of them, and [each one is on the bill](/posts/claude-code-agent-teams-cost/).
+That chain is [devflow](https://github.com/dean0x/devflow). It takes a change from your plan to a pull request that's been tested and checked, and it's my meta harness for Claude Code. Agents add up in such a chain: our median full task runs 46 of them, and [each one is on the bill](/posts/claude-code-agent-teams-cost/).
 
 Claude Code has [five ways](https://code.claude.com/docs/en/agents) to run tasks in parallel: subagents, agent view, agent teams (off by default), projects and dynamic workflows. A workflow is a script, and you can [save it as a command](https://code.claude.com/docs/en/workflows) that runs the same steps on every branch. devflow is a chain that's already built. The question in the title fits all of them.
 
@@ -103,4 +103,8 @@ $ devflow gates --status
 
 ## Which of your agents would you miss?
 
-You can do the same with any agent in your own setup. Go through its last 20 runs and put each one in a column: changed nothing, changed the style, fixed something that matters. If the third column is empty, take the agent out of the default, unless it looks for something rare and expensive, like a security hole. Then put the one thing it was good at into the prompt of the agent before it.
+You can do the same with any agent in your own setup. Go through its last 20 runs and put each one in a column: changed nothing, changed the style, fixed something that matters. If the third column is empty, take the agent out of the default, unless it looks for something rare and expensive, like a security hole.
+
+If you have a set of test tasks, [Anthropic's version of this](https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) gives you a score. Run them with the subagent, then with its job moved into the main agent, and keep the subagent only if the second run scores worse. Ten tasks are enough to start, but run each one more than once. Look at which ones flip, too: in Anthropic's own sample, the merged version was faster and broke a process that had passed before, and that showed up in only one run out of two.
+
+Whatever you take out, put the one thing it was good at into the prompt of the agent before it.

@@ -2,6 +2,7 @@
 title: "Prompt templates with variables in plain Markdown files"
 date: 2026-05-31
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [prompt-linting, mds-message-blocks-compile-to-chat-json, mds-fmt-refuses-to-change-what-a-prompt-compiles-to]
 seoTitle: "Prompt template with variables, in plain Markdown"
@@ -28,7 +29,7 @@ Review the Go code. Sort by .
 
 There's no value for `ORDER`, and no error either. The model gets half a sentence. Jinja, the usual template engine in Python, [also prints nothing for a missing name](https://jinja.palletsprojects.com/en/stable/api/#undefined-types), until you set `StrictUndefined`. For two gaps and a prompt that you read before you send it, that's fine.
 
-[mdscript](https://github.com/dean0x/markdown-script), a compiler of mine for Markdown templates, stops with an error and shows the line. It's made for prompts that also need a list, a condition, or a paragraph that several files share.
+[Markdown Script](https://github.com/dean0x/markdown-script), a compiler of mine for Markdown templates, doesn't let half a sentence through: it stops with an error and shows the line. It's made for prompts that also need a list, a condition, or a paragraph that several files share.
 
 ## A template that stays a .md file
 
@@ -56,7 +57,7 @@ Block the merge if a finding is critical.
 @end
 ```
 
-This is an agent definition with an import, a loop and a condition in it. The file is still called `reviewer.md`. Line 2 is the switch for mdscript. The command is `mds`, and its own file extension is `.mds`. But agent definitions, skills and rules are `.md` files, so it also takes a `.md` file that says `type: mds`.
+This is an agent definition with an import, a loop and a condition in it. The file is still called `reviewer.md`. Line 2 is the switch for Markdown Script. The command is `mds`, and its own file extension is `.mds`. But agent definitions, skills and rules are `.md` files, so it also takes a `.md` file that says `type: mds`.
 
 The reason to want a template at all is the shared paragraph. A plain Markdown file can't include another one. If three agents have to report findings in the same way, you paste the paragraph three times, and a change means three edits.
 
@@ -135,8 +136,6 @@ mds::io
   × output would overwrite the entry file: "src/reviewer.md"; write it
   │ elsewhere with -o <file> or --out-dir <dir>
 ```
-
-Versions before 0.5.0 did replace the template with its output. If you still have one of those, upgrade before you build a `.md` source.
 
 The folder for the output should be the one that your program reads, and the templates should be somewhere else. A source with the name `reviewer.md` looks like an agent definition to any program that loads agents from a folder.
 

@@ -30,7 +30,7 @@ If the command moves to the background, wait until it has ended.
 Then read the last line of the log.
 ```
 
-Change `npm test` to your own command. The rest works as it is, in bash and zsh, on macOS and Linux. It comes from [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, where the agents [test this way without being told](#in-devflow-its-built-in).
+Change `npm test` to your own command. The rest works as it is, in bash and zsh, on macOS and Linux. It comes from [devflow](https://github.com/dean0x/devflow), which builds, tests and checks a change for you before the pull request opens. I make it for Claude Code, and its agents [test this way without being told](#in-devflow-its-built-in).
 
 "Nothing after it" matters: the line as a whole ends with the code of `tail`, so an `&& git push` would push after a failed run too.
 
@@ -38,7 +38,7 @@ If Claude Code asks for permission each time, put the line into a script in your
 
 ## Passed, broken, stopped
 
-Here's the form with seven real tests from my tool [tokenmeter](https://github.com/dean0x/tokenmeter): one normal run, one with a line of the source broken on purpose, and one that was stopped a tenth of a second after the start.
+Here's the form with seven real tests from [tokenmeter](https://github.com/dean0x/tokenmeter), my tool that estimates how much of your week a task will use: one normal run, one with a line of the source broken on purpose, and one that was stopped a tenth of a second after the start.
 
 ```text title="The last line of each log"
 normal    EXIT=0

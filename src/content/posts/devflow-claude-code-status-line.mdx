@@ -2,6 +2,7 @@
 title: "A Claude Code status line with your limits, context and cost in it"
 date: 2025-10-03
 written: 2026-12-24
+updated: 2026-12-25
 theme: limits-and-cost
 related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-compact-vs-clear, claude-code-pricing-what-a-task-costs]
 checkAgain: 2027-03-24
@@ -44,7 +45,7 @@ You don't have to write it yourself, either. `/statusline` followed by a descrip
 
 ## What devflow puts there
 
-[devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, comes with a bigger one, the HUD. It answers what you'd otherwise look up in `/usage`, `/context` and `git status`: how much is left, when it resets, and what's different on this branch. You can install it without the rest of devflow.
+How much is left, when does it reset, and what's different on this branch? You'd look that up in `/usage`, `/context` and `git status`. The HUD keeps the answers under your prompt. It's the bigger status line that comes with [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, and you can install it without the rest.
 
 ```text title="devflow 3.32.0, colors removed, folder name shortened"
 skim · fix/git-exit-code* · 1↑ 1↓ · v3.14.0 +6 · 5 worktrees · 9 files · +88 -58
@@ -57,11 +58,11 @@ The first line is from a second folder of the same project.
 
 The top line is Git. The star means that there are new files or changes you haven't staged. Staged ones get a `+`. The branch is one commit ahead of its base and one behind, and six commits have landed since the tag `v3.14.0`. The files and line counts are the whole branch against its base, with your uncommitted edits to tracked files.
 
-In the second line, `7d` is the weekly Claude limit, with the time until it resets. Claude Code hands it over in the JSON, but only on a subscription and only after the first answer of a session. The five-hour limit is missing because Claude Code doesn't report one for my plan at the moment. If it does for yours, `5h` stands in front of `7d`, with its own bar and its own reset. The bars turn yellow at 50% and red at 80%. If you use Codex as well, its limit stands next to them.
+In the second line, `7d` is the weekly Claude limit, with the time until it resets. Claude Code hands it over in the JSON, but only on a subscription and only after the first answer of a session. If Claude Code reports a five-hour limit too, `5h` stands in front of `7d`, with its own bar and its own reset. The bars turn yellow at 50% and red at 80%. If you use Codex as well, its limit stands next to them.
 
 The third line has the model, the files and settings that shape the session, and the cost: this session, the last 7 days, the last 30. The dollars are Claude Code's estimate at list prices and not my bill, because I'm on a subscription. The HUD can also count MCP servers, but only the servers in the two `settings.json` files, yours and the project's. One that you added with `claude mcp add`, or one from `.mcp.json`, isn't in that number.
 
-The `Curation` line counts what devflow has recorded about the project so far: 11 decisions and 40 pitfalls.
+The `Curation` line counts what devflow has recorded about the project so far: 11 decisions and 40 pitfalls. The feature behind it, [curation](/posts/devflow-decisions-and-pitfalls/), is off in a new install, and devflow 4.0.0 removes it. Without a record there's no such line.
 
 A part with nothing to say stays away. Outside a Git repo, the first line is only the folder name. There can be more lines, too: one for the limits of Gemini or Kimi if you turn that check on, and one when a new version of devflow is out.
 
@@ -75,7 +76,7 @@ If you want to know when a compact is coming, take the percentage. For [the pric
 
 The status line uses no model tokens. It does start programs on your machine, though, and it does so whenever Claude Code asks for an update: after each new message, after a compact, after a change of the permission mode.
 
-For one update, the HUD is one Node process that starts up to 14 Git commands, and sometimes a second Node process for the Codex limits. An update that takes longer than two seconds prints nothing, and the next one tries again.
+For one update, the HUD is one Node process that starts up to 14 Git commands, and sometimes a second Node process for the Codex limits. A part that takes longer than about a second is left out, and the line names it, for example `not ready: git`.
 
 By default, two parts can reach the network:
 

@@ -23,7 +23,7 @@ I think software for agents has to be malleable. The person who uses it should b
 
 ## Agent software is soft already
 
-[devflow](https://github.com/dean0x/devflow) is a set of commands, agents, skills and rules for Claude Code. Nearly all of what a user sees of it is Markdown. The testing skill is a text file that says how to test. If your team runs its tests against a real Postgres and my skill says something else, you don't need a feature request. You open the file and change the sentence. In Claude Code itself, you can describe a change to how it looks or behaves, and Claude writes it as [a mod](https://code.claude.com/docs/en/plugins/mods/overview).
+[devflow](https://github.com/dean0x/devflow) teaches Claude Code how to test and review, with commands, agents, skills and rules. Nearly all of what a user sees of it is Markdown. The testing skill is a text file that says how to test. If your team runs its tests against a real Postgres and my skill says something else, you don't need a feature request. You open the file and change the sentence. In Claude Code itself, you can describe a change to how it looks or behaves, and Claude writes it as [a mod](https://code.claude.com/docs/en/plugins/mods/overview).
 
 So people will change devflow, whether I plan for that or not. If I don't plan for it, they edit the installed file, and the next install writes over it. Their change is gone.
 
@@ -58,7 +58,7 @@ A setting only covers what I built a switch for. I have one for compliance frame
 
 Between a full copy and a switch there's a third way: the base says which parts can be replaced, and the user's file holds only the part they changed.
 
-[Markdown Script](https://github.com/dean0x/markdown-script), my template language for prompts, works like that. Here's a small reviewer prompt as an example, and a version of it for a team that tests against a real Postgres:
+In [Markdown Script](https://github.com/dean0x/markdown-script), my template language for prompts, a team can change its one part and still get the fixes to the rest. Here's a small reviewer prompt as an example, and a version of it for a team that tests against a real Postgres:
 
 <CodeGroup label="A base prompt, the team's change, and the result">
 

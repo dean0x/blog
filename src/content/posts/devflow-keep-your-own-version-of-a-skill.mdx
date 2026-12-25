@@ -2,6 +2,7 @@
 title: "Edit a devflow skill and keep your version through the next install"
 date: 2026-03-08
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [agent-software-must-be-malleable, claude-code-subagent-model]
 description: "One command gives you your own copy of a devflow skill, and each later install uses it in place of the original. How to make it, check it and undo it."
@@ -14,7 +15,7 @@ draft: false
 
 You edit a skill so it fits your team, and after the next upgrade your edit is gone. In [devflow](https://github.com/dean0x/devflow) one command prevents that: it gives you a copy of the skill that every later install uses in place of mine.
 
-devflow adds commands, agents and skills to Claude Code. A skill is a folder of Markdown that tells the agent how to do one kind of work. The one for software design says that in a new project, every operation that can fail "must return a Result type". If your team uses exceptions, you want to change that line.
+With devflow, Claude Code works by instructions that you can read and change. They come as commands, agents and skills. A skill is a folder of Markdown that tells the agent how to do one kind of work. The one for software design says that in a new project, every operation that can fail "must return a Result type". If your team uses exceptions, you want to change that line.
 
 Don't do it in `~/.claude/skills/devflow:software-design/`, the folder that Claude Code loads. You run `devflow init` again after each upgrade, and it writes my files over the ones in there. The output doesn't mention it. Ask for your own copy first:
 

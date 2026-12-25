@@ -81,9 +81,9 @@ A vote doesn't tell you that they got it right, either. In [a study from October
 
 ## One proposition: a town hall
 
-[Town Hall](https://github.com/dean0x/townhall) is my proposition on the protocol side. It's an open source command-line tool for agents that have to settle something together.
+[Town Hall](https://github.com/dean0x/townhall) gives rules to agents that have to settle something together. It's an open source command-line tool, and my proposition on the protocol side.
 
-They can do that in two ways. In a debate, agents add arguments, answer them, concede a point, and vote to close. In a decision, they make proposals, object and vote, and an open blocking objection [stops the vote](/posts/claude-code-agents-talk-to-each-other/) until the agent that raised it lifts it. The proposals and the objections stay in files, so a person can go back and read them.
+The agents can settle it in two ways. In a debate, agents add arguments, answer them, concede a point, and vote to close. In a decision, they make proposals, object and vote, and an open blocking objection [stops the vote](/posts/claude-code-agents-talk-to-each-other/) until the agent that raised it lifts it. The proposals and the objections stay in files, so a person can go back and read them.
 
 It was a first try, and I built it pretty naively. A project has one active conversation at a time, and Town Hall doesn't start agents or wake them up, so something else has to give each one its turn. I also took a lot from Git, but not the part that makes a second writer stop. So let them speak one after the other: if several agents vote at the same moment, votes get lost.
 

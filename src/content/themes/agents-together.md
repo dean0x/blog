@@ -7,7 +7,7 @@ order: 3
 
 Coding agent orchestration comes down to three choices: what each agent does, which model it runs on, and who decides when two of them disagree. Give each agent one job that ends in a report. Count what came out of it, and leave it out if nothing in there mattered.
 
-This is the state of December 24, 2026. The numbers are from [devflow](https://github.com/dean0x/devflow), my set of agents and commands for Claude Code.
+This is the state of December 24, 2026. The numbers are from [devflow](https://github.com/dean0x/devflow), which gives each job in a change to an agent of its own, on a model that fits the job. I make it for Claude Code.
 
 ## Split by job, then count
 

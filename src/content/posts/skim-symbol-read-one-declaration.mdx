@@ -2,6 +2,7 @@
 title: "Pull one function out of a 2,000-line file, by name"
 date: 2026-11-13
 written: 2026-12-23
+updated: 2026-12-25
 theme: context
 related: [skim-search-definition-first, claude-code-large-codebase, claude-code-grep-vs-lsp]
 description: "skim FILE --symbol NAME prints one declaration, as raw source and with its line range. An agent reads 71 tokens in place of 22,405."
@@ -18,7 +19,7 @@ import poster from '../assets/skim/symbol-poster.webp?url';
 
 `module-scanner.ts` is 1,997 lines long, and `findProjectRoot` is 11 of them.
 
-```console title="mdscript, read with skim 3.12.0 in December 2026"
+```console title="Markdown Script, read with skim 3.12.0 in December 2026"
 $ skim packages/mds/src/util/module-scanner.ts --symbol findProjectRoot 2>/dev/null
 export function findProjectRoot(start: string): string {
   const normalized = resolve(start);
@@ -35,7 +36,7 @@ export function findProjectRoot(start: string): string {
 
 The whole file is 22,405 tokens. This is 71.
 
-[skim](https://github.com/dean0x/skim) is a command-line code reader for coding agents. The output is raw source, so an agent can use it for an edit. A notice on stderr, hidden above, gives the position: `lines 85-95 of 1997 shown (84 above, 1902 below not shown)`. With `-n`, each printed line also gets its line number from the source file.
+With [skim](https://github.com/dean0x/skim), my command-line code reader for coding agents, your agent can read just the function it needs. The output is raw source, so it can use that for an edit. A notice on stderr, hidden above, gives the position: `lines 85-95 of 1997 shown (84 above, 1902 below not shown)`. With `-n`, each printed line also gets its line number from the source file.
 
 The function hands the real work to `_findProjectRootUncached`. The agent sees the name in the output and can ask for that one next.
 
@@ -72,7 +73,7 @@ Ask for `--symbol findProjectRoot` in that file and you get lines 69 to 91, with
   width={1080}
   height={1080}
   label="A terminal runs skim node.ts with symbol lintVirtual. Only that function stays, lines 433 to 446 of 454, and 4,335 tokens become 124."
-  caption="Another function from mdscript, recorded with skim 3.7.0 in December 2026."
+  caption="Another function from Markdown Script, recorded with skim 3.7.0 in December 2026."
 />
 
 ## Which name to give it

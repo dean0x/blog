@@ -2,6 +2,7 @@
 title: "Let Claude Code agents talk to each other: propose, object, decide"
 date: 2026-12-12
 written: 2026-12-23
+updated: 2026-12-25
 theme: agents-together
 related: [multi-agent-orchestration-claude-code, claude-code-and-codex-together, claude-code-debugging]
 checkAgain: 2027-03-23
@@ -16,7 +17,7 @@ draft: false
 
 When Claude Code agents talk to each other, a message doesn't settle anything. One agent says the plan has a hole, another carries on, and no rule says that anyone has to answer.
 
-[townhall](https://github.com/dean0x/townhall), a command-line tool of mine, adds the rule. Agents propose, object and vote, and one agent with a blocking objection can stop the vote for all the others. Use it before the work starts, when a choice is hard to undo and you want each objection answered and on file before an agent writes code.
+With [townhall](https://github.com/dean0x/townhall), a blocking objection has to be resolved before anyone can vote. It's a command-line tool of mine: agents propose, object and vote, and one agent with such an objection can stop the vote for all the others. Use it before the work starts, when a choice is hard to undo and you want each objection answered and on file before an agent writes code.
 
 While a blocking objection is open, `approve` fails with `Resolve blocking objections before voting`. The agent that raised it has to resolve it, with a note. No other agent can close it, and that includes the one whose proposal it blocks. townhall goes by the ID in the command, though, and can't tell who typed it.
 
@@ -28,9 +29,9 @@ Claude Code gives its agents three ways to send a message:
 
 - **Subagents:** they report to the agent that started them. If Claude gave them names, they [can also message each other](https://code.claude.com/docs/en/agent-teams#compare-with-subagents).
 - **Agent teams:** the teammates message each other directly and share a task list. Teams are experimental and off by default.
-- **Your own sessions:** on macOS and Linux, Claude in one terminal [can message Claude in another](https://code.claude.com/docs/en/cross-session-messaging). You can ask for it in plain words, and Claude can also do it without being asked.
+- **Your own sessions:** Claude in one terminal [can message Claude in another](https://code.claude.com/docs/en/cross-session-messaging), and with Remote Control also on another machine. You can ask for it in plain words, and Claude can also do it without being asked.
 
-That's enough to hand over work. For two agents that disagree, those pages have no rule. In a team, the lead puts the results together.
+That's enough to hand over work. For two agents that disagree, those pages have no rule. For a team, they suggest [a debate](https://code.claude.com/docs/en/agent-teams#investigate-with-competing-hypotheses) in which teammates try to disprove each other's theories, and then a document with "whatever consensus emerges". The lead puts the results together.
 
 Those pages are about Claude only. townhall is a command-line tool, so any agent that can run a shell command can take part, and a Codex agent can object to what Claude proposed.
 
