@@ -17,6 +17,11 @@
   text-transform: uppercase;
 }
 
+/* Code in a title keeps its letters. */
+.exact {
+  text-transform: none;
+}
+
 .code pre {
   margin: 0;
   padding-block: 8px 12px;
@@ -72,6 +77,12 @@
 .wrap.num .l {
   padding-left: 46px;
   text-indent: -33px;
+}
+
+/* The sign of a changed line stands alone in its column. */
+.wrap.num [data-lang='diff'] .l {
+  padding-left: calc(46px + 1ch);
+  text-indent: calc(-33px - 1ch);
 }
 
 .wrap.num .l::before {
@@ -154,7 +165,7 @@
   padding-top: 12px;
 }
 
-.term figcaption span::before {
+.term figcaption > span::before {
   content: '>_';
   margin-right: 10px;
   color: var(--accent);

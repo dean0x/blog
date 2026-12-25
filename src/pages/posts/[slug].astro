@@ -3,6 +3,7 @@ import '@/styles/prose.css';
 import '@/styles/code.css';
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { render } from 'astro:content';
+import Line from '@/components/Line.astro';
 import Mark from '@/components/Mark.astro';
 import RelatedPosts from '@/components/RelatedPosts.astro';
 import Share from '@/components/Share.astro';
@@ -82,7 +83,7 @@ const neighbours = [
     </header>
     <div class="grid">
       <div class="prose">
-        <p class="summary">{typeset(description)}</p>
+        <p class="summary"><Line text={description} /></p>
         <Content />
       </div>
     </div>

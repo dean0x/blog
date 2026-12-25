@@ -1,12 +1,10 @@
-/** Small changes to the HTML of each post: heading links, wide tables, short code and links to other sites. */
+/** Small changes to the HTML of each post: heading links, wide tables, names and links to other sites. */
 import { satteriHeadingIdsPlugin } from '@astrojs/markdown-satteri';
-import type { Element, ElementContent } from 'hast';
+import type { Element } from 'hast';
 import { defineHastPlugin, type HastPluginEntry } from 'satteri';
 
 import { site } from '../site.config.ts';
-
-/** This many characters fit in one line on a phone, also in a list. */
-export const SHORT_CODE = 24;
+import { cellParts, codeParts, partNodes, SHORT, textParts } from './names.ts';
 
 const headingLinks = defineHastPlugin({
   name: 'heading-links',
@@ -62,18 +60,11 @@ const links = defineHastPlugin({
   },
 });
 
-const BREAK_AFTER = /(?<=\S[/:_])(?=\w)/;
+const NOT_PROSE: ReadonlySet<string> = new Set(['code', 'pre', 'script', 'style', 'svg']);
 
-/** Text that can break after `/`, `:` and `_`, but not after the `/` that starts a command. */
-const breakable = (value: string): ElementContent[] =>
-  value.split(BREAK_AFTER).flatMap((part, index): ElementContent[] => [
-    ...(index ? [{ type: 'element' as const, tagName: 'wbr', properties: {}, children: [] }] : []),
-    { type: 'text', value: part },
-  ]);
-
-/** A command option never breaks between its two hyphens, and a short value such as `mainland-cn` stays in one line. A long name in a table can break, because a phone has little space there. */
-const shortCode = defineHastPlugin({
-  name: 'short-code',
+/** A command option and a name never break in the middle. A short value such as `a = 1` stays in one line too, but not in a table, because a phone has little space there. */
+const names = defineHastPlugin({
+  name: 'names',
   element: {
     filter: ['code'],
     visit(node, ctx) {
@@ -81,23 +72,20 @@ const shortCode = defineHastPlugin({
       if (parent?.type === 'element' && parent.tagName === 'pre') return;
       const code = ctx.textContent(node);
       const inCell = parent?.type === 'element' && parent.tagName === 'td';
-      if (!inCell && code.length <= SHORT_CODE) {
-        ctx.setProperty(node, 'className', ['whole']);
-        return;
-      }
-      const parts = code.split(/((?<=^|[\s"])(?:--?[\w-]+|\w+(?:-\w+)+(?=[\s"]|$)))/);
-      const whole = (part: string) => /^--?\w/.test(part) || (!inCell && part.length <= SHORT_CODE && /^\w+(?:-\w+)+$/.test(part));
-      if (parts.length === 1 && !(inCell && BREAK_AFTER.test(code))) return;
-      ctx.setField(
-        node,
-        'children',
-        parts.filter(Boolean).flatMap((value): ElementContent[] => {
-          if (whole(value)) return [{ type: 'element', tagName: 'span', properties: { className: ['whole'] }, children: [{ type: 'text', value }] }];
-          return inCell ? breakable(value) : [{ type: 'text', value }];
-        }),
-      );
+      if (!inCell && code.length <= SHORT) ctx.setProperty(node, 'className', ['whole']);
+      else ctx.setField(node, 'children', partNodes(inCell ? cellParts(code) : codeParts(code)));
     },
+  },
+  text(node, ctx) {
+    const parts = textParts(node.value);
+    if (!parts.some(({ className }) => className)) return;
+    let parent: ReturnType<typeof ctx.parent> = ctx.parent(node);
+    while (parent && parent.type !== 'root') {
+      if (parent.type === 'element' && NOT_PROSE.has(parent.tagName)) return;
+      parent = ctx.parent(parent);
+    }
+    ctx.replaceNode(node, partNodes(parts));
   },
 });
 
-export const prosePlugins: HastPluginEntry[] = [satteriHeadingIdsPlugin(), headingLinks, scrollingTables, shortCode, links];
+export const prosePlugins: HastPluginEntry[] = [satteriHeadingIdsPlugin(), headingLinks, scrollingTables, names, links];

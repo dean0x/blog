@@ -19,7 +19,9 @@ interface Props {
       tab.type = 'button';
       tab.role = 'tab';
       tab.id = `code-tab-${id}-${i}`;
-      tab.textContent = block.querySelector('figcaption > span')?.textContent ?? `Code ${i + 1}`;
+      // The code in a title has an element of its own.
+      const title = block.querySelector('figcaption > span')?.cloneNode(true).childNodes;
+      tab.append(...(title?.length ? title : [`Code ${i + 1}`]));
       panel.role = 'tabpanel';
       panel.id = `code-panel-${id}-${i}`;
       panel.setAttribute('aria-labelledby', tab.id);

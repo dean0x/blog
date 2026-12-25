@@ -1,12 +1,19 @@
 ---
 /** One line from the front matter: plain text, with `code` between backticks. */
 import { typeset } from '@/lib/posts';
-import { SHORT_CODE } from '@/markdown/prose';
+import { codeParts, SHORT, textParts } from '@/markdown/names';
 
 interface Props {
   text: string;
 }
-const parts = Astro.props.text.split('`');
+const pieces = Astro.props.text.split('`').map((text, index) => {
+  const code = index % 2 === 1;
+  const short = code && text.length <= SHORT;
+  return { code, short, parts: short ? [{ text }] : code ? codeParts(text) : textParts(typeset(text)) };
+});
 ---
 
-{parts.map((part, index) => (index % 2 === 1 ? <code class={part.length <= SHORT_CODE ? 'whole' : undefined}>{part}</code> : typeset(part)))}
+{pieces.map(({ code, short, parts }) => {
+  const nodes = parts.map(({ text, className, joint }) => <Fragment>{joint && <wbr class="joint" />}{className ? <span class={className}>{text}</span> : text}</Fragment>);
+  return code ? <code class={short ? 'whole' : undefined}>{nodes}</code> : nodes;
+})}

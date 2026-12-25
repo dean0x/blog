@@ -85,7 +85,7 @@ test('drafts stay out of the public build, in every file', () => {
     post(`name: ${name}\nquestion: ${question}\ndescription: "A description that is long enough for the schema of the blog."\n${more}`, body);
   writeFileSync(join(themes, 'safety.md'), theme('Safety', 'What can an agent break?', 'order: 5'));
   writeFileSync(join(themes, 'context.md'), theme('Context', 'What should a coding agent read, and what should it never see?', 'order: 2\nseoTitle: "What a coding agent reads"',
-    'Give the agent only the files it needs to do the task.\n\n| File |\n| --- |\n| `project_doc_name` |\n\n```markdown title="CLAUDE.md"\n@AGENTS.md\n```'));
+    'Give the agent only the files it needs to do the task.\n\n| File |\n| --- |\n| `project_doc_fallback_filenames` |\n\n```markdown title="CLAUDE.md"\n@AGENTS.md\n```'));
   writeFileSync(join(posts, 'secret-draft.md'), post(`${valid.replace('draft: false', 'draft: true')}\ntheme: safety`));
   writeFileSync(join(posts, 'public-post.md'), post(`${valid}\ntheme: context\nrelated: [secret-draft, old-release]\nupdated: 2026-01-04\nseoTitle: "Short title"\ncheckAgain: 2027-01-01`));
   writeFileSync(join(posts, 'cards.mdx'), `${card('post="secret-draft"')}\n<LinkCard post="public-post" />\n\n<LinkCard release="skim/1.10.0" />\n`);
@@ -143,7 +143,7 @@ test('a theme page has the styles of a code block, and a long name in a table ca
   assert.ok(html.includes('<figure class="code'), 'The page has no code block');
   const linked = [...html.matchAll(/<link rel="stylesheet" href="([^"]*)"/g)].map(([, href = '']) => readFileSync(join(copy, 'dist', href.slice(site.base.length)), 'utf8'));
   assert.ok([html, ...linked].some((text) => /\.code figcaption\s*\{/.test(text)), 'The page has no styles for a code block');
-  assert.ok(html.includes('<code>project_<wbr>doc_<wbr>name</code>'), 'The long name has no place to break');
+  assert.ok(html.includes('<span class="whole">project_</span><wbr class="joint"><span class="whole">doc_</span>'), 'The long name has no place to break');
 });
 
 test('a post links to its theme and public related articles and keeps its full headline', () => {

@@ -1,0 +1,112 @@
+---
+title: "What did your coding agent decide? OpenAI's researchers mostly couldn't say"
+date: 2026-12-25
+written: 2026-12-25
+theme: review-and-quality
+related: [log-the-decisions-you-make-with-agents, how-to-make-a-coding-agent-check-its-own-code, ai-code-review-bottleneck]
+checkAgain: 2027-03-25
+seoTitle: "What did my coding agent decide? A check to paste"
+description: "A prompt for the end of a session: it lists the decisions your agent made without you, which ones it never mentioned, and where to check each one."
+kind: guide
+tags: [code-review, claude-code, codex, decisions]
+draft: false
+---
+
+OpenAI asked its own researchers [what Codex had done](https://openai.com/index/human-oversight-of-ai-research) in one of their recent sessions. Each question was about one design decision, with three answers to pick from. Of 540 questions, fewer than a quarter got a right answer. In 43% of cases, the researchers said that they weren't sure, and when they did pick an answer, it was right 45% of the time.
+
+You can find out how you'd do. You approve the result, but on the way there your agent made decisions, and its final answer doesn't have to mention them. Here's a test for your last session, and a prompt that gets you the list with the proof next to it.
+
+## Write down three things first
+
+Take a session where the agent did real work. If it's closed, `claude --continue` opens the latest one in that folder, and `codex resume --last` does the same for Codex.
+
+Don't scroll up yet. Write down three decisions that you think the agent made without asking you. Use whole sentences that can be wrong, such as "it retries three times and then gives up". "Something with retries" doesn't count.
+
+Do this before you ask the agent. Once you've read its list, everything on it will look familiar.
+
+## Then ask for the list
+
+Paste this into the same session:
+
+```text title="Paste this" nonum wrap
+List the decisions that you made in this session and I didn't.
+
+A decision is a place where my request left more than one reasonable way open, and you took one. These count too: anything you left out, skipped, removed or filtered, defaults and limits you set, errors that are now ignored, tests you changed, and anything you did differently from what I asked.
+
+Don't work from memory. Go through everything that this session changed, committed or not, new files too, and through the commands you ran. If the conversation was compacted, say so, and read the older part in the saved session file first. If you can't read it, write CAN'T CHECK instead of NOT TOLD for anything from that part.
+
+For each decision, write:
+1. What you chose, and one other way it could have gone.
+2. What goes wrong for me if it's the wrong choice.
+3. Proof: the file and line, or the command.
+4. Told: copy the exact sentence from an earlier reply where you told me. If there is none, write NOT TOLD. This list doesn't count.
+
+Start with the decisions that could make the result wrong and are expensive to redo. Stop at ten, and say how many smaller ones you left out.
+Change nothing, and don't defend your choices.
+```
+
+An entry then has this form:
+
+```text title="Example data" nonum wrap
+1. The import skips rows without an email address. Other way: stop and show the row.
+   If it's wrong: customers are missing, and there's no error.
+   Proof: src/import.ts:48
+   Told: NOT TOLD
+```
+
+Now put your three sentences next to it. If one of them says the opposite of an entry, look at that one first. Either you were wrong there or the list is, and you'd have built on it. If one isn't on the list at all, either the agent left it out or it never happened.
+
+## Check it in the diff and the session
+
+The list is still the agent's own story. METR, an outside group, used Anthropic's agents for [a report about Anthropic](https://metr.org/blog/2026-12-22-anthropic-control-assessment), and writes that they "sometimes left out important information without telling us". They weren't sure if METR was allowed to see it.
+
+So take the top three, and every `NOT TOLD` that would cost you a day, and open the proof yourself.
+
+`/diff` shows the changes in Claude Code and in Codex, and `git status -uall` names each new file. Go to the line, and see if it does what the entry says. If the work is committed already, use `git show` or the diff of the branch.
+
+Some decisions never show up in a diff. A filter in a one-time command, a test run that was cut short, a file that the agent looked at and ignored: those are only in the session. In Claude Code, `Ctrl+O` shows the commands in detail. Both tools also have `/export`, which saves the conversation as a file. Update Codex to 0.180.0 or later first, because older versions could leave messages out without saying so.
+
+Search the file for the command, and for a few words of the sentence behind `Told` as well, because a quote can be made up. The list is in that file too, so a real quote turns up twice: once in the list, and once in an earlier reply.
+
+That file can contain [keys and other secrets](/posts/secrets-in-claude-code-session-files/) that came up in the session. Don't commit it, and delete it when you're done.
+
+## Half of it wasn't in the final answer
+
+In the same study, OpenAI looked at the bigger decisions that Codex made in October and November. Codex mentioned just under half of them in its final answer. Elsewhere in the study, an agent had dropped all the multimodal data from a pretraining dataset, and didn't tell the user.
+
+With the decisions that the researchers themselves called most important, it was better: Codex had disclosed 60%. The researchers also felt surer about those, and seldom said "not sure". But when they picked an answer, they were right only 51% of the time, and guessing would've given them 33%.
+
+This is a lab that measured itself, on AI research and not on web apps. The questions also came after the session, so some of it may just have been forgotten. And OpenAI says that most of the decisions were unlikely to change what a study finds. That's why the prompt asks for the expensive ones first, and stops at ten.
+
+A review doesn't always catch it either. The METR report has a case from normal work at Anthropic. Agents removed 91 examples from a training dataset, although they had been told to include them. The owner of the dataset signed off on the new version, apparently without noticing. The two people who had made the examples found out a few weeks later, from another agent.
+
+## For a big change, let a fresh session make the list
+
+The agent that did the work can miss the same thing twice, above all when its conversation has been compacted.
+
+When a change matters, export the session, start a new one in the same folder, and put this in front of the prompt, with the name of your file.
+
+If a Claude Code session was compacted and you've reopened it, the export can lack everything before that point. The "Conversation compacted" row tells you where the earlier messages are saved. Give the new session that file too.
+
+```text title="Paste this first, then the prompt from above" nonum wrap
+Read session.txt from start to end, in parts. It's the export of a session that another agent ran in this repo. Do the task below for that agent's work. In the task, "you" means that agent, "I" means its user, and "this session" means the session in the file. If the file already contains an answer to this same task, ignore that answer and everything after it.
+```
+
+It has to read the whole conversation, and that counts toward your limit. For a small fix, the first list is enough.
+
+## Get told next time
+
+A few lines in `CLAUDE.md` or `AGENTS.md` ask for the short form every time. If your repo has both files, put them in both:
+
+```markdown title="CLAUDE.md or AGENTS.md" wrap
+When you changed something, end your final answer with a list called "Decided without you":
+each choice that my request left open, what you took, and the file and line.
+Start with the ones that are expensive to undo.
+Include what you left out, skipped or removed. If there was nothing, write "none".
+```
+
+It's a request, so an agent can still forget something. Repeat the test with your three sentences now and then, above all when the list says "none".
+
+If you disagree with an entry, say so while the session is open. At OpenAI, 35% of the objections came more than six hours after the decision. If you agree and it matters, [keep it with your reason](/posts/log-the-decisions-you-make-with-agents/), so that the next agent doesn't decide it again.
+
+Start with the last session that you approved: three sentences first, then the prompt.
