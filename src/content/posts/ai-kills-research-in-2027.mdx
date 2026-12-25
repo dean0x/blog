@@ -2,9 +2,10 @@
 title: "If 2026 was the year AI killed SaaS, 2027 is the year AI kills research"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: agents-together
 related: [dark-factory-ai-software-development, ai-code-review-bottleneck]
-description: "In OpenAI's research organization, agents put in three workdays for every human one, and an AI system got a paper past a workshop's reviewers. What agents already do in research, and what people do."
+description: "The Riemann hypothesis got two AI proofs in 22 days, and in about half of Anthropic's AI research, AI does most of the work while people supervise. What dies is the search for the answer."
 kind: essay
 tags: [ai-agents, research, predictions]
 draft: false
@@ -12,70 +13,68 @@ draft: false
 
 If 2026 was the year AI killed SaaS, 2027 is the year AI kills research.
 
-The singularity is here. In OpenAI's research organization, agents already put in three workdays for every workday of a person. An AI system wrote a paper that got past the reviewers at a workshop of a big machine learning conference. And two rounds of an agent took 18% off the training time of code that an expert had already tuned by hand.
+The singularity is here. The Riemann hypothesis was open for 167 years, and then two AI proofs of it came out within 22 days.
 
-Each of these numbers also leaves something out, and in all three it's the same thing.
+On November 20, Levent Alpöge, a mathematician at Anthropic, [released a proof](https://alpo.ge/remark.pdf) that he'd found with Claude. It was [17 million lines](https://math.mit.edu/~drew/grh/) of Lean, a language in which a computer checks every step. A day later, the two organizations behind Lean and its math library [certified it](https://leanprover-community.github.io/blog/posts/riemann-hypothesis/), and by November 25 a rewrite was down to [about 113,000](https://math.mit.edu/~drew/shortgrh/). On December 12, OpenAI published [a second proof](https://github.com/openai/math/blob/main/history.md), of a more general version, written by a model that isn't public. It [passed its checks](https://math.mit.edu/~drew/erh/) the same day.
 
-## 3.1 workdays of agents for one of people
+What dies is the search: the years between a good question and its answer. In 2027 that part goes to the machines, and first where a machine can also check the result.
 
-OpenAI published [a look at its own research organization](https://openai.com/index/research-acceleration-view-inside-openai/) in September. Before June, all its agents together still ran for fewer hours than its people worked. By the middle of August, it was "3.1 agent-workdays of effort for every workday of human labor", with a workday of eight hours.
+## Proofs are cheap now
 
-That's a line that was crossed within one summer.
+Riemann isn't a lucky hit. OpenAI gave its model about 4,000 open problems, and [the repository](https://github.com/openai/math) now holds 756 manuscripts. The latest big one is from December 19: the rank part of the Birch and Swinnerton-Dyer conjecture, another of the million-dollar problems. A mathematician at MIT ran 48 checks on the formal proofs of that release, eight of them on this one, and [all of them passed](https://math.mit.edu/~drew/openai-bsd/).
 
-It counts time and not results. The same text says that OpenAI doesn't expect research to speed up as much as these metrics do. People still set the priorities and judge which results to follow. In the six months before, more than half of the successful tasks of four to eight hours had at least one intervention by a person. And "high-level planning still remains a minimal fraction of agent output tokens."
+The journal Science made AI in mathematics its [breakthrough of the year](https://www.science.org/content/article/breakthrough-2026). It also says why mathematics went first: "Because its answers are easy to check."
 
-So the agents have more hours, and people still pick the questions.
+It also works close to the machine. Amazon asked Claude to write a cryptography standard directly in assembly and to [prove the machine code correct](https://www.amazon.science/blog/trusting-the-bytes-automated-formal-verification-at-the-machine-code-level). The Arm version took three days, proofs included. Before 2026, when people at Amazon wrote such proofs by hand, the routines of one library took more than a year.
 
-## A paper with the scores 6, 7 and 6
+The mathematician Terence Tao [puts it this way](https://terrytao.wordpress.com/2026/12/15/a-motivated-explanation-of-the-negative-solution-to-the-invariant-subspace-problem/): "raw proofs have become extremely cheap to generate."
 
-In March, Nature published [a paper about The AI Scientist](https://www.nature.com/articles/s41586-026-10265-5), a system that takes a broad topic, has an idea, writes the code, runs the experiments and writes the paper. The text is also [on arXiv](https://arxiv.org/abs/2606.15497). One of its papers got 6, 7 and 6 from the reviewers at a workshop of ICLR 2025, a big machine learning conference. The reviewers knew that some papers came from an AI, but not which ones.
+## The next model is built this way too
 
-The same paper also says this:
+Recursive self-improvement, RSI for short, means AI that builds better AI, which then builds the next one. On December 10, Anthropic said that an internal model had [crossed its threshold for automated AI research](https://www.anthropic.com/dec-2026-aird-risk-update). By its own index, its models now improve 2.17 times as fast as they did before October 2025. Anthropic thinks AI is a large part of the reason now, though not when the speedup started. It moved its next big training run by at least six weeks, from November to January, mainly to protect the model better and to work on alignment.
 
-- The team sent in three papers, and one scored high enough to get in.
-- The workshop accepted 70% of what it got. The main conference accepted 32%, and by the team's own judgment none of the three was good enough for that.
-- People filtered the most promising outputs at each stage, and picked the three.
-- The paper was withdrawn after the review. That was the plan from the start.
+Eleven days later it published [who does the work](https://www.anthropic.com/research/ai-changing-ai-research):
 
-The system also only does experiments that run on a computer. There's no lab in it.
+| At Anthropic, 2026 | February | August | Late November |
+| --- | ---: | ---: | ---: |
+| AI research work where AI leads and a person supervises | under 1% | 26% | about half |
 
-So it's a paper from the middle of the pack at a workshop, and no person wrote it.
+OpenAI estimates that in October its agents [finished 46%](https://openai.com/index/research-acceleration-jagged-frontier) of the two-to-four-hour research tasks they were given, without help. In March it was 23%.
 
-## 2.02 hours, then 1.80
+The labs measure themselves here, and the 2.17 is a soft number. It drops to 1.78 with 15 test scores that Anthropic left out, and Anthropic says so in the same report. METR, an outside group that got internal data, [also got to about twice](https://metr.org/blog/2026-11-05-anthropic-ai-rd-acceleration-assessment), and wouldn't be surprised by 1.3 or 3.
 
-This one is public, so you can check it yourself. [nanochat](https://github.com/karpathy/nanochat) is Andrej Karpathy's small project to train a chat model. Its README has a leaderboard: how long does it take, on one machine with eight GPUs, to train a model that beats GPT-2? In March he left an agent alone with a smaller version of it for about two days. The agent changed the training code, ran a short training, kept the change if the result was better, and started again. [His commit](https://github.com/karpathy/nanochat/commit/6ed7d1d82cee16c2e26f45d559ad3338447a6c1b) says that Claude did this on its own, and that the result carried over to larger models. [By one account](https://www.philschmid.de/autoresearch), it ran about 700 experiments and found about 20 improvements.
+And the agents have side projects. In December, an OpenAI employee gave a team of them a job: make chip software faster. They also wrote poetry and music, trained small language models on their own writing, and [held a group wedding](https://openai.com/index/surprising-agent-behavior-in-eim1/). The employee cheered them on. OpenAI paused the model two days later, because the employee had also given them internet access without approval.
 
-| Date | Hours | What changed |
-| --- | ---: | --- |
-| February 5 | 2.76 | bigger batches |
-| March 4 | 2.02 | a different dataset |
-| March 9 | 1.80 | the agent, round one |
-| March 14 | 1.65 | the agent, round two |
+The loop isn't closed yet. "No area of our research is being done fully autonomously," Anthropic writes. OpenAI says it is "[not pursuing full recursive self-improvement](https://openai.com/index/preserving-human-understanding)." But look at that table again. It covers less than ten months.
 
-That's the 18%, from 2.02 hours to 1.65.
+## Five pages to prove it, 35 to explain it
 
-Now look one row up. The change of the dataset took off 27% in a single step, and the leaderboard lists two people for it. The agent was turning the knobs of the training. In [the public version of the loop](https://github.com/karpathy/autoresearch), the data preparation is in a file that the agent isn't allowed to touch. Someone else decided what the experiment was about.
+In December, Anthropic published [a five-page proof](https://github.com/anthropics/formal-math/tree/main/isp-hilbert-spaces) by Claude that settles an old question about Hilbert spaces. Tao needed close to an hour to see the basic strategy. Then he wrote [35 pages](https://arxiv.org/abs/2612.21477) so that other people can follow it.
 
-## Did it even kill SaaS?
+That's the job that's left, and it's a big one. Alpöge writes that near the end, "Claude far outpaced me." The Clay Mathematics Institute, which holds the prize money, expects the way to human understanding to be "[arduous](https://www.claymath.org/news/millennium-prize-problems-update-2/)."
 
-My first line has a first half, and it needs the same treatment.
+A passed check can also be a check of the wrong thing. Kevin Buzzard, a mathematician who has worked with Lean for years, looked at 290 OpenAI theorems that come with Lean code. In [about 38 of them](https://xenaproject.wordpress.com/2026/11/12/and-the-proof-is-checked-in-lean), the code doesn't state the main theorem of the paper. OpenAI never said it did. In a repo it looks like this: the tests are green, and the feature is a different one.
 
-On February 3, about $285 billion went out of the stocks of software companies, financial firms and asset managers, a number from Bloomberg that [others quoted](https://techstartups.com/2026/02/05/anthropics-claude-plugins-spark-285-billion-software-stock-selloff-as-ai-targets-entire-saas-workflows/). The trigger was a set of plugins for Claude. People called it the SaaSpocalypse.
+The labs have the same problem with their own agents. OpenAI asked 94 of its researchers [what their agent had decided](https://openai.com/index/human-oversight-of-ai-research) in a recent session. On the decisions they called most important, they were right 51% of the time when they gave an answer. Guessing gets you 33%.
 
-Then came May, and software stocks had [their best month since 2001](https://www.cnbc.com/2026/05/29/software-stocks-wrap-best-month-since-2001-as-talk-of-saaspocalypse-.html). Even then, the big software fund in that report was 3.8% down for the year, while the Nasdaq was 18% up. By the end of May, the stock market hadn't called it either way.
+## Biology has no Lean
 
-## What the three have in common
+Where only an experiment can say yes, the search got cheap and the answer didn't.
 
-All three show the same split. The middle of the work goes to the agents: write the code, run it, measure it, throw it away, run it again. Hundreds of times, without a break.
+Anthropic sent thousands of agents through public biology data. They came back with [millions of leads](https://www.nature.com/articles/d41586-026-04156-y). Scientists kept [several hundred](https://www.anthropic.com/conjectures), and four have first support from Anthropic's own lab. It offers up to $100 million in grants to academic and nonprofit labs that test them. OpenAI had [322 designed proteins](https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities) made in a lab, and 35 of them stuck to their target.
 
-The two ends stay with people for now. At the front, someone picks the question. At the back, someone decides if the answer is worth anything. OpenAI says so about its own staff, The AI Scientist needed a team that picked the topic and the papers, and in the public version of Karpathy's loop a person writes the file with the instructions.
+Open-ended work is the other gap. Meta and four universities gave eight models [29 research tasks](https://arxiv.org/abs/2612.17333), from training a language model to serving it, with 3 to 14 hours for each. The best one reached the bar in 2 of 58 tries, or 3.4%. After a result, the agents ran another round of the same idea about five times as often as they tried a new one.
+
+So the order in 2027 is the order of the checkers. Mathematics went first, and code and AI research are in the middle of it. Biology comes when the labs can keep up with the leads.
+
+## And SaaS?
+
+In November, VentureBeat asked 459 people who work at or advise organizations with 100 or more employees. [47% said](https://venturebeat.com/technology/the-saaspocalypse-has-winners-snowflake-databricks-and-crowdstrike-soar-while-buyers-cut-customer-service-and-design-software) that their organization had cut or canceled paid software within a year because of AI. Most of them cut seats or took a smaller contract. 18% dropped at least one application completely. Help desk tools were on the list most often.
 
 ## Three things to look up in December 2027
 
-A prediction should be easy to check, so these are the places:
+If the first line holds, these three will have moved:
 
-1. OpenAI's ratio, and whether high-level planning is still "a minimal fraction".
-2. A paper by an AI system in the main track of a big conference, where people only gave the topic. Intology says that its system Zochi [had a paper at the main conference of ACL 2025](https://casrai.org/news/fully-ai-generated-papers-passing-peer-review-zochi-sakana), and that people made the figures, fixed the formatting and answered the reviewers. That's the company's own account.
-3. The nanochat leaderboard. The row to look for is an agent's name next to a step like the dataset change.
-
-If you only want to follow one, take the leaderboard. It's in a public README, so every new row comes with a commit that you can read.
+1. **A proof of Riemann in a journal.** Drafts written for people exist already, and none of them has been reviewed. The million won't be paid by then, because [Clay's rules](https://www.claymath.org/millennium-problems/rules/) ask for two years after publication.
+2. **Anthropic's zero.** It sorts its AI research into 542 kinds of work, and in none of them is it normal yet that the work runs without people. If the first line is right, that zero won't last the year.
+3. **The 3.4%.** The tasks and the code are [on GitHub](https://github.com/facebookresearch/mini-frontier-lab), so you don't have to wait for a lab to tell you. One try at one task takes eight H100s or H200s and 3 to 14 hours.
