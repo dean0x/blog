@@ -53,7 +53,7 @@ So a connect timeout needs two tests, one with a server that answers late and on
 
 ## Put the clock on the socket
 
-The request hands out its socket before the connection is made. A timer that's set there runs during the connection. This is the function that three parts of the proxy share today:
+The request hands out its socket before the connection is made. A timer that's set there runs during the connection. This is the function that two parts of the proxy share today:
 
 ```ts title="src/tcp-connect.ts"
 /** ADR-010: bound DNS/TCP establishment only, then disarm before TLS/headers/streaming. */

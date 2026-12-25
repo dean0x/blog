@@ -38,7 +38,7 @@ Two things can surprise you. Kimi knows the effort levels `low`, `high` and `max
 
 For Cursor, the relay sends no request itself. It starts the Cursor CLI on your machine, with the sign-in from `agent login`.
 
-That CLI is an agent itself, with its own way to read files and run commands. Here it isn't supposed to use them. The relay starts it in a separate folder, with a list of permissions that denies the built-in tools and allows only the tools of Claude Code. When the model asks for one of those, the relay stops the CLI. Claude Code runs the tool, under your normal permissions, and the next request resumes the Cursor chat with the result.
+That CLI is an agent itself, with its own way to read files and run commands. Here it isn't supposed to use them. The relay starts it in a separate folder, with a list of permissions that denies the built-in tools and allows only the tools of Claude Code. When the model asks for one of those, the relay stops the CLI. Claude Code runs the tool, under your normal permissions, and the next request resumes the Cursor chat with the result. If the agent loads one more tool on the way, the relay starts a new chat with the whole conversation, and you pay for that input again.
 
 You pay for that in time. Each start takes 2 to 3 seconds, and a new chat needs 6 to 9 seconds until the first word. It also uses 8,000 to 14,000 tokens before it gets to your task. So give a Cursor agent one larger job, and not ten tiny ones.
 
@@ -48,7 +48,7 @@ You pay for that in time. Each start takes 2 to 3 seconds, and a new chat needs 
 
 Together AI hosts open models and bills each token to an API key. With `together:` in front, you can name any model that your account has. A few have short names, such as `deepseek-v4-pro` and `qwen3.8-flash`.
 
-This route is a full translation into another format. Documents, web search on the server and the thinking settings are dropped, with a warning in the relay's log. An effort level is dropped too, and that one without a warning. The route hasn't had its live check yet, so start with something small, and look at the bill at Together afterwards.
+This route is a full translation into another format. Documents, web search on the server and the thinking settings are dropped, with a warning in the relay's log. An effort level is dropped too, and that one without a warning. The route hasn't had its live check yet, so start with something small, and look at the bill at Together afterwards. A picture from a tool becomes a short note, and `deepseek-v4-pro` can't take a picture in the task at all.
 
 ## Who can send you a bill
 
@@ -74,10 +74,22 @@ You need Node 22.15 or a later 22, or 24 and up, and a Claude subscription in Cl
 
 ```bash
 npm install -g subswitch
-kimi login          # for Kimi
-agent login         # for Cursor
-subswitch init      # in your project folder
-subswitch serve     # stays in this terminal
+```
+
+```bash title="For Kimi"
+kimi login
+```
+
+```bash title="For Cursor"
+agent login
+```
+
+```bash title="In your project folder"
+subswitch init
+```
+
+```bash title="Stays in this terminal"
+subswitch serve
 ```
 
 `init` asks for a port and for the settings file that gets the relay's address. For Kimi's service in mainland China, the sign-in is `kimi login --region mainland-cn`, and the entry in the config below is `"kimi": { "region": "mainland-cn" }`.

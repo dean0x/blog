@@ -53,9 +53,9 @@ The family name is the safer one to put in a file. An agent from July with `mode
 
 Claude Code speaks Anthropic's Messages format. Codex expects OpenAI's Responses format. So the relay rewrites each request on the way out and each answer on the way back, while it streams.
 
-Here's the second turn of a small agent. It ran `ls`, and now it sends the result. The image and the web search tool don't survive the trip.
+Here's the second turn of a small agent. It ran `ls`, and now it sends the result. The image goes along, but the web search tool doesn't survive the trip.
 
-<CodeGroup label="An example request, before and after the relay (subswitch 0.15.1)">
+<CodeGroup label="An example request, before and after the relay (subswitch 0.16.0)">
 
 ```json title="From Claude Code"
 {
@@ -76,7 +76,7 @@ Here's the second turn of a small agent. It ran `ls`, and now it sends the resul
     { "role": "user", "content": [
       { "type": "tool_result", "tool_use_id": "call_abc", "content": [
         { "type": "text", "text": "a.txt\nb.png" },
-        { "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": "iVBORw0=" } }
+        { "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo=" } }
       ] }
     ] }
   ]
@@ -89,7 +89,7 @@ input:
   {"type":"message","role":"user","content":[{"type":"input_text","text":"List the files here."}]}
   {"type":"reasoning","id":"rs_1","encrypted_content":"ENCRYPTED"}
   {"type":"function_call","call_id":"call_abc","name":"Bash","arguments":"{\"command\":\"ls\"}"}
-  {"type":"function_call_output","call_id":"call_abc","output":"a.txt\nb.png"}
+  {"type":"function_call_output","call_id":"call_abc","output":[{"type":"input_text","text":"a.txt\nb.png"},{"type":"input_image","image_url":"data:image/png;base64,iVBORw0KGgo=","detail":"high"}]}
 stream: true
 store: false
 include: ["reasoning.encrypted_content"]
@@ -98,7 +98,8 @@ instructions: "You are a focused worker agent."
 tools:
   {"type":"function","name":"Bash","description":"Run a command","parameters":{"type":"object","properties":{"command":{"type":"string"}}},"strict":false}
 reasoning: {"effort":"low"}
-warnings: ["image_dropped","unsupported_tool_skipped"]
+prompt_cache_key: "050167d9-ebb6-791f-86dc-c929eedda788"
+warnings: ["unsupported_tool_skipped"]
 ```
 
 </CodeGroup>
@@ -109,15 +110,16 @@ Look at the second line under `input`. There's no reasoning in the request from 
 
 ## Lost on the way
 
-The agent isn't told about any of this. The first three only show up as warnings in the relay's log.
+The agent isn't told about any of this. The first two only show up as warnings in the relay's log.
 
-- **Images.** They're dropped, both from the task and from a tool result. An agent that has to look at a screenshot gets the text around it.
 - **Tools that run on Anthropic's servers.** `web_search` in the example has no schema that Codex could use, so it's left out. Tools that Claude Code runs itself, such as Bash, do have one.
 - **Reasoning, if you restart the relay.** It's only in memory. After a restart the next turn goes out without it, with the warning `reasoning_cache_miss`.
 - **The output limit.** `max_tokens` isn't passed on, because the Codex backend answers a limit with HTTP 400.
-- **Exact token counts.** When Claude Code asks how long a request is, the relay divides the bytes by four.
+- **Exact token counts.** When Claude Code asks how long a request is, the relay divides the bytes by four and counts 3,000 tokens for each picture.
 
 An effort value that the model doesn't take is dropped too, and the model uses its own default. And if an agent that worked yesterday only returns errors today, look for a new version of subswitch first: OpenAI doesn't document the backend that Codex uses, so it can change without notice.
+
+Pictures do arrive, since 0.16.0. A PNG, JPEG, GIF or WebP goes to OpenAI, from the task and from a tool result. Older versions dropped them. No setting keeps them back, so don't let this agent open a screenshot that OpenAI shouldn't see. If the relay can't send one, the model gets a short note in its place.
 
 ## Set it up
 
