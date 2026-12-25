@@ -2,6 +2,7 @@
 title: "The dark factory in AI software development: one decision, from a person to a rule"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: agents-together
 related: [ai-code-review-bottleneck, multi-agent-orchestration-claude-code, ai-kills-research-in-2027]
 seoTitle: "Dark factory AI software development: one decision"
@@ -11,7 +12,7 @@ tags: [ai-agents, automation, devflow, code-review]
 draft: false
 ---
 
-In AI software development, a dark factory is a setup where agents write the code, test it and review it, and no person has to be there while it runs. The name comes from plants with nobody on the floor, so the lights can stay off. Agents can do that work already. What keeps a person there is that the agents stop and ask.
+In AI software development, a dark factory is a setup where agents write the code, test it and review it, and no person has to be there while it runs. In the strict sense, "[code ships that no human has read](https://addyo.substack.com/p/software-factories-light-and-dark), verified only by other machines", as Addy Osmani puts it. The name comes from plants with nobody on the floor, so the lights can stay off. Agents can do that work already. What keeps a person there is that the agents stop and ask.
 
 So the way there goes through the decisions, one at a time. This is one of them.
 
@@ -37,8 +38,9 @@ Today the same kind of question gets an answer without a person. I picked it bec
 | Fix now | the file is part of this change, or the fix is isolated | |
 | Fix separately | it's real, but too wide for this change | |
 | Technical debt | it needs a complete redesign | "touches many files" doesn't count as a reason |
+| No effect | only the last check, below, gives this one | why normal use can't give a wrong result |
 
-At the default level, a second list then moves the less severe findings from "fix now" to "fix separately". Security findings never move.
+At the default level, a second list then moves the less severe findings from "fix now" to "fix separately". The last check is for low and medium findings that the reviewer was less than 80% sure of, also when they stayed at "fix now": can normal use give a wrong result? If it can, the finding is fixed now. If it can't, it's "no effect", with no fix and no ticket. Security findings never move.
 
 ## Four things that made it possible
 
@@ -60,7 +62,7 @@ What I want is a setup that saves each decision I take. Over time that becomes a
 
 It has to be the owner's profile, though. How I set priorities comes from how I work, and for someone else it might be completely irrelevant. The tool should bring the place for the decisions. The content is yours.
 
-The same goes for the merge and the release. Who may do them, the owner or an agent that the owner trusts with it, should be a setting that you choose when you set the thing up.
+The same goes for the merge and the release. Who may do them, the owner or an agent that the owner trusts with it, should be a setting that you choose when you set the thing up. Claude Approvals, in public beta for Team and Enterprise plans and billed by use, has one for the step before the merge: [a policy file in the repo](https://code.claude.com/docs/en/approvals) says how many people have to approve a change to a path, and whether Claude may approve it too.
 
 ## Where devflow still stops
 

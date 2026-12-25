@@ -2,6 +2,7 @@
 title: "One command, 8 to 11 reviewers: what devflow's code review does with your branch"
 date: 2025-10-17
 written: 2026-12-24
+updated: 2026-12-25
 theme: review-and-quality
 related: [ai-code-review-bottleneck, devflow-sort-review-findings-by-confidence, multi-agent-orchestration-claude-code]
 checkAgain: 2027-03-24
@@ -31,7 +32,7 @@ A branch that only touches `package-lock.json` gets two reviewers from devflow. 
 
 ## First it commits
 
-The command wants a pull request to review. So before any reviewer starts, a small agent for Git gets the branch ready: it commits what you haven't committed, pushes, and opens a pull request if there isn't one. On `main` and other shared branches it stops. If you have several worktrees, it does this in every one with work in it, unless you name one with `--path`.
+The command wants a pull request to review. So before any reviewer starts, a small agent for Git gets the branch ready: it commits what you haven't committed, pushes, and opens a pull request if there isn't one. If the repo has no remote, it reviews the local branch and tells you so. On `main` and other shared branches it stops. If you have several worktrees, it does this in every one with work in it, unless you name one with `--path`.
 
 If you have half an idea in your working folder that nobody should see yet, stash it before you type the command.
 
@@ -115,4 +116,6 @@ Install devflow, and start a new Claude Code session on a branch with some work 
 $ npx devflow-kit init
 ```
 
-Then type `/devflow:code-review`. Use the long name, because Claude Code has [a `/code-review` of its own](https://code.claude.com/docs/en/code-review-local), which looks for bugs and answers in the conversation. When the summary is there, `/devflow:resolve` sorts the findings and fixes the real ones.
+Then type `/devflow:code-review`. Use the long name, because Claude Code has [a `/code-review` of its own](https://code.claude.com/docs/en/code-review-local). When the summary is there, `/devflow:resolve` gives each finding a verdict, and fixes the ones that should be fixed now.
+
+The built-in one looks for bugs, and there's nothing to install. It also covers uncommitted changes to files that Git tracks, `--fix` applies what it found, and `--comment` puts the findings on the pull request. devflow's has a separate reviewer for each of up to 20 angles, tests, security and performance among them. It gives one verdict for the branch, and leaves reports on your disk that the next round can read.

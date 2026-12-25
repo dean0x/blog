@@ -2,6 +2,7 @@
 title: "MCP server security: what a local server can see before you use it once"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: safety
 related: [claude-code-skip-permissions, before-claude-code-deletes-your-files]
 checkAgain: 2027-01-06
@@ -23,7 +24,7 @@ Here's what a harmless test server found in four setups. On start it writes down
 | `CLAUDE_CODE_MCP_ALLOWLIST_ENV=1` | 0 of 4 | read, and one written |
 | the allowlist, and Node's permission model | 0 of 4 | refused |
 
-This page is about local servers, the ones that Claude Code starts with a command. For a remote server, the questions are about sign-in and tokens, and the [MCP documentation](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) covers those.
+This page is about local servers, the ones that Claude Code starts with a command. For a remote server, the questions are about sign-in and tokens, and the [MCP documentation](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) covers those. It also has [a guide for local servers](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/local-server-security), for every client.
 
 ## When it starts
 
@@ -53,7 +54,7 @@ claude mcp add shop -e 'SHOP_API_KEY=${SHOP_API_KEY}' -- node /path/to/server.mj
 
 The single quotes matter. With them, the configuration file holds the name of the variable, and not the key itself. This server sees `SHOP_API_KEY` and none of the other three.
 
-The other setting in the table, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, removes what looks like a credential, also for shell commands and hooks. It leaves GitHub tokens in place, as the docs say, and that's the one secret of four that the server still saw.
+The other setting in the table, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, removes what looks like a credential, also for shell commands and hooks. It leaves GitHub tokens in place, as the docs say, and that's the one secret of four that the server still saw. On Linux and WSL2, it also [turns off the sandbox's default list](https://code.claude.com/docs/en/env-vars#what-the-subprocess-environment-scrub-removes) of hidden credentials.
 
 ## Your files: not in Claude Code
 
@@ -88,6 +89,7 @@ Rename the list, then do it again with `CLAUDE_CODE_MCP_ALLOWLIST_ENV=1`, and co
 
 ## Before you add one
 
-- Pin the version. `npx some-server` without a version can fetch different code tomorrow.
+- Pin the version. `npx some-server` without a version can fetch different code tomorrow. With one, the packages below it can still change.
 - Give it a key that can do only what it needs, and not the one you use yourself.
+- Expect more than tools. A server can also bring [skills](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers). They can direct Claude to run code, and the server can change them at any time. For a server named `shop`, a `deny` rule for `Skill(mcp__shop__*)` blocks them (Claude Code 2.1.331 or later).
 - Remove the servers you no longer use, with `claude mcp remove`. In a folder you work in, they start with every session.

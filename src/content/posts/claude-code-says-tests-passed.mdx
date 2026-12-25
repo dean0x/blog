@@ -2,6 +2,7 @@
 title: "One line at the end of the test log shows if Claude's run really passed"
 date: 2026-10-30
 written: 2026-12-25
+updated: 2026-12-25
 theme: review-and-quality
 related: [devflow-test-plan-with-evidence, parallel-agents-one-test-suite-at-a-time, devflow-commands-from-plan-to-release]
 checkAgain: 2027-03-25
@@ -72,13 +73,13 @@ $ echo $?
 
 `EXIT=0` doesn't say that anything was tested. With a filter that matches no test, `node --test` ends with 0 too, and Node 22 even counts the file as one passed test. That's why the rule asks for the number. Compare it with the usual one.
 
-A rule in `CLAUDE.md` is also only a request. The [Claude Code docs](https://code.claude.com/docs/en/best-practices) say that "All tests pass" on its own "tells you very little", and that you should ask for the command and its output. Here you can check the claim yourself, with the path from its answer:
+A rule in `CLAUDE.md` is also only a request, and an agent's report can be wrong. In [a study from November](https://arxiv.org/abs/2611.25760), 37% of 435 reports from real coding sessions had at least one claim that was false or had no support. Here you can check the claim yourself, with the path from the answer:
 
 ```bash
 tail -n 1 /path/from/the/answer
 ```
 
-If you want it enforced, the same page shows a `Stop` hook that sends Claude back to work when a check fails.
+If you want it enforced, the Claude Code docs show [a `Stop` hook](https://code.claude.com/docs/en/best-practices#enforce-the-check-with-a-stop-hook) that sends Claude back to work when a check fails.
 
 ## In devflow, it's built in
 
@@ -89,12 +90,12 @@ After a `FAIL`, another agent gets the failures and fixes them, twice at most. `
 The final report has a part called `Not tested or assumed`. There, the agent that wrote the code lists each of its checks that didn't run. And if the agent that tries out the acceptance criteria had to skip one that matters, its status says so:
 
 ```text title="Example data"
-### Status: PASS (1 BLOCKING scenario skipped: no browser tools)
+### Status: INCOMPLETE (1 of 3 BLOCKING scenarios skipped: no browser tools)
 ```
 
-Read the brackets too, because `PASS` stands there even if all of them were skipped.
+Look for that word before you merge, because the pull request opens anyway.
 
-If a test file that your branch didn't touch fails on a timeout or a busy port, Validate runs it once more on its own, and a green second run counts. Only Validate's own report names that file. And `/devflow:resolve`, which fixes the findings of a review, pushes its commits even without a result. So look for `FAILED (Validate blocked)` in its report before you merge.
+If a test file that your branch didn't touch fails on a timeout or a busy port, Validate runs it once more on its own, and a green second run counts. Only Validate's own report names that file. And `/devflow:resolve`, which fixes the findings of a review, pushes its commits even without a result. So look for `validation did not pass` in the `Push` line of its report.
 
 Let your CI run the tests again in any case. If a script should compare the claims with those CI runs, there's the [test plan](/posts/devflow-test-plan-with-evidence/).
 

@@ -2,6 +2,7 @@
 title: "Software for agents must be malleable, and still take updates"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [devflow-keep-your-own-version-of-a-skill, agent-tools-need-a-packet-apply-command]
 description: "Users will change the agent software you ship. The hard part is that they still want your next release. Three ways to let them, and what each one costs."
@@ -22,9 +23,9 @@ I think software for agents has to be malleable. The person who uses it should b
 
 ## Agent software is soft already
 
-[devflow](https://github.com/dean0x/devflow) is a set of commands, agents, skills and rules for Claude Code. Nearly all of what a user sees of it is Markdown. The testing skill is a text file that says how to test. If your team runs its tests against a real Postgres and my skill says something else, you don't need a feature request. You open the file and change the sentence.
+[devflow](https://github.com/dean0x/devflow) is a set of commands, agents, skills and rules for Claude Code. Nearly all of what a user sees of it is Markdown. The testing skill is a text file that says how to test. If your team runs its tests against a real Postgres and my skill says something else, you don't need a feature request. You open the file and change the sentence. In Claude Code itself, you can describe a change to how it looks or behaves, and Claude writes it as [a mod](https://code.claude.com/docs/en/plugins/mods/overview).
 
-So people will change it, whether I plan for that or not. If I don't plan for it, they edit the installed file, and the next install writes over it. Their change is gone.
+So people will change devflow, whether I plan for that or not. If I don't plan for it, they edit the installed file, and the next install writes over it. Their change is gone.
 
 ## Way one: take a copy
 
@@ -57,7 +58,7 @@ A setting only covers what I built a switch for. I have one for compliance frame
 
 Between a full copy and a switch there's a third way: the base says which parts can be replaced, and the user's file holds only the part they changed.
 
-[mdscript](https://github.com/dean0x/markdown-script), my template language for prompts, works like that. Here's a small reviewer prompt as an example, and a version of it for a team that tests against a real Postgres:
+[Markdown Script](https://github.com/dean0x/markdown-script), my template language for prompts, works like that. Here's a small reviewer prompt as an example, and a version of it for a team that tests against a real Postgres:
 
 <CodeGroup label="A base prompt, the team's change, and the result">
 
@@ -138,7 +139,7 @@ mds::extends
 
 The build stops, so their change isn't dropped without a word. The message points at the team's file, though the name changed in the base. So check the block names there first.
 
-devflow's own prompts are written in mdscript, but devflow doesn't offer block overrides to its users today. They get way one and way two.
+devflow's own prompts are written in Markdown Script, but devflow doesn't offer block overrides to its users today. They get way one and way two.
 
 ## Put side by side
 
@@ -148,7 +149,7 @@ devflow's own prompts are written in mdscript, but devflow doesn't offer block o
 | Setting | what I thought of | arrives, their choice stays |
 | Block | the parts I named | arrives, except in their own block |
 
-None of the three covers the last case, where the user and I both changed the same sentence. That one needs [a packet](/posts/agent-tools-need-a-packet-apply-command/).
+None of the three covers the last case, where the user and I both changed the same sentence. [Threadbear](https://github.com/mikecann/threadbear), a desktop app for agent threads, gives that case to an agent: you fork the code, and a thread works out how to merge a release into your fork and asks you. After your yes, it runs the checks and lands it. A prompt has no build that breaks, so there the sentence needs [a packet](/posts/agent-tools-need-a-packet-apply-command/), and an apply command that marks each line neither of us wrote.
 
 ## This is a product question
 

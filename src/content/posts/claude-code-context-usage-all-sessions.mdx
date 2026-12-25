@@ -2,6 +2,7 @@
 title: "See the context of all your active Claude Code sessions in one table"
 date: 2026-12-12
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [claude-code-compact-vs-clear, devflow-claude-code-status-line, run-several-claude-code-sessions]
 checkAgain: 2027-03-24
@@ -57,38 +58,34 @@ tokenmeter sessions | jq -r --argjson full 400000 '
 629e2196582a  80%
 ```
 
-If you moved the limit with `/autocompact 500k`, write `500000`. For Opus 4.6 and Sonnet 4.6 without the 1M window, write `200000`.
+If you moved the limit with `/autocompact 500k`, write `500000`. That size counts only for the model you set it on, and `/autocompact` without a number shows the one you have now. For Opus 4.6 and Sonnet 4.6 without the 1M window, write `200000`.
 
 ## From the row to the window
 
-The ID is the start of a hash of the session ID, so you can paste the table somewhere without giving away a project name. To get from a row to its folder, make the same hash from the names of the log files:
+The ID is the start of a hash of the session ID, so you can paste the table somewhere without giving away a project name. To get from a row to its folder, make the same hash from the list of running sessions that Claude Code prints:
 
 ```bash title="rows.sh"
 #!/bin/bash
-# Row ID, project folder and session ID of each recent Claude session
-find ~/.claude/projects -mindepth 2 -maxdepth 2 -name '*.jsonl' -mmin -30 |
-while read -r file; do
-  session=$(basename "$file" .jsonl)
+# Row ID, folder and name of each running Claude session
+claude agents --json |
+jq -r '.[] | select(.sessionId) | [.sessionId, .cwd, .name] | @tsv' |
+while IFS=$'\t' read -r session folder name; do
   row=$(printf 'claude\0%s' "$session" | shasum -a 256 | cut -c1-12)
-  echo "$row  $(basename "$(dirname "$file")")  $session"
+  echo "$row  $folder  $name"
 done
 ```
 
 ```text title="bash rows.sh (example data)"
-6116e4d5f039  -home-me-work-web  00000000-0000-0000-0000-000000000001
+6116e4d5f039  /home/me/work/web  checkout-form
 ```
 
 If your Linux has no `shasum`, use `sha256sum` instead, without `-a 256`.
 
-The folder is enough if each session has its own. For two in the same folder, let every window show its row ID. Claude Code gives the session ID to your status line command, so in [a bash script like this one](/posts/devflow-claude-code-status-line/), add this line and put `$row` into the `echo`:
-
-```bash
-row=$(printf 'claude\0%s' "$(jq -r .session_id <<< "$input")" | shasum -a 256 | cut -c1-12)
-```
+The folder is enough if each session has its own. For two in the same folder, type `/rename checkout-form` in one of them. [The name](https://code.claude.com/docs/en/sessions#name-your-sessions) is then in this list and on the prompt bar of that window.
 
 ## Who gets a row
 
-tokenmeter goes by the time of the last write to the log, not by open windows. A session that you closed ten minutes ago is still listed. One that has waited for you since before lunch isn't, so look at that one with `/context`.
+tokenmeter goes by the time of the last write to the log, not by open windows. A session that you closed ten minutes ago is still listed, but `rows.sh` doesn't show it. One that has waited for you since before lunch isn't. `rows.sh` still names it while it runs, so go there and type `/context`.
 
 The tokens are those of the last request. Right after a `/compact` you still see the old, high number, until Claude answers again. `no_recent_usage` means that tokenmeter found no request near the end of the log, for example because you haven't asked anything yet. Claude's subagents don't get rows.
 
@@ -106,7 +103,7 @@ Codex  d92985b15978    6m  64.6k   258k          25.0% -
 
 ## Try it on what's open now
 
-You need Node 22 or later, and `jq` for the percent. There's nothing to set up, because the logs are already there:
+You need Node 22 or later, and `jq` for the percent and the script. There's nothing to set up, because the logs are already there:
 
 ```bash
 npm install --global @dean0x/tokenmeter@0.14.0

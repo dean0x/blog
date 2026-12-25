@@ -2,6 +2,7 @@
 title: "What many Claude Code agents cost, from 173 finished tasks"
 date: 2026-12-24
 written: 2026-12-24
+updated: 2026-12-25
 theme: agents-together
 related: [multi-agent-orchestration-claude-code, claude-code-subagent-model, claude-code-pricing-what-a-task-costs]
 checkAgain: 2027-02-24
@@ -45,9 +46,11 @@ That's worth knowing when you read that a team uses "approximately 7x more token
 
 **A team** is for work where the agents need something from each other: several theories about one bug, or a review where one reviewer's finding changes what another one looks for.
 
+**A workflow** is for dozens of agents on one job, like a bug sweep through a whole codebase. Claude writes a script that starts them. The [docs](https://code.claude.com/docs/en/workflows#cost) warn that a single run "can use meaningfully more tokens than working through the same task in conversation". Try it on one folder first. By default, Claude aims for fewer than 10 agents, and `/config workflowSizeGuideline=small` makes that fewer than 5. On Pro, you first have to turn workflows on in `/config`.
+
 If you do start a team, three things keep the price down:
 
-- **Fewer teammates.** Each one has its own context, and the docs call the token use "roughly proportional to team size".
+- **Fewer teammates.** Each one has its own context, and the docs call the token use "roughly proportional to team size". By default, a teammate's cache lasts only five minutes, even on a subscription, so long waits cost extra.
 - **A cheaper model for them.** Without an instruction, they usually run on the model of your main session. Say "use Sonnet for each teammate" in the prompt.
 - **Switch it off afterwards.** Teams are off by default, and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` turns them on. From then on, a subagent that Claude gives a name starts as a teammate, even if you never asked for a team. Set it to `0` to get plain subagents back.
 

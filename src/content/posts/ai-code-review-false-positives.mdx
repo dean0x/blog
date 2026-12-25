@@ -2,9 +2,10 @@
 title: "AI code review false positives: most of ours were true, just not worth a fix"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: review-and-quality
 related: [ai-code-review-bottleneck, devflow-sort-review-findings-by-confidence, multi-agent-orchestration-claude-code]
-checkAgain: 2027-03-23
+checkAgain: 2027-02-01
 seoTitle: "AI code review false positives, measured on 512 reviews"
 description: "Our AI reviewers were seldom wrong about the code. More often they were right about something we'd leave alone. How to tell the two apart, with a prompt that sorts them."
 kind: guide
@@ -16,18 +17,18 @@ An AI reviewer once asked us for a named constant in place of a literal `2000`. 
 
 You could call that a false positive, but it isn't one: the reviewer was right. If you put it on the same pile as findings that are plain wrong, you'll tune the wrong thing. A reviewer that misreads code needs more context. One that asks for changes you'd never make needs other rules. So sort the two apart before you fix anything, and there's a prompt for that at the end.
 
-The numbers here come from 512 runs of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. `/devflow:code-review` sends several reviewers over a branch, each with one topic. `/devflow:resolve` then gives every finding a verdict and fixes the ones that hold, so you don't have to argue with each comment yourself.
+The numbers here come from 512 runs of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. `/devflow:code-review` sends several reviewers over a branch, each with one topic. `/devflow:resolve` then gives every finding a verdict and fixes the ones that should be fixed now, so you don't have to argue with each comment yourself.
 
 ## Two labels for one word
 
-For a while, "false positive" in those reports covered three things: the problem was gone, the reviewer had misread the code, or the code was like that on purpose. That gave a rate of 9%. Now an agent called Triage does nothing but judge, and it has two labels:
+For a while, "false positive" in those reports covered three things: the problem was gone, the reviewer had misread the code, or the code was like that on purpose. That gave a rate of 9%. Now an agent called Triage does nothing but judge, and it keeps two cases apart:
 
 - **False positive:** the reviewer is wrong about the code. Triage has to cite a search result or a file and line.
 - **By design:** the reviewer is right, and a comment or a document says that the code is meant to be so.
 
 With these, 1.4% of the findings are false positives and 4.1% are by design. The reviewers and the models changed in those months too, but the label did a lot of it: when a model sorted 60 random reasons from the old pile, the reviewer had been wrong about the code in only 10.
 
-A [study of 31,073 developer replies](https://arxiv.org/html/2607.03316v2) to CodeRabbit reviews found the same two piles. Developers rejected 56% of the findings. Of those, about 43% were false positives and 24% were intentional trade-offs. So when a review tool gives you a false positive rate, ask what's in it.
+A [study of 31,073 developer replies](https://arxiv.org/html/2607.03316v2) to CodeRabbit reviews found the same two piles. Developers rejected 56% of the findings that they answered. Of those, about 43% were false positives and 24% were intentional trade-offs. So when a review tool gives you a false positive rate, ask what's in it. In [ReviewBench](https://github.com/review-bench/ReviewBench/blob/main/docs/METHODOLOGY.md), the public benchmark from GitHub, which sells an AI reviewer itself, one label holds both: statements that are wrong, and findings that a senior reviewer "would not consider worth addressing".
 
 ## True, and still not worth it
 
@@ -41,6 +42,8 @@ A verdict from the tool that wrote the finding isn't much of a check. So 60 find
 Look at the first row. In 26 cases the judges agreed that the code should stay as it is, but only two of the 30 claims were wrong. (Those two are in the last column as well.) The rest were true, or true enough, and not worth a change.
 
 The second row is the one that costs you time. None of the fixed findings was wrong, though seven were only partly right, and for 12 of them the judges wouldn't have touched the code. The literal `2000` was one of those. These are models judging models on our own repos, so take the direction from it and get the numbers from yours.
+
+devflow has a verdict for that pile, No Effect. At the default level, Triage gives it to a true finding below 80% confidence that gives no wrong result in normal use, unless it's marked HIGH or CRITICAL or is about security. Then there's no fix and no ticket. The counts in this post don't include that verdict.
 
 ## Does the confidence score help?
 
@@ -60,16 +63,17 @@ And the slope is clear. A finding in the sixties was thrown out far more often t
 
 ## Sort your own findings
 
-If you use devflow, this adds up the reports in a repository. It skips the ones with the old label:
+If you use devflow, this adds up the reports in a repository. It skips the ones with the old label. The rest, up to 100%, was put off, blocked or sent to a person:
 
 ```bash
 find .devflow/docs/reviews -name resolution-summary.md \
   -exec grep -qE '^\| *By Design *\|' {} \; -exec awk -F'|' '
-  /^\| *(Total Issues|Duplicates Collapsed|False Positive|By Design|Fixed) *\|/ {
+  /^\| *(Total Issues|Duplicates Collapsed|False Positive|By Design|No Effect|Fixed) *\|/ {
     gsub(/^ +| +$/, "", $2); n[$2] += $3 }
   END { u = n["Total Issues"] - n["Duplicates Collapsed"]
-        if (u) printf "%d findings, %.1f%% false, %.1f%% by design, %.1f%% fixed\n", u,
-          100 * n["False Positive"] / u, 100 * n["By Design"] / u, 100 * n["Fixed"] / u }' {} +
+        if (u) printf "%d findings, %.1f%% false, %.1f%% by design, %.1f%% no effect, %.1f%% fixed\n", u,
+          100 * n["False Positive"] / u, 100 * n["By Design"] / u,
+          100 * n["No Effect"] / u, 100 * n["Fixed"] / u }' {} +
 ```
 
 With another reviewer, have a second agent sort the findings before anything gets fixed, and keep the counts apart: WRONG is about the reviewer, NOT WORTH IT is about your review rules. This prompt is my short form of the rules that Triage has. Try it first on a review that you've already gone through, and compare:

@@ -2,9 +2,10 @@
 title: "Claude Code weekly limit: how much of it will this task use?"
 date: 2026-11-20
 written: 2026-12-23
+updated: 2026-12-25
 theme: limits-and-cost
 related: [reduce-claude-code-token-usage, claude-code-and-codex-together]
-checkAgain: 2027-01-23
+checkAgain: 2027-01-04
 seoTitle: "Claude Code weekly limit: what will this task use?"
 description: "See what the next task will take out of your Claude week before you start it. tokenmeter learns from the tasks you've finished and gives a range in percent."
 kind: feature
@@ -27,11 +28,11 @@ huge       wide     files  1.67  4.27     8.98    16.06
 no-idea    wide     all    0.16  0.41     1.24    2.1
 ```
 
-The numbers are in percent of my Claude week, so on a smaller plan the same task takes more. `low` and `high` are the ends of the range, and `typical` is the middle case. `budget` is the 80th percentile, for when you'd rather plan too much than too little. The command prints JSON, and `columns.jq` is a small filter that turns it into this table.
+The numbers are in percent of my Claude week, so on a smaller plan the same task takes more. I ran this on 25 December 2026, when an offer by Anthropic counted usage at half. In a normal week, each number is about twice as high. `low` and `high` are the ends of the range, and `typical` is the middle case. `budget` is the 80th percentile, for when you'd rather plan too much than too little. The command prints JSON, and `columns.jq` is a small filter that turns it into this table.
 
 The range is made to hold the real cost for 8 of 10 new tasks, and here you see what that does: for `new-flag`, the high end is almost ten times the low end. That's too wide to plan a week with. `typical` and `budget` are the better hint, and `guide_pct` in the JSON has up to three real costs from the same repo to compare with. For `new-flag` they were 0.22, 0.42 and 1.28.
 
-You can do a rough version by hand. Look at the weekly percentage in `/usage` before and after a few tasks of the same kind, with no other session open. What you do in the Claude apps [counts toward the same limit](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work), so leave those alone too.
+You can do a rough version by hand. Look at the weekly percentage in `/usage` before and after a few tasks of the same kind, with no other session open. From 21 December 2026 to 3 January 2027, 4 pm PT, that [offer](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion) counts usage at half on most paid plans, so a task measured in those days shows about half its normal share. What you do in the Claude apps [counts toward the same limit](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work), so leave those alone too.
 
 ## What goes in
 

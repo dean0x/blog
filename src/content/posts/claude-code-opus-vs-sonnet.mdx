@@ -2,6 +2,7 @@
 title: "Claude Code, Opus vs Sonnet: let Opus plan and review, and Sonnet write the code"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: limits-and-cost
 related: [reduce-claude-code-token-usage, claude-code-subagent-model]
 checkAgain: 2027-02-23
@@ -31,6 +32,8 @@ I have 318 coding runs from [devflow](https://github.com/dean0x/devflow), my set
 
 The two models had different tasks, the checks changed in between, and it's 20 bugs in all, so this isn't a ranking. But the checks didn't catch more per run when Sonnet wrote the code, and with either model, other agents look at it before the merge.
 
+Those runs are from September and October. For the 5.6 models, [Anthropic's own numbers](https://www.anthropic.com/news/claude-opus-5-6) put Opus ahead: 56% against 47% at medium effort on FrontierCode 2.0, which asks whether a maintainer would merge the change. Opus 5.5 gets 31% there. As reviewers, they're closer. In a test by [CodeRabbit](https://www.coderabbit.ai/blog/claude-opus-sonnet-5-6-code-review), which sells code reviews, Sonnet 5.6 found 3 to 5 points less of the known issues than Opus 5.6.
+
 ## Read a red test before you blame the model
 
 The first count looked bad for Sonnet. The build check had failed after its code 10 times out of 25, and after Opus only 10 times out of 155.
@@ -41,7 +44,9 @@ If you compare two models by how often the tests go red, you may be measuring yo
 
 ## What you save with Sonnet
 
-You save on the price, and hardly on the number of tokens. In a week when both worked on the same project, the middle run took about 28 million tokens with Sonnet and 32 million with Opus, most of it text that was read again from the cache. But Sonnet 5.6 [costs half as much](https://platform.claude.com/docs/en/about-claude/pricing) as Opus 5.6 for every kind of token, input, cache and output.
+You save on the price, and hardly on the number of tokens. In an October week when the 5.5 versions of both worked on the same project, the middle run took about 28 million tokens with Sonnet and 32 million with Opus, most of it text that was read again from the cache. Sonnet 5.6 reads more: Anthropic says it [costs around 10% more](https://www.anthropic.com/news/claude-opus-5-6) than Sonnet 5.5 in Claude Code. But per token, it [costs half as much](https://platform.claude.com/docs/en/about-claude/pricing) as Opus 5.6, for input, cache and output.
+
+With `opusplan`, switch only once: each switch [reads the whole conversation again](https://code.claude.com/docs/en/prompt-caching) without the cache. A subagent doesn't cause that.
 
 ## When to stay on Opus
 

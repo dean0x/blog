@@ -2,6 +2,7 @@
 title: "Claude Code says 529 Overloaded: let a second model answer"
 date: 2026-12-02
 written: 2026-12-25
+updated: 2026-12-25
 theme: limits-and-cost
 related: [claude-code-and-codex-together, claude-code-subagent-on-kimi-cursor-or-together, claude-code-weekly-limit-what-will-this-task-use]
 checkAgain: 2027-03-25
@@ -33,9 +34,17 @@ Capacity is counted per model. When Opus is full, `/model sonnet` may get you go
 claude --fallback-model sonnet,haiku
 ```
 
-It then uses the next model on the list [for the current turn](https://code.claude.com/docs/en/model-config#fallback-model-chains), and your next message goes to your main model first again. That needs no other tool and no other company, so try it first.
+To have the list in every session, put it into your settings:
 
-The list doesn't help when you've used up your plan, because Claude Code doesn't switch on rate-limit errors. A rule in subswitch covers both cases, and its second model doesn't depend on Anthropic's capacity.
+```json title="~/.claude/settings.json"
+{
+  "fallbackModel": ["sonnet", "haiku"]
+}
+```
+
+Claude Code then uses the next model on the list [for the current turn](https://code.claude.com/docs/en/model-config#fallback-model-chains), and your next message goes to your main model first again. That needs no other tool and no other company, so try it first.
+
+The list may not help when several Claude models have trouble at once, as [on December 7](https://status.claude.com/incidents/ghh37vs48662) for almost an hour. And it doesn't help when you've used up your plan, because Claude Code doesn't switch on rate-limit errors. If the reset is less than a day away and you leave the session open, it [goes on by itself](https://code.claude.com/docs/en/interactive-mode#wait-for-a-usage-limit-to-reset) then. If you don't want to wait, a rule in subswitch covers both cases, and its second model doesn't depend on Anthropic's capacity.
 
 ## Before you let GPT step in
 

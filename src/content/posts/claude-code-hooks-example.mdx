@@ -2,9 +2,10 @@
 title: "A Claude Code hook example: rewrite a command before it runs"
 date: 2026-03-27
 written: 2026-12-23
+updated: 2026-12-25
 theme: context
 related: [reduce-claude-code-token-usage, claude-code-large-codebase, skim-token-budget-cap-what-a-read-costs]
-checkAgain: 2027-03-23
+checkAgain: 2027-02-16
 seoTitle: "Claude Code hooks example: rewrite a command"
 description: "A Claude Code hook in nine lines that turns git log into its short form, how to test it, and a ready-made hook that does the same for tests, builds and linters."
 kind: feature
@@ -108,7 +109,7 @@ The first commit says why those two files must stay where they are. The short ve
 
 An agent that wants to tidy up that folder would need the sentence. `skim git show 1a090e27` prints it, and so does the original command with `SKIM_PASSTHROUGH=1` in front.
 
-For code, the hook is more careful. An agent that runs `cat` on a code file gets the exact file. `head` on one becomes a skim read of the same length, and its last line says how many lines are missing and names the same variable. `git diff` keeps the changed lines: skim shows its own view if it's shorter, and git's own diff if it isn't. Mostly it isn't, so the savings come from logs and tests, not from diffs.
+For code, the hook is more careful. An agent that runs `cat` on a code file gets the exact file, except for declaration files like `.d.ts`. `head` on one becomes a skim read of the same length, and its last line says how many lines are missing and names the same variable. `git diff` keeps the changed lines: skim shows its own view if it's shorter, and git's own diff if it isn't. Mostly it isn't, so the savings come from logs and tests, not from diffs.
 
 ## What it swaps, and what it leaves
 
@@ -130,9 +131,11 @@ The last one has no answer on purpose. `grep` should search what git wrote, so a
 
 ## Permissions and auto mode
 
-This part holds for any hook that rewrites, also for the one at the top. The new command is what your permission rules see. Claude Code [checks the rules against the command that the hook returns](https://code.claude.com/docs/en/hooks#pretooluse-decision-control), and skim's answer there never includes an approval. Since 3.14.0, it also looks at your own ask and deny rules first: if one matches the command as it was typed, skim doesn't change it, so the rule still counts. It can't see rules that come from a command-line flag or a server. If you allow `git log`, you may need a second rule for `skim git log`.
+This part holds for any hook that rewrites, also for the one at the top. The new command is what your permission rules see. Claude Code [checks the rules against the command that the hook returns](https://code.claude.com/docs/en/hooks#pretooluse-decision-control), and skim's answer there never includes an approval. It also looks at your own ask and deny rules first: if one matches the command as it was typed, skim doesn't change it, so the rule still counts. It can't see rules that come from a command-line flag or a server. If you allow `git log`, you may need a second rule for `skim git log`.
 
-In auto mode, a changed command can cost an extra model turn, and in some setups Claude Code [can deny it](https://code.claude.com/docs/en/hooks#pretooluse-decision-control). So skim's hook leaves nearly every command alone there. A second hook shortens the output after the run instead, for `cargo test`, `pytest` and some linters, if the run succeeded. `git log` stays long in auto mode.
+In auto mode, a changed command normally goes through in the terminal and in VS Code, if you connect to Anthropic directly and have Claude Code 2.1.353 or later. It [can still be denied](https://code.claude.com/docs/en/hooks#pretooluse-updatedinput-in-auto-mode), for example if the command asks to run outside the sandbox, and then Claude has to send it again. skim's hook avoids that and leaves nearly every command alone there. A second hook shortens the output after the run instead, for `cargo test`, `pytest` and some linters, if the run succeeded. `git log` stays long in auto mode.
+
+If your own hook adds a token to a command, auto mode [may refuse that command](https://code.claude.com/docs/en/permission-modes#hooks-that-add-a-secret) from February 16, 2027, for example with the token in a flag, a header or a URL. If the command doesn't read any variables, let the hook put the token in one at the start, as in `GH_TOKEN=<token> gh pr list`. If it still doesn't run, use another permission mode.
 
 ## In, out, and once without
 

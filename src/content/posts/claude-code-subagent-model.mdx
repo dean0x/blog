@@ -2,6 +2,7 @@
 title: "Which model for which Claude Code subagent: the choice for 21 agents"
 date: 2026-08-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: agents-together
 related: [claude-code-opus-vs-sonnet, run-a-claude-code-subagent-on-an-openai-model, multi-agent-orchestration-claude-code]
 checkAgain: 2027-02-23
@@ -31,7 +32,7 @@ That's mostly a question of money. A token costs [half as much on Sonnet as on O
 
 Each agent is a Markdown file, and the choice is two lines at the top of it:
 
-```yaml title="Two lines of ~/.claude/agents/devflow/test.md, devflow 3.31.2"
+```yaml title="Two lines of ~/.claude/agents/devflow/test.md, devflow 3.33.0"
 model: sonnet
 effort: medium
 ```
@@ -40,7 +41,7 @@ For an agent that you wrote yourself, an editor is all you need. Don't leave the
 
 ## Where the rule bends
 
-Evaluate compares the code with the request. That's analysis, and it still runs on Sonnet. Opus made up most of what our subagents cost, so this one moved to Sonnet.
+Evaluate compares the code with the request. That's analysis, and it runs on Sonnet all the same, because of the cost.
 
 The effort is the second dial. Planning, review and writing code get `high`, and nearly everything else gets `medium`. If your reviews need more, raise that one agent and leave the rest alone.
 
@@ -53,7 +54,7 @@ Claude Code has [four places for the model](https://code.claude.com/docs/en/sub-
 3. the variable `CLAUDE_CODE_SUBAGENT_MODEL`
 4. the model of the conversation that starts it
 
-So the variable is only a default for agents without a line of their own. If you also set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` to `1`, Claude Code ignores the `model:` lines, and with them every choice in the table above.
+So the variable is only a default for agents without a line of their own, and Claude Code's built-in Explore and Plan ignore it. If you also set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` to `1`, Claude Code ignores the `model:` lines, and with them every choice in the table above.
 
 `model: opus` doesn't pin a version. If your conversation runs on an older Opus, the agent runs on that one too. For the effort, `effort:` in the file wins over the level of your session, but not over an effort that Claude passes when it starts the agent, and not over the variable `CLAUDE_CODE_EFFORT_LEVEL`.
 
@@ -69,7 +70,7 @@ $ devflow agents --set review --effort xhigh
 $ devflow agents --set validate --model sonnet --effort inherit
 ```
 
-Each one answers `Updated 1 agent, 20 unchanged.` The word `inherit` removes the effort line. An agent without one follows the level of your session, but only if it runs on the same model as your conversation. `default` gives you back what devflow ships.
+Each one answers `Updated 1 agent, 20 unchanged.` The word `inherit` removes the effort line. An agent without one takes the level in `CLAUDE_CODE_SUBAGENT_EFFORT`, if you set that. If not, it follows the level of your session, but only if it runs on the same model as your conversation. `default` gives you back what devflow ships.
 
 Without arguments, `devflow agents` opens a picker in the terminal for the provider, the model and the effort.
 
@@ -111,7 +112,7 @@ $ npx devflow-kit proxy --enable
 $ npx devflow-kit agents --set review --provider codex --model sol
 ```
 
-`sol` is a family name, so it moves when a new generation comes out. Kimi, Gemini and Cursor work the same way, [each with its own sign-in](/posts/devflow-agents-on-several-providers/).
+`sol` is a family name, so it moves when a new generation comes out. Kimi and Grok Build (formerly Cursor) work the same way, [each with its own sign-in](/posts/devflow-agents-on-several-providers/). For Grok Build, the provider name is `cursor`.
 
 <Aside kind="warning" title="Who gets your code">
 An agent on another provider sends its conversation there, with the results of its tools. For Codex, that's OpenAI.
