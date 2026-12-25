@@ -1,0 +1,138 @@
+---
+title: "Before Claude Code deletes your files, make rm go to the trash"
+date: 2026-02-25
+written: 2026-12-23
+theme: safety
+related: [security-recap-nov-27-dec-11-2026, claude-code-hooks-example]
+checkAgain: 2027-03-23
+seoTitle: "Claude Code deleted my files: what comes back"
+description: "Claude Code deleted your files? What Git and /rewind can bring back, and a small shell function that sends the next rm to the trash, so you can take the files back."
+kind: feature
+project: devflow
+version: "1.0.0"
+tags: [devflow, claude-code, shell]
+draft: false
+---
+
+import CodeGroup from '@post/CodeGroup.astro';
+import Aside from '@post/Aside.astro';
+
+If Claude Code has just deleted your files, look in Git first. What you committed is still there, unless the delete took the `.git` folder too, and `git restore <path>` brings it back. `/rewind` only helps if Claude had edited the file with its own tools earlier in that conversation: [a file that only shell commands touched isn't tracked](https://code.claude.com/docs/en/checkpointing). For the rest you need a backup, because `rm` has no undo.
+
+What you can change is the next time. You can forbid `rm`, and then the agent can't clean up its own temp files. You can approve each delete by hand, and then you're the slow part of the session. [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, has a third way: let the agent delete, and make `rm` move the files to the trash.
+
+```console title="A Claude Code session on macOS"
+$ ls
+build
+notes.md
+$ rm -rf build notes.md
+$ ls
+$ ls -d ~/.Trash/build ~/.Trash/notes.md
+/Users/you/.Trash/build
+/Users/you/.Trash/notes.md
+```
+
+Same command, same exit code, and both are still there.
+
+## The whole trick is a shell function
+
+There's no daemon and no wrapper binary. `devflow safe-delete --enable` adds one block to your shell profile. You can also copy it from here. This is what devflow writes on a Mac:
+
+<CodeGroup label="The block that devflow adds to the shell profile">
+
+```bash title="~/.zshrc or ~/.bashrc"
+# >>> Devflow safe-delete >>>
+# v2
+rm() {
+  local files=()
+  for arg in "$@"; do
+    [[ "$arg" =~ ^- ]] || files+=("$arg")
+  done
+  local existing=()
+  for f in "${files[@]}"; do
+    [ -e "$f" ] || [ -L "$f" ] && existing+=("$f")
+  done
+  if (( ${#existing[@]} > 0 )); then
+    trash "${existing[@]}"
+  fi
+}
+command() {
+  if [[ "$1" == "rm" ]]; then
+    shift; rm "$@"
+  else
+    builtin command "$@"
+  fi
+}
+# <<< Devflow safe-delete <<<
+```
+
+```fish title="~/.config/fish/functions/rm.fish"
+# >>> Devflow safe-delete >>>
+# v2
+function rm --description "Safe delete via trash"
+  set -l files
+  for arg in $argv
+    if not string match -q -- '-*' $arg
+      set files $files $arg
+    end
+  end
+  set -l existing
+  for f in $files
+    if test -e $f; or test -L $f
+      set existing $existing $f
+    end
+  end
+  if test (count $existing) -gt 0
+    trash $existing
+  end
+end
+# <<< Devflow safe-delete <<<
+```
+
+</CodeGroup>
+
+It works in an agent session because Claude Code takes a snapshot of your shell functions and loads it for each command it runs. Ask it for `type rm` and it answers `rm is a shell function from …/shell-snapshots/…`.
+
+The second function is there for `command rm`, the usual way to skip a shell function. In bash and zsh, that goes to the trash too.
+
+The loop in the middle leaves out files that don't exist. `rm -f` on such a file is normal in scripts, and `trash` would complain about it.
+
+## The other half is a list of refusals
+
+The trash helps with files in your project. It isn't an answer to a recursive delete of your home folder. For that, devflow can add a deny list to Claude Code's settings. It has 170 entries, for example:
+
+```json title="devflow, managed-settings.json"
+"Bash(rm -rf /*)",
+"Bash(rm -rf ~*)",
+"Bash(rm -rf .*)",
+"Bash(* rm -rf /*)",
+```
+
+If you write your own list, remember that the same command can be written in several ways: `rm -fr` needs an entry of its own. A list like this compares text, not intent. So if Claude Code refuses a harmless search, look for one of these patterns in the search text.
+
+## Deletes that go another way
+
+The function handles a plain `rm`. Know these cases before you rely on it:
+
+- **Other programs.** `find -delete`, `git clean`, a Makefile or a Node script never call your shell function. Neither does `/bin/rm`.
+- **It's looser than rm.** The function drops every flag. `rm folder` without `-r` should fail, and here it moves the folder to the trash. `rm missing.txt` should print an error, and here it's silent and exits with 0. If a script depends on either, that's a surprise.
+- **Names that start with a dash.** They look like flags, so they're skipped.
+- **Disk space.** A deleted `node_modules` still takes its space until you empty the trash.
+
+For the common accident, where the agent runs a plain `rm` on the wrong path, this is enough. If you turn on [Claude Code's sandbox](/posts/claude-code-skip-permissions/) with `/sandbox`, it also holds for other programs: they can then only write to the folder you started in and a temporary one. Inside that folder, a commit is your way back.
+
+## Turn it on
+
+You need a trash command. On a Mac, look for `/usr/bin/trash`. On Linux, devflow looks for `trash-put` from trash-cli. In PowerShell on Windows, it uses the Recycle Bin.
+
+```console
+$ npx devflow-kit safe-delete --enable
+$ npx devflow-kit safe-delete --status
+$ npx devflow-kit security --enable
+```
+
+The last one installs the deny list. Both commands have a `--disable`.
+
+If you installed it with a 1.x version, delete the old block from your profile first. It starts with `# >>> DevFlow safe-delete >>>`, with a capital F. The spelling changed in 2.0.0, and today's version doesn't recognize the old one. It reports `absent` and adds a second block below the first.
+
+Then open a new shell, and a new Claude Code session, because the old one still has the old snapshot.

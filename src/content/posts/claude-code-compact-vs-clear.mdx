@@ -1,0 +1,81 @@
+---
+title: "Claude Code: compact or clear? How to keep your decisions with either one"
+date: 2026-12-24
+written: 2026-12-24
+theme: context
+related: [reduce-claude-code-token-usage, claude-code-large-codebase]
+checkAgain: 2027-03-24
+seoTitle: "Claude Code compact vs clear: what each one keeps"
+description: "Claude Code compact vs clear: in our test, the decisions survived /compact, and also /clear with notes. What Claude had read in the code didn't. When to use which."
+kind: essay
+tags: [claude-code, context, tokens]
+draft: false
+---
+
+`/compact` replaces a long conversation with a summary, and you go on in the same one. `/clear` starts an empty one. If the next task has nothing to do with the last, use `/clear`. If you're in the middle of something, either works, as long as you have notes written before you clear.
+
+In a test with two long sessions, each with more than 190,000 tokens, the summary and the notes both kept what had been decided. What Claude had read in the files was mostly gone, so let it open a file again before it changes something there. This is what was left:
+
+| Sonnet 5.6, five runs each way | Kept as it was | `/compact` | Notes, then a new session |
+| --- | ---: | ---: | ---: |
+| Decisions, reasons and facts still known | 100 of 100 | 100 of 100 | 98 of 100 |
+| Details of the code still known | 50 of 50 | 11 of 50 | 10 of 50 |
+| Time for the change | 0 s | 25 s | 13 s |
+
+## What you said stays
+
+Both sessions prepare the same new feature for [mdscript](https://github.com/dean0x/markdown-script), a compiler for prompts. Claude read 16 of its source files. Between the files, the prompts gave it decisions, all invented for the test: a branch name, an error code, a code freeze. Four were changed later. Four ideas were dropped, each with a reason.
+
+Then came the questions. What's the folder called now? Why isn't SQLite the store? The changed decisions were right every time, with `/compact` and with the notes. The two misses in the table are a number that was only in a file.
+
+There's a reason why the decisions do so well. They were all in the prompts, and the summary of `/compact` lists the prompts almost word for word. So type a decision out in a plain sentence, with the reason, even if it seems obvious from the conversation. A hint may not make it into the summary.
+
+## What Claude read goes
+
+The questions about the code were small ones: the value of a constant, the exact text of an error, the largest import depth. The full session knew them all. After `/compact` or the notes, Claude knew about two of ten. For the rest it wrote "unknown", as the prompt had told it to do instead of a guess.
+
+The sizes explain it. After `/compact`, about 4,000 tokens of the conversation were left, and the notes had about 400 words. According to [the docs](https://code.claude.com/docs/en/context-window#what-survives-compaction), Claude also gets the paths of up to five recently modified files after a `/compact`, and your main `CLAUDE.md` is loaded again.
+
+## What a long conversation costs
+
+For two or three more questions about what Claude has already read, leave the session alone. It still knows the code.
+
+For a longer piece of work, the size counts, because the whole conversation goes along with each request, even if it comes from the cache. In 173 finished tasks, counted at API prices, those cache reads were 36% of the cost. Here's the arithmetic with [the list prices](/posts/claude-code-pricing-what-a-task-costs/) of Opus 5.6, where a million tokens from the cache cost $0.20:
+
+| Conversation | 100 requests read | At API prices |
+| --- | ---: | ---: |
+| 200,000 tokens | 20 million tokens | $4 |
+| 20,000 tokens | 2 million tokens | $0.40 |
+
+The table counts only the conversation you start with, not what each request adds. On a subscription you don't pay these dollars, but they show the proportions.
+
+A break adds to it. On a subscription, within the limits of your plan, the cache [lasts an hour](https://code.claude.com/docs/en/prompt-caching) after the last request. On usage credits or an API key it's five minutes. After that, the first request writes the whole conversation to the cache again. For 200,000 tokens in the one-hour cache, at $8 per million, that's $1.60. `/compact` has to read it all again too, at the normal input price, which makes $0.80. If you come back after lunch and don't need the history, `/clear` is the cheap one. If you do need it, have the notes written before you go.
+
+From 200,000 tokens on, Claude Code compacts a session on the one-hour cache by itself when you leave it for about an hour. The setting is called `idleCompaction`, and it's on by default.
+
+## Clear without losing the thread
+
+Ask for the notes while the session still knows everything:
+
+```text title="Before /clear"
+I will clear this conversation and go on in a new one. Write the notes that
+the new session needs to go on with this work to NOTES.md. Keep them short.
+```
+
+Read them before you clear. What isn't in there, the new session doesn't know. Then:
+
+```text title="After /clear"
+Read NOTES.md. It has the notes of our last session. Then say "ready".
+```
+
+The old conversation isn't deleted. `/resume` brings it back.
+
+With `/compact` you can say what matters, as in `/compact keep the numbers from the benchmark`. In [someone else's test](https://brainy.ink/paper/claude-code-context-management), on 25,000 tokens, a plain `/compact` lost most of the facts in two of seven runs. With a hint that named the kinds of facts, it kept all of them in seven of seven. So name what you'll ask for next.
+
+There's also a way between the two. In `/rewind`, pick a message and choose "Summarize up to here". The part before it becomes a summary, and the rest stays word for word.
+
+## If you do neither
+
+Claude Code compacts by itself. On the current models with a window of a million tokens, [the docs](https://code.claude.com/docs/en/model-config) say about 367,000. That can happen in the middle of a task, so the docs' advice is to run `/compact` yourself at a break in the work.
+
+`/context` shows how far away you are, and `/autocompact 500k` moves the limit.

@@ -1,0 +1,103 @@
+---
+title: "Multi-agent orchestration in Claude Code: which agents can you leave out?"
+date: 2026-10-16
+written: 2026-12-23
+theme: agents-together
+related: [claude-code-subagent-model, ai-code-review-bottleneck, claude-code-agents-talk-to-each-other]
+checkAgain: 2027-03-23
+seoTitle: "Multi-agent orchestration in Claude Code: what to cut"
+description: "One of my agents made no fix that mattered in 70 runs. How to find the ones you can leave out, which reviewers catch the severe bugs, and what should always run."
+kind: feature
+project: devflow
+version: "3.7.0"
+tags: [devflow, claude-code, code-review]
+draft: false
+---
+
+In my own chain of Claude Code agents, one agent made no fix that mattered in 70 runs. You can leave out an agent like that. But you only find it when you count what each one did, because the names and the labels don't tell you.
+
+The one with zero out of 70 is called Polish. Its job is to read the code that another agent just wrote and make it cleaner, and in a third of those runs it changed nothing at all. So I took it out of the default. The useful part of its checklist went into the rules of the agent that writes the code, as one line.
+
+That chain is [devflow](https://github.com/dean0x/devflow), my commands and agents for Claude Code that take a change from a plan to a pull request, with checks in between. Agents add up in such a chain: our median full task runs 46 of them, and [each one is on the bill](/posts/claude-code-agent-teams-cost/).
+
+You pick how many checks you want with one of three levels. `full` runs every one, `standard` is the default, and `lean` runs the fewest.
+
+## Which reviewers found the severe bugs
+
+You can ask the same about the reviewers. `/devflow:code-review` sends out several agents, each with one focus. In 13 of our reviews, all of large pull requests, they marked 189 findings as critical or high.
+
+The label is only the reviewer's opinion, so a sample was also sorted by what the defect really was. 67 findings in it were severe: a bug you can reach, a check that passes when it should fail, a test that tests nothing. Here are two groups of three reviewers:
+
+| Reviewers | Marked critical or high (of 189) | Really severe (of 67) |
+| --- | ---: | ---: |
+| Security, Testing, Reliability | 54 | 45 |
+| Security, Documentation, Consistency | 72 | 19 |
+
+If you go by the labels, you keep the second group. It has more findings that sound bad, and fewer than half as many that are.
+
+TypeScript and Dependencies made 6 of the 189 together, so the default leaves TypeScript out, and starts Dependencies only when a file like `package.json` changed.
+
+## What each level drops
+
+For a normal code change:
+
+| Command | `full` | `standard` | `lean` |
+| --- | --- | --- | --- |
+| `/devflow:plan` | two rounds of four explorers, four agents that look for gaps, three planners | two explorers, two gap agents, one planner | same as `standard` |
+| `/devflow:code-review` | every focus | no TypeScript focus, and Dependencies only if a file like `package.json` changed | Security, Testing and Reliability |
+| `/devflow:implement`, Polish | runs | off | off |
+| `/devflow:implement`, check against the request | up to two rounds of fixes, each checked again | one check, one round of fixes | same as `standard` |
+| `/devflow:implement`, self-review | runs | runs | skipped if only the README, the changelog or Markdown files in `docs/` changed |
+| `/devflow:resolve`, Polish | runs | off | off |
+| `/devflow:resolve`, fixes | everything that triage marks as "fix now" | security, critical, high and severe medium findings, and medium ones that only need a text change | same as `standard` |
+
+Two notes on `/devflow:resolve`. A fault that was there before your branch isn't fixed at `standard` or `lean`, unless it's a security finding. And the real findings that stay unfixed are listed in a summary file on your machine. With compliance on, they also go into one backlog issue.
+
+`lean` also adds something. If your project has a script named `lint-pack`, the validation step runs it at that level. It's your script, and devflow has a template for it that you can copy.
+
+`/devflow:plan` has a dial of its own. For a small fix it can propose the depth `small`, with fewer agents than any level, and you confirm it or change it.
+
+## What stays
+
+These run at every level:
+
+- the Security focus in `/devflow:code-review`, for docs and lockfiles too
+- the search for security gaps in `/devflow:plan`, and the review of the finished design
+- the points in `/devflow:plan` where it stops and asks you
+- the build, the type check, the linter and the tests, then the scenario tests, then the wait for CI
+- the rule in `/devflow:resolve` that a security finding is fixed or handed to you, even a small or an old one
+
+If you've turned on a compliance framework, that focus keeps its own trigger at every level. It also keeps the self-review on for docs.
+
+## When to pick which
+
+The three focuses for `lean` are the first group in the table above. They had 45 of the 67 severe findings, about two thirds, so in those reviews, `lean` would've missed about a third. Take it for the changes where you can live with that.
+
+Take `full` when a wrong result is expensive. It's the only level that checks the code against the request again after a fix. At the other two, a wrong fix there has to be caught by the build, the tests or the code review.
+
+This sets the default for your machine:
+
+```console
+$ npx devflow-kit gates --set lean
+```
+
+A `gateLevel` in `.devflow/config.json` inside a repo wins over it, and if neither is there, it's `standard`. The setting is personal. A `gateLevel` in the team's `project.json` is ignored, also in a repo with compliance on, so agree on a level with your team. Each report names the one that it ran at.
+
+If you mistype the level, you get every check. Here's a config file with `Lean`, with a capital L:
+
+```console title="gateLevel is Lean"
+$ devflow gates --status
+│
+◇  Gate Level Status ───────────────────╮
+│                                       │
+│  Effective: full (personal, invalid)  │
+│  Machine:   none                      │
+│                                       │
+├───────────────────────────────────────╯
+│
+▲  gateLevel in .devflow/config.json is not one of full, standard, lean, so full is in effect. The value is not shown.
+```
+
+## Which of your agents would you miss?
+
+You can do the same with any agent in your own setup. Go through its last 20 runs and put each one in a column: changed nothing, changed the style, fixed something that matters. If the third column is empty, take the agent out of the default, unless it looks for something rare and expensive, like a security hole. Then put the one thing it was good at into the prompt of the agent before it.

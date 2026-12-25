@@ -1,0 +1,119 @@
+---
+title: "Debugging with Claude Code: one agent per theory, each looks for evidence against it"
+date: 2026-02-25
+written: 2026-12-23
+theme: review-and-quality
+related: [multi-agent-orchestration-claude-code, claude-code-agents-talk-to-each-other]
+checkAgain: 2027-03-23
+seoTitle: "Claude Code debugging: one agent per theory"
+description: "Debugging with Claude Code when the first fix was wrong: list the possible causes, give each to its own agent, and ask for evidence against it. With the prompt."
+kind: feature
+project: devflow
+version: "1.0.0"
+tags: [devflow, claude-code, debugging]
+draft: false
+---
+
+When Claude Code keeps fixing the wrong thing, stop the fixes and have it write down three to five possible causes. Give each cause to a subagent of its own, and tell that agent to collect evidence against its theory as well as for it. Then you compare reports with line numbers, and no code has changed yet.
+
+You can do that with a prompt alone, and there's one to copy below. If you're here because Claude Code itself misbehaves, you need its log instead: start it with `claude --debug`.
+
+The long form is `/devflow:debug` in [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. `/devflow:debug "login fails after session timeout"` starts three to five agents. They all get the same bug, and none of them is told what the other explanations are.
+
+That separation is the reason to use more than one agent. A single agent that goes through its theories one by one still has everything it read for the first in its context when it gets to the third.
+
+## What each agent is told
+
+There's no engine behind this. `/devflow:debug` is a prompt that your main Claude Code session follows, and it holds a second prompt for the agents. Here's that second one, with the placeholders the session fills in:
+
+```text title="devflow 3.31.2, src/assets/commands/debug.mds"
+Agent(subagent_type="Explore"):
+"Investigate this bug: {bug_description}
+
+Hypothesis: {hypothesis A description}
+Focus area: {specific code area, mechanism, or condition}
+
+Steps:
+1. Read relevant code files in your focus area
+2. Trace data flow related to this hypothesis
+3. Collect evidence FOR this hypothesis (with file:line references)
+4. Collect evidence AGAINST this hypothesis (with file:line references)
+
+Return a structured report:
+- Hypothesis: {restate}
+- Status: CONFIRMED / DISPROVED / PARTIAL
+- Evidence FOR: [list with file:line refs]
+- Evidence AGAINST: [list with file:line refs]
+- Key finding: {one-sentence summary}
+Keep the whole report to at most about 1,500 tokens."
+```
+
+Step 4 is the one to copy if you write your own. The agent has to look for evidence against its own theory, and the report has a list for it, with line numbers.
+
+The agents read code. They don't run it or reproduce the bug. If the cause only shows at run time, put the stack trace or the log into the description, so they have something to read.
+
+## Where the theories come from
+
+Your main session makes them up, from the bug text and from the conversation so far. The prompt sets three conditions. A hypothesis has to be specific ("Points to a concrete mechanism"), testable by reading code or logs, and distinct from the others.
+
+The right theory has to be on that list, or the agents only disprove wrong ones. So if you have a suspicion, write it into the description, even a weak one. When all theories fail, the session gets one more round with two or three new ones.
+
+devflow keeps notes about your codebase too, but the agents don't get them. The prompt says why: they "read code directly to avoid confirmation bias".
+
+## CONFIRMED gets a second look
+
+An agent that confirms its own theory can still be wrong, so there's a step before the verdict:
+
+```md title="devflow 3.32.0, the step before the verdict" wrap
+- **All DISPROVED**: Return to Phase 3 once at most, and only with 2-3 new hypotheses. After that second round, or with fewer than 2 new hypotheses, go to Phase 5.
+- **One CONFIRMED**: Spawn 1-2 more `Agent(subagent_type="Explore")` agents to check it from different angles (prevent confirmation bias), each reporting at most about 1,500 tokens. Then go to Phase 5.
+- **Any other result**: Go to Phase 5.
+```
+
+In Phase 5 your main session compares the reports. If the second look contradicts the first, the result is "No root cause identified", and the report has to say what's still open. You get no fix for a cause that nobody could establish.
+
+With the second look, that's four to seven agents for one bug, and two or three more if all the first theories fail. So keep it for the bugs that came back. By default the investigators run on Sonnet.
+
+What you get at the end is a report with a fixed shape. This is the middle of the template, unfilled:
+
+```md title="devflow 3.31.2, part of the report template"
+### Investigation Summary
+
+| Hypothesis | Status | Key Evidence |
+|-----------|--------|-------------|
+| A: {description} | CONFIRMED/DISPROVED/PARTIAL | {file:line + summary} |
+| B: {description} | CONFIRMED/DISPROVED/PARTIAL | {file:line + summary} |
+| C: {description} | CONFIRMED/DISPROVED/PARTIAL | {file:line + summary} |
+```
+
+The root cause goes above that table. Below it are the key findings, a recommended fix and a confidence level of HIGH, MEDIUM or LOW. The theories that failed stay in the table, next to the evidence.
+
+## The short form, without devflow
+
+This is the same idea as one message to Claude Code, cut down from the command:
+
+```text title="Paste this and fill in the first line" wrap
+Find the cause of this bug: <what happens, and what should happen>.
+Don't change any code yet.
+
+1. Write down 3 to 5 possible causes. Each one names a concrete mechanism, can be tested by reading code or logs, and differs from the others.
+2. Start one Explore subagent for each cause, in parallel. Give each agent the bug and only its own theory. It collects evidence FOR the theory and evidence AGAINST it, with file and line, and ends with CONFIRMED, DISPROVED or PARTIAL.
+3. If one is CONFIRMED, start one more agent that looks at it from a different angle.
+4. Show me all theories in one table, also the ones that failed.
+```
+
+If you'd rather have agents that argue with each other, Claude Code's docs [describe such a debate](https://code.claude.com/docs/en/agent-teams#investigate-with-competing-hypotheses) for agent teams. Teams are experimental and off by default.
+
+## From the report to the fix
+
+If there's a root cause, the session asks "Want me to implement this fix?". Say yes, and a separate agent writes the fix and commits it without a push, then another one cleans up the changed files.
+
+There's one more commit you might not expect. If the investigation turned up something lasting about that part of the code, or the fix touched an area that already has notes, the session has it written to `.devflow/features/` and committed. The next agent that works there can use it, and `devflow knowledge --disable` turns it off.
+
+`/devflow:debug` is in the default install:
+
+```console
+$ npx devflow-kit init
+```
+
+Then, in a new Claude Code session, type `/devflow:debug` with a description, or with an issue number such as `#42`. With nothing after it, the command uses the conversation you're already in. The long name matters, because Claude Code has a `/debug` of its own that turns on its log.

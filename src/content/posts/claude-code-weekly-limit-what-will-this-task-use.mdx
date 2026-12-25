@@ -1,0 +1,90 @@
+---
+title: "Claude Code weekly limit: how much of it will this task use?"
+date: 2026-11-20
+written: 2026-12-23
+theme: limits-and-cost
+related: [reduce-claude-code-token-usage, claude-code-and-codex-together]
+checkAgain: 2027-01-23
+seoTitle: "Claude Code weekly limit: what will this task use?"
+description: "See what the next task will take out of your Claude week before you start it. tokenmeter learns from the tasks you've finished and gives a range in percent."
+kind: feature
+project: tokenmeter
+version: "0.1.0"
+tags: [tokenmeter, claude-code, limits]
+draft: false
+---
+
+Claude Code tells you how much of your weekly limit is gone, and not how much the next task will take. That can be very different from one task to the next. In my repos, a small task costs about $8 at API prices, in the middle case. One with a plan, a review and a round of fixes costs about $84. About a quarter of that runs on OpenAI models. On a subscription, the rest comes out of your Claude week.
+
+[tokenmeter](https://github.com/dean0x/tokenmeter) makes a guess from the tasks that you've already finished. It's a command line tool that counts tokens from the logs that Claude Code and Codex leave on your disk. You describe what's waiting, and it answers with a range for each task, in percent of your Claude week.
+
+```console title="tokenmeter 0.14.0, my own finished tasks"
+$ tokenmeter estimate < items.json | jq -r -f columns.jq | column -t
+key        basis    from   low   typical  budget  high
+new-flag   similar  files  0.12  0.31     0.66    1.17
+crash-fix  similar  files  0.04  0.09     0.2     0.35
+huge       wide     files  1.67  4.27     8.98    16.06
+no-idea    wide     all    0.16  0.41     1.24    2.1
+```
+
+The numbers are in percent of my Claude week, so on a smaller plan the same task takes more. `low` and `high` are the ends of the range, and `typical` is the middle case. `budget` is the 80th percentile, for when you'd rather plan too much than too little. The command prints JSON, and `columns.jq` is a small filter that turns it into this table.
+
+The range is made to hold the real cost for 8 of 10 new tasks, and here you see what that does: for `new-flag`, the high end is almost ten times the low end. That's too wide to plan a week with. `typical` and `budget` are the better hint, and `guide_pct` in the JSON has up to three real costs from the same repo to compare with. For `new-flag` they were 0.22, 0.42 and 1.28.
+
+You can do a rough version by hand. Look at the weekly percentage in `/usage` before and after a few tasks of the same kind, with no other session open. What you do in the Claude apps [counts toward the same limit](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work), so leave those alone too.
+
+## What goes in
+
+A few words and a number for each task. That's the whole input for the first two rows:
+
+```json title="items.json, the first two of four"
+{"items":[
+  {"key":"new-flag","tags":{"type":"feature","repo":"skim"},"features":{"files":12}},
+  {"key":"crash-fix","tags":{"type":"bug","repo":"skim"},"features":{"files":2}}
+]}
+```
+
+`type` and `repo` are tags. A feature is any number that you think says something about size. Here it's the number of files, but the name is yours. Nothing reads your code or your issue text.
+
+The other half is history: which tasks are finished, and what they used. `tokenmeter collect` makes those by itself, one task for each Claude or Codex session, with the repo folder as the tag. A quiet hour ends a task. If you want a type or a number on your tasks, send a list with start and end times instead. That list turns the session tasks off.
+
+## How the number is made
+
+Tokens aren't equal, so each finished task gets a weighted count first. An output token counts as 5, a token read from the cache as 0.1. tokenmeter also compares its counts with the percent that Claude shows for your week, and so it learns how many weighted tokens make one percent.
+
+Then it tries a few ways to predict, and takes the one that did best on the tasks it already knows:
+
+- a line through one of your numbers, here `files`
+- a plane through two of them, once 40 tasks have both
+- the tasks of the same type
+- all tasks
+
+The `from` column names the winner. A range from your own numbers says `similar`. One that rests on a type or on everything says `wide`, and so does a task that's bigger than anything in the history. Look at `huge`: it has 400 files, and the biggest finished task had 313. tokenmeter doesn't draw the line past what it has seen. It gives you the range for 313 and says `wide`.
+
+To find the width, tokenmeter predicts your past tasks too, each one only from tasks that had already ended before it started. The misses set how wide the range has to be. With nine or more finished tasks in one repo, the range can also move toward what that repo usually costs.
+
+## When it starts to answer
+
+It needs three finished tasks, each at least 0.1% of a week, and it has to know how big your week is. Until then, the answer is `"basis":"none"` and no range at all. A line through one of your own numbers needs eight finished tasks that have it. Once you have about 20 finished tasks, it needs around 50.
+
+## The sum of everything that's waiting
+
+Will all of it fit into this week? Send your open work with `tokenmeter tasks sync`, run `tokenmeter collect`, and `tokenmeter status` has a `queue` with the total:
+
+```json title="queue in tokenmeter status, example from the README"
+{"count":3,"expected_pct":12,"low_pct":8,"high_pct":18,"likely_low_pct":10,"likely_high_pct":14,"spent_pct":2}
+```
+
+Three open tasks, probably 12% of the week together, of which 2% is already used. The total is drawn from the costs of all your finished tasks, so the types and numbers of the open ones don't change it.
+
+## Get your first range
+
+To turn tokens into a share of the week, tokenmeter has to see Claude's own percentage, which it reads from the Claude Code status line. Connect that first: the README has it under [Alone, as the Claude Code status line](https://github.com/dean0x/tokenmeter#1-alone-as-the-claude-code-status-line). Then ask:
+
+```console
+$ npm install --global @dean0x/tokenmeter@0.14.0
+$ tokenmeter collect
+$ echo '{"items":[{"key":"next","tags":{"repo":"my-repo"}}]}' | tokenmeter estimate
+```
+
+With tasks that come from sessions, the answer is the cost of one session in that repo.

@@ -1,0 +1,118 @@
+---
+title: "See the context of all your active Claude Code sessions in one table"
+date: 2026-12-12
+written: 2026-12-24
+theme: context
+related: [claude-code-compact-vs-clear, devflow-claude-code-status-line, run-several-claude-code-sessions]
+checkAgain: 2027-03-24
+seoTitle: "Claude Code context usage of all sessions at once"
+description: "One command lists how many tokens each active Claude Code, Codex and Kimi session holds, so you know which one to compact without a visit to every window."
+kind: feature
+project: tokenmeter
+version: "0.10.0"
+tags: [tokenmeter, claude-code, codex, context]
+draft: false
+---
+
+`/context` answers for one window, the one you're typing in. To find the one that's about to compact in the middle of its task, you'd have to stop by at every window you have open.
+
+`tokenmeter sessions` looks at all of them at once. You get one row for each Claude Code, Codex and Kimi session that was active in the last 30 minutes, with the tokens in its context:
+
+```console title="tokenmeter 0.14.0, a real run. Rows are left out at [...]"
+$ tokenmeter sessions --format table
+Source ID             Age Tokens Window        Context Flag Reason
+[...]
+Claude 629e2196582a    2m   320k      -              - -    window_unknown
+Claude 0a326bef7770    3m   321k      -              - -    window_unknown
+Claude 06d0d3ed1db5    4m  40.6k      -              - -    window_unknown
+Claude 7b7fb36f447c    4m   135k      -              - -    window_unknown
+Claude 2c3a548d6c34    8m   331k      -              - -    window_unknown
+Claude 0b154ae0dcae    9m   219k      -              - -    window_unknown
+Claude de1c4af82d08   11m   124k      -              - -    window_unknown
+Claude 627c1f49bd2a   12m      -      -              - -    no_recent_usage
+[...]
+```
+
+`window_unknown` is normal for Claude: its log has the tokens, but not the size of the window. Three of these are above 300,000 tokens, and one has hardly started. The ID in a row is a hash, not a name. [A short script](#from-the-row-to-the-window) shows which project it belongs to.
+
+[tokenmeter](https://github.com/dean0x/tokenmeter) is my command-line tool that counts tokens from the logs your coding agents leave on your disk. This command only reads them. It changes nothing, and it makes no network call.
+
+## Tokens first, then a percent
+
+For Claude, the table stops at the tokens. You can add the percent yourself, because you know your own limit.
+
+By default, the current models with a window of a million tokens [have a limit of 400,000](https://code.claude.com/docs/en/model-config#default-auto-compact-thresholds), and Claude Code compacts a little before it, at about 367,000. So in this list, a session has until about 92%. `jq` turns the JSON output into percents, with the fullest session on top:
+
+```bash
+tokenmeter sessions | jq -r --argjson full 400000 '
+  .data.sessions
+  | map(select(.provider == "claude" and .tokens))
+  | sort_by(-.tokens)[]
+  | "\(.id)  \(.tokens * 100 / $full | round)%"'
+```
+
+```text title="The first three lines, from the same sessions"
+2c3a548d6c34  83%
+0a326bef7770  80%
+629e2196582a  80%
+```
+
+If you moved the limit with `/autocompact 500k`, write `500000`. For Opus 4.6 and Sonnet 4.6 without the 1M window, write `200000`.
+
+## From the row to the window
+
+The ID is the start of a hash of the session ID, so you can paste the table somewhere without giving away a project name. To get from a row to its folder, make the same hash from the names of the log files:
+
+```bash title="rows.sh"
+#!/bin/bash
+# Row ID, project folder and session ID of each recent Claude session
+find ~/.claude/projects -mindepth 2 -maxdepth 2 -name '*.jsonl' -mmin -30 |
+while read -r file; do
+  session=$(basename "$file" .jsonl)
+  row=$(printf 'claude\0%s' "$session" | shasum -a 256 | cut -c1-12)
+  echo "$row  $(basename "$(dirname "$file")")  $session"
+done
+```
+
+```text title="bash rows.sh (example data)"
+6116e4d5f039  -home-me-work-web  00000000-0000-0000-0000-000000000001
+```
+
+If your Linux has no `shasum`, use `sha256sum` instead, without `-a 256`.
+
+The folder is enough if each session has its own. For two in the same folder, let every window show its row ID. Claude Code gives the session ID to your status line command, so in [a bash script like this one](/posts/devflow-claude-code-status-line/), add this line and put `$row` into the `echo`:
+
+```bash
+row=$(printf 'claude\0%s' "$(jq -r .session_id <<< "$input")" | shasum -a 256 | cut -c1-12)
+```
+
+## Who gets a row
+
+tokenmeter goes by the time of the last write to the log, not by open windows. A session that you closed ten minutes ago is still listed. One that has waited for you since before lunch isn't, so look at that one with `/context`.
+
+The tokens are those of the last request. Right after a `/compact` you still see the old, high number, until Claude answers again. `no_recent_usage` means that tokenmeter found no request near the end of the log, for example because you haven't asked anything yet. Claude's subagents don't get rows.
+
+## Codex brings its own window
+
+Codex writes the size of its window into the log. There you get the percent without any help:
+
+```text title="Two Codex sessions (example data)"
+Source ID             Age Tokens Window        Context Flag Reason
+Codex  023722fb6c87   <1m   207k   258k          80.0% -
+Codex  d92985b15978    6m  64.6k   258k          25.0% -
+```
+
+`incomplete: Codex` below the table means that tokenmeter read only the 14 newest day folders. An older Codex session that you still use isn't in the list. Kimi rows are like Claude's: tokens, and no percent.
+
+## Try it on what's open now
+
+You need Node 22 or later, and `jq` for the percent. There's nothing to set up, because the logs are already there:
+
+```bash
+npm install --global @dean0x/tokenmeter@0.14.0
+tokenmeter sessions --format table
+```
+
+If your Claude logs aren't in `~/.claude/projects`, add `--claude-root` with the full path.
+
+Then take the ID of the fullest session, find its folder with `rows.sh`, and go there at its next break. Type `/compact` if the task goes on, or [`/clear` if the next one is new](/posts/claude-code-compact-vs-clear/).

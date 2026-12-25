@@ -1,0 +1,264 @@
+.code {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.code figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  color: var(--quiet);
+  font: 400 13px/1.5 var(--pixel);
+  letter-spacing: -0.2px;
+  text-transform: uppercase;
+}
+
+.code pre {
+  margin: 0;
+  padding-block: 8px 12px;
+  overflow-x: auto;
+  border-radius: 0 0 12px 12px;
+  color: var(--code-text);
+  font: 400 14px/24px var(--mono);
+  letter-spacing: 0;
+  tab-size: 2;
+  scrollbar-width: thin;
+  /* The shadow at an edge shows that there is more to scroll. */
+  background:
+    linear-gradient(to right, var(--card) 60%, transparent) left / 48px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 60%, transparent) right / 48px 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 28px 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 28px 100% no-repeat scroll;
+}
+
+.code > pre:first-child {
+  padding-block: 12px;
+  border-radius: 12px;
+}
+
+.code pre:focus-visible {
+  outline-offset: -2px;
+}
+
+.code code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  font: inherit;
+}
+
+.l {
+  display: block;
+  min-height: 24px;
+  padding-inline: 13px 24px;
+  border-left: 3px solid transparent;
+  white-space: pre;
+}
+
+/* Prose in a code block breaks, and the next lines start below the text and not below the number. */
+.wrap code {
+  width: 100%;
+}
+
+.wrap .l {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wrap.num .l {
+  padding-left: 46px;
+  text-indent: -33px;
+}
+
+.wrap.num .l::before {
+  text-indent: 0;
+}
+
+.wrap .cmd {
+  padding-left: calc(13px + 2ch);
+  text-indent: -2ch;
+}
+
+.num code {
+  counter-reset: line;
+}
+
+.num .l::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 33px;
+  color: var(--code-comment);
+  user-select: none;
+}
+
+.mark {
+  background: var(--code-mark);
+  border-color: var(--accent);
+}
+
+.ins {
+  background: var(--code-ins);
+  border-color: var(--success);
+}
+
+.del {
+  background: var(--code-del);
+  border-color: var(--danger);
+}
+
+.num .ins::before {
+  content: '+';
+  color: var(--success);
+}
+
+.num .del::before {
+  content: '-';
+  color: var(--danger);
+}
+
+/* A diff has its signs in the text. */
+.num [data-lang='diff'] :is(.ins, .del)::before {
+  content: '';
+}
+
+.code .c {
+  color: var(--code-comment);
+}
+.code .k {
+  color: var(--code-keyword);
+}
+.code .s {
+  color: var(--code-string);
+}
+.code .n {
+  color: var(--code-number);
+}
+.code .f {
+  color: var(--code-function);
+}
+.code .t {
+  color: var(--code-type);
+}
+.code .p {
+  color: var(--soft);
+}
+
+/* Terminal output */
+.term pre {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.term figcaption span::before {
+  content: '>_';
+  margin-right: 10px;
+  color: var(--accent);
+  letter-spacing: -2px;
+}
+
+.term .out {
+  color: var(--soft);
+}
+
+.term .cmd {
+  color: var(--text);
+}
+
+.term .cmd::before {
+  content: '$ ';
+  color: var(--accent);
+  user-select: none;
+}
+
+.term .out + .cmd {
+  margin-top: 12px;
+}
+
+/* Copy button */
+.copy {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--quiet);
+  transition: background 0.2s, color 0.2s, opacity 0.2s, scale 0.2s;
+}
+
+.copy:active {
+  scale: 0.95;
+}
+
+@media (hover: hover) {
+  .copy:hover:not(:active) {
+    scale: 1.05;
+  }
+}
+
+html:not(.js) .copy {
+  visibility: hidden;
+}
+
+.copy:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.copy-icon {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='12' height='12' rx='2.5'/%3E%3Cpath d='M15 9V5.5A2.5 2.5 0 0 0 12.5 3h-7A2.5 2.5 0 0 0 3 5.5v7A2.5 2.5 0 0 0 5.5 15H9'/%3E%3C/svg%3E");
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.copy[data-done] {
+  color: var(--success);
+}
+
+.copy[data-done] .copy-icon {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5L20 6.5'/%3E%3C/svg%3E");
+  animation: draw-tick 0.275s var(--ease);
+}
+
+@keyframes draw-tick {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.code > .copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--card);
+}
+
+@media (hover: hover) {
+  .code > .copy {
+    opacity: 0;
+  }
+
+  .code:hover > .copy,
+  .code > .copy:focus-visible,
+  .code > .copy[data-done] {
+    opacity: 1;
+  }
+}
+
+/* The system turns the invisible edge of a plain line into a visible one. */
+@media (forced-colors: active) {
+  .l:not(.mark, .ins, .del) {
+    border-color: Canvas;
+  }
+}

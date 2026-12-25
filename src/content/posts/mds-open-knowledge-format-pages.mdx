@@ -1,0 +1,115 @@
+---
+title: "Use your knowledge pages in a prompt, without a copy"
+date: 2026-12-13
+written: 2026-12-24
+theme: prompts-as-code
+related: [mds-share-one-part-between-prompts, mds-fetch-data-into-a-prompt, mds-know-which-prompts-changed]
+description: "Keep your rules as Markdown pages, and let each prompt pick the ones it needs by tag. mdscript reads the Open Knowledge Format, so an edit in a page is in the prompt after the next build."
+kind: feature
+project: mds
+version: "0.12.0"
+tags: [mdscript, prompts, okf]
+draft: false
+---
+
+Your rules often exist twice: once as pages that people read, and once pasted into the prompts of your agents. When a page changes, the pasted text doesn't.
+
+With [mdscript](https://github.com/dean0x/markdown-script), my compiler for prompts, you don't need the pasted text. Give each page a few lines of front matter, and a prompt takes the pages themselves at each build:
+
+```markdown title="knowledge/rules/money.md"
+---
+type: Rule
+title: Money is stored in cents
+tags: [review, code]
+---
+Store an amount as a whole number of cents, in a field that ends in `_cents`.
+Never use a float.
+```
+
+This one takes every page that's tagged for reviews:
+
+```markdown title="prompts/reviewer.mds"
+---
+data:
+  rules:
+    pages: ../knowledge/rules
+---
+You review a pull request. Check these rules:
+
+@for rule in rules:
+@if contains(rule.tags, "review") && rule.status == "stable":
+## {{rule.meta.title}}
+
+{{trim(rule.body)}}
+
+@end
+@end
+```
+
+```console title="mds 0.12.0, December 2026"
+$ mds build prompts/reviewer.mds -o -
+You review a pull request. Check these rules:
+
+## Money is stored in cents
+
+Store an amount as a whole number of cents, in a field that ends in `_cents`.
+Never use a float.
+```
+
+There are three pages in the folder. `migrations.md` has only the tag `code`. `old-api.md` has the tag `review`, and also `status: deprecated`, so it's out. A page without a status counts as `stable`.
+
+The project folder needs a `.git` or an empty file `.mdsroot`. Without one, the prompt can't read a folder next to its own.
+
+## Only the titles
+
+The agent that writes the code can open files. It doesn't need the full text of every rule in each session, so its prompt gets a list:
+
+```markdown title="prompts/coder.mds, the loop"
+@for rule in rules:
+@if contains(rule.tags, "code"):
+- {{rule.meta.title}} ({{rule.path}})
+@end
+@end
+```
+
+```text title="In the finished prompt"
+- Migrations only add (knowledge/rules/migrations.md)
+- Money is stored in cents (knowledge/rules/money.md)
+```
+
+For a single page there's a shorter form: `@import "../knowledge/rules/money.md" as rule`, and then the same `{{rule.body}}`.
+
+## What the format asks for
+
+The pages follow the [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81a/SPEC.md), version 0.3. For mdscript, one field is required: `type`, with any text in it except `mds`. Everything else in the header is yours, as long as it's valid YAML, and a template reaches it through `rule.meta`.
+
+The files stay plain Markdown. An editor, GitHub or a person without any of these tools can read them.
+
+The text of a page is never run. One of the rules says to write `{{table}}` in examples, and in the prompt it still says `{{table}}`. So a page can explain a template without becoming one.
+
+## The page that isn't there
+
+In a folder, a file without front matter, or without a `type`, isn't an error. It's left out, and the build says nothing. `mds check` shows it, if you ask for the pages:
+
+```console title="With a notes.md that has no header"
+$ mds check prompts/coder.mds --pages
+data pending; output was not evaluated: "prompts/coder.mds", entry "rules"
+page-skipped: knowledge/rules/notes.md: missing opening frontmatter fence
+page-deprecated: knowledge/rules/old-api.md
+OK: prompts/coder.mds
+```
+
+The exit code is 0 here too. If a missing rule would hurt, look for `page-skipped` in that output in CI. It's on stderr, so add `2>&1` before a pipe. Or keep [a lock file](/posts/mds-know-which-prompts-changed/) of the prompts. With an `mds.json` in the project folder, it lists every page that the build read, and `--locked` fails when one is gone.
+
+When you add a page, look at the finished prompt once. A page with `tags: [reviews]` is a valid page that no loop picks up, and `--pages` doesn't report it. A header with broken YAML does stop the build, and so does a missing `title` on a page that the loop picks.
+
+## Before you move your rules
+
+- Subfolders are included, and the pages come sorted by path. `index.md` and `log.md` never count as pages.
+- Links in a page are not followed. If a rule says "see the other page", the prompt has the sentence and not the other page.
+- `mds watch` builds the prompt again when a page changes or a new one is added.
+- Whoever can edit a page can change what your agents are told. The review of a pull request on the rules folder is now a review of the prompts.
+
+You could also tell the agent to read the pages in `knowledge/rules` that are tagged `review`. It then has to do that in each session, and it can skip a page. In a built prompt, the rules are there before the agent starts.
+
+To try it, run `cargo install mds-cli`, add `type: Rule`, a `title` and the tag `review` to one page, and build a prompt with the loop from above.

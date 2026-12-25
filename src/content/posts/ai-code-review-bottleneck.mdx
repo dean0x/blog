@@ -1,0 +1,70 @@
+---
+title: "The AI code review bottleneck: five layers we needed before we stopped human review"
+date: 2026-12-23
+written: 2026-12-23
+theme: review-and-quality
+related: [dark-factory-ai-software-development, multi-agent-orchestration-claude-code, ai-code-review-false-positives]
+seoTitle: "AI code review bottleneck: the five layers we needed"
+description: "The five layers that replaced human review in my team, what each one catches, and which of them you can install in your own repo today."
+kind: essay
+tags: [code-review, ai-agents, devflow, engineering]
+draft: false
+---
+
+"We don't do human code review anymore." I posted that line in May, with eight slides. That used to feel reckless. Code review is the first and most important quality gate in the engineering process. But once the implementation was automated, every later step that needed a human became a weight slowing us down.
+
+That's the AI code review bottleneck: agents write the code, and every change still waits for a person to read it. My team got past it with five layers of checks. They are criteria that you can test in the plan, one agent that compares the result with the request, our own conventions as rules, many reviewers with one job each, and agents from other companies on top. The hardest part was releasing control of such a critical step.
+
+The slides had room for a few short sentences on each layer, and this is the longer version. Most of the system is public, in [devflow](https://github.com/dean0x/devflow), my workflow kit for Claude Code, so you can put it on your own repo today.
+
+## Layer 1: the plan says what "done" means
+
+No plan ships without acceptance criteria that you can test. The criteria are the contract: the implementation meets them or it doesn't. Without them, a reviewer can say if the code is good, but not if it's what you asked for.
+
+In devflow, `/devflow:plan` writes them. Each criterion gets at least one line in a test plan. By default, that test plan stays on your machine. If you switch on the compliance part of devflow, it goes into the pull request.
+
+## Layer 2: one agent compares the result with the request
+
+Before any review, an agent called Evaluate reads the request, the plan and the changed files. It doesn't judge style. It looks for a criterion that was missed, for work that nobody asked for, and for code that solves a different problem.
+
+In devflow, another agent then fixes what Evaluate found, and the pull request opens. If that fix fails, it stops and asks you. By default the result isn't compared with the request a second time. If you want that, use [the gate level `full`](/posts/multi-agent-orchestration-claude-code/).
+
+## Layer 3: our own conventions
+
+We pulled the comments of every closed pull request with the GitHub CLI, and turned them into rules for the reviewers. That way they enforce our standards, and not generic ones.
+
+devflow doesn't do this step for you. Its reviewers skip questions of style unless your project has written the rule down, in a `CLAUDE.md` or a linter config. So the work of this layer is still yours: read what your team kept saying in reviews, and write it down once.
+
+## Layer 4: many reviewers, each with one job
+
+In May it was 18 specialized reviewers. Each one reads the same change and looks for one kind of problem: security, performance, error handling, tests.
+
+devflow has up to 20 today, and which ones run depends on the files that changed. Each finding gets a file, a line, a severity and a confidence from 0 to 100. Below 60 it's dropped. From 60 to 79 it's only a suggestion. From 80 on, the reviewer checks the finding against the code once more before it reports it, unless it's a minor one.
+
+The reviewers don't all catch the same amount. When 245 findings from 13 of our reviews, all of large pull requests, were sorted by what the defect really was, 67 of them were severe. Three reviewers, Security, Testing and Reliability, had 45 of those 67. The three that used the labels "critical" and "high" the most had only 19. So don't pick your reviewers by how loud they are.
+
+## Layer 5: someone else's agents
+
+On top of that, we run agents from other companies on every pull request, from providers that do code review for a living. That gives us extra confidence. They aren't part of devflow, so if you want this layer, you add it yourself.
+
+## The layer that wasn't on the slides
+
+A reviewer can be wrong, and an agent that fixes everything it's told will change working code for a finding that doesn't exist.
+
+So between the review and the fixes there's one more agent that only sorts. It gives each finding one verdict, and to call something a false positive, it has to show the proof. A security finding can't be put off: it gets fixed, or it goes to a person. There's a separate post about [how that decision moved from a person to a rule](/posts/dark-factory-ai-software-development/).
+
+After the fixes, the build, the type check, the linter and the tests run again.
+
+In May I wrote "Eventually it got better than we were." That's my judgment and not a measurement, because you can count what the reviewers find, but not what they all missed.
+
+## If you want to try it
+
+Start with layers 1 and 2. They don't depend on the number of reviewers, and they help a human one too.
+
+```console
+$ npx devflow-kit init
+```
+
+Then, in Claude Code, `/devflow:plan` for the criteria, `/devflow:implement` for the code and the check against the request, `/devflow:code-review` for the reviewers and `/devflow:resolve` for the sorting and the fixes. Type the long names, because Claude Code has a `/plan` and a `/code-review` of its own.
+
+At the end you have an open pull request that's reviewed and fixed. None of the four commands merges it, so that decision stays with you.

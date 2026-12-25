@@ -1,0 +1,139 @@
+---
+title: "Find circular imports, and see which ones can break at load"
+date: 2026-12-13
+written: 2026-12-25
+theme: context
+related: [claude-code-grep-vs-lsp, skim-heatmap-what-breaks-with-a-file, claude-code-large-codebase]
+checkAgain: 2027-03-25
+seoTitle: "Find circular dependencies in TypeScript"
+description: "One command finds circular imports in TypeScript, JavaScript and Python, and marks the ones that can stop your program at startup."
+kind: feature
+project: skim
+version: "3.9.0"
+tags: [skim, typescript, circular-imports, coding-agents]
+draft: false
+---
+
+You move one import up a line, and the program doesn't start any more:
+
+```text
+ReferenceError: Cannot access 'defaultRole' before initialization
+```
+
+Two files import each other, and now the wrong one loads first. You could go and hunt down every circular import in the repo. But in TypeScript, some of them can never do this: they only carry types, and the types are gone when the program runs.
+
+`skim graph cycles` lists the circular imports it finds and marks the groups that can fail at load. So you, or your agent, can fix those and leave the others for later. It works for TypeScript, JavaScript and Python. [skim](https://github.com/dean0x/skim) is my command-line code reader for coding agents, and this command only reads your files.
+
+## Three groups, and one that matters
+
+Here's the run on [subswitch](https://github.com/dean0x/subswitch), another project of mine, with 470 TypeScript and JavaScript files:
+
+```console title="skim 3.14.0, subswitch v0.15.1, December 2026"
+$ skim graph cycles
+group: 3 members, 4 edges; kinds: value, type; load_time: true
+  members: src/claude-adapter.ts, src/claude-cache.ts, src/claude-state.ts
+  example: src/claude-adapter.ts -> src/claude-state.ts -> src/claude-adapter.ts
+group: 3 members, 4 edges; kinds: type; load_time: false
+  members: src/config.ts, src/limit-observation.ts, src/logger.ts
+  example: src/config.ts -> src/logger.ts -> src/config.ts
+group: 4 members, 5 edges; kinds: value, type; load_time: false
+  members: src/cursor-errors.ts, src/errors.ts, src/models.ts, src/provider-events.ts
+  example: src/cursor-errors.ts -> src/errors.ts -> src/models.ts -> src/cursor-errors.ts
+groups: 3; self-imports: 0
+specifiers: 2168 resolved, 67 unresolved, 1430 refused, 0 dropped, 0 targets not parsed; out_of_scope: 1
+complete: false
+skim graph: coverage: complete false; syntax_error: 2 files, 2 matched — use --root to narrow the graph
+```
+
+A group is a set of files that all reach each other through imports. Look at `load_time` first.
+
+- **The first group is `true`.** `claude-adapter.ts` and `claude-state.ts` import each other with normal imports, and those are still there when the program runs.
+- **The second is `false`.** All its imports are `import type`. TypeScript [always removes those](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-3-8.html), so there's nothing left to load in the wrong order.
+- **The third is `false` too**, although it has normal imports in it. They lead from `models.ts` to `provider-events.ts`, and the only way back is a type import. At run time, there's no cycle left.
+
+## It depends on which file loads first
+
+`load_time: true` means that it can go wrong. subswitch starts fine, because those two files use each other's names only inside functions. By the time somebody calls one, everything is loaded.
+
+It breaks when a file needs the other one's value while it's still loading. Two small files are enough to see it:
+
+```js title="user.js"
+import { roles } from "./roles.js";
+
+export const defaultRole = "member";
+export const newUser = (name) => ({ name, role: roles[0] });
+```
+
+```js title="roles.js"
+import { defaultRole } from "./user.js";
+
+export const roles = [defaultRole, "admin"];
+```
+
+`node roles.js` runs without an error. `node user.js` stops with the one from the top of this post. Node starts with `user.js`, sees the import and runs `roles.js` first, and that one wants a `defaultRole` that doesn't exist yet.
+
+The same happens in a third file that imports both: with `roles.js` first it starts, with `user.js` first it doesn't. That's how a harmless-looking edit somewhere else can set it off.
+
+In Python, the message is `cannot import name 'DEFAULT_ROLE' from partially initialized module 'user'`. There, skim doesn't count imports under `if TYPE_CHECKING:` or inside a function as load-time. One inside a function can still fail if that function gets called during the load.
+
+## If your imports start with @/
+
+Read this before you trust an empty list. For TypeScript and JavaScript, skim follows paths that start with `./` or `../`. It doesn't follow:
+
+- aliases from `paths` in `tsconfig.json`, such as `@/user`
+- packages by name, including the ones in your own monorepo
+- a plain `require()` or a dynamic `import()`
+
+A cycle through one of these isn't in the list, and the answer can still say `complete: true`. So look at `unresolved` in the output: aliases and packages are counted there. (`refused` is for names like `node:fs`.) If the number is high because of your aliases, take another tool. [madge](https://github.com/pahen/madge) can read them from your `tsconfig` and skip type imports. In [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/rules-reference.md), you can write a rule for cycles that leaves out type-only imports.
+
+`complete: false`, as in the run above, means that skim couldn't read everything, so there may be more cycles than it lists. Here its parser stumbled over two files. In a big repo it can also be the limit of 4,096 imports for each run. Then go folder by folder with `--root src`, and keep in mind that a cycle between two folders only shows up if both are under the root.
+
+## Hand over the first group only
+
+Your agent won't think of this command by itself, so name it:
+
+```text
+Run `skim graph cycles --json`. Look only at the groups with
+"load_time": true. In their "pairs", the kinds "value" and "load"
+are the imports that run at load. For each group, find the smallest
+change that breaks the cycle: `import type` where only a type is
+needed, or an import from the file that really defines the name.
+Leave the groups with "load_time": false alone.
+Then run the command again and show me what changed.
+```
+
+The JSON matters in a larger repo. The normal output stops after four groups, sorted by path and not by danger. The example line also shows only the shortest cycle through the first file, and in a mixed group that can be a harmless one.
+
+A normal import of something that's only a type counts as `value`, because skim reads the import line and not the type. So a `true` can also be a missing `type`. The fix is the same word.
+
+## A fix in subswitch
+
+This is what an agent did with that prompt, in a copy of the repo. `claude-state.ts` took an error class and a type from `claude-adapter.ts`, which only passes both on from other files. Now it goes to those files directly:
+
+```diff title="src/claude-state.ts"
+-import { ReverseContractError, type Item } from "./claude-adapter.js";
++import { ReverseContractError } from "./claude-errors.js";
++import type { ObjectValue as Item } from "./plain-object.js";
+```
+
+The same command again, and the first group has lost a file and its `true`:
+
+```text title="The first group after the change"
+group: 2 members, 2 edges; kinds: value, type; load_time: false
+  members: src/claude-cache.ts, src/claude-state.ts
+  example: src/claude-cache.ts -> src/claude-state.ts -> src/claude-cache.ts
+```
+
+The other two are as they were. Run your tests after a change like this as well, because skim only looks at the imports.
+
+## Start with the `true` groups
+
+```bash
+npm install -g rskim
+cd ~/work/web
+skim graph cycles
+```
+
+The plain list stops after four groups. If skim says that there are more, add `--json`. With no cycle at all, the exit code is 1, like `grep` without a match.
+
+If you do get a `load_time: true`, open the files in that group and look for a value that's used outside of any function. [`skim search <name>`](/posts/skim-search-definition-first/) shows you where each one is used.

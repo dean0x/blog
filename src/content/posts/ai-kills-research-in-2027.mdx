@@ -1,0 +1,81 @@
+---
+title: "If 2026 was the year AI killed SaaS, 2027 is the year AI kills research"
+date: 2026-12-23
+written: 2026-12-23
+theme: agents-together
+related: [dark-factory-ai-software-development, ai-code-review-bottleneck]
+description: "In OpenAI's research organization, agents put in three workdays for every human one, and an AI system got a paper past a workshop's reviewers. What agents already do in research, and what people do."
+kind: essay
+tags: [ai-agents, research, predictions]
+draft: false
+---
+
+If 2026 was the year AI killed SaaS, 2027 is the year AI kills research.
+
+The singularity is here. In OpenAI's research organization, agents already put in three workdays for every workday of a person. An AI system wrote a paper that got past the reviewers at a workshop of a big machine learning conference. And two rounds of an agent took 18% off the training time of code that an expert had already tuned by hand.
+
+Each of these numbers also leaves something out, and in all three it's the same thing.
+
+## 3.1 workdays of agents for one of people
+
+OpenAI published [a look at its own research organization](https://openai.com/index/research-acceleration-view-inside-openai/) in September. Before June, all its agents together still ran for fewer hours than its people worked. By the middle of August, it was "3.1 agent-workdays of effort for every workday of human labor", with a workday of eight hours.
+
+That's a line that was crossed within one summer.
+
+It counts time and not results. The same text says that OpenAI doesn't expect research to speed up as much as these metrics do. People still set the priorities and judge which results to follow. In the six months before, more than half of the successful tasks of four to eight hours had at least one intervention by a person. And "high-level planning still remains a minimal fraction of agent output tokens."
+
+So the agents have more hours, and people still pick the questions.
+
+## A paper with the scores 6, 7 and 6
+
+In March, Nature published [a paper about The AI Scientist](https://www.nature.com/articles/s41586-026-10265-5), a system that takes a broad topic, has an idea, writes the code, runs the experiments and writes the paper. The text is also [on arXiv](https://arxiv.org/abs/2606.15497). One of its papers got 6, 7 and 6 from the reviewers at a workshop of ICLR 2025, a big machine learning conference. The reviewers knew that some papers came from an AI, but not which ones.
+
+The same paper also says this:
+
+- The team sent in three papers, and one scored high enough to get in.
+- The workshop accepted 70% of what it got. The main conference accepted 32%, and by the team's own judgment none of the three was good enough for that.
+- People filtered the most promising outputs at each stage, and picked the three.
+- The paper was withdrawn after the review. That was the plan from the start.
+
+The system also only does experiments that run on a computer. There's no lab in it.
+
+So it's a paper from the middle of the pack at a workshop, and no person wrote it.
+
+## 2.02 hours, then 1.80
+
+This one is public, so you can check it yourself. [nanochat](https://github.com/karpathy/nanochat) is Andrej Karpathy's small project to train a chat model. Its README has a leaderboard: how long does it take, on one machine with eight GPUs, to train a model that beats GPT-2? In March he left an agent alone with a smaller version of it for about two days. The agent changed the training code, ran a short training, kept the change if the result was better, and started again. [His commit](https://github.com/karpathy/nanochat/commit/6ed7d1d82cee16c2e26f45d559ad3338447a6c1b) says that Claude did this on its own, and that the result carried over to larger models. [By one account](https://www.philschmid.de/autoresearch), it ran about 700 experiments and found about 20 improvements.
+
+| Date | Hours | What changed |
+| --- | ---: | --- |
+| February 5 | 2.76 | bigger batches |
+| March 4 | 2.02 | a different dataset |
+| March 9 | 1.80 | the agent, round one |
+| March 14 | 1.65 | the agent, round two |
+
+That's the 18%, from 2.02 hours to 1.65.
+
+Now look one row up. The change of the dataset took off 27% in a single step, and the leaderboard lists two people for it. The agent was turning the knobs of the training. In [the public version of the loop](https://github.com/karpathy/autoresearch), the data preparation is in a file that the agent isn't allowed to touch. Someone else decided what the experiment was about.
+
+## Did it even kill SaaS?
+
+My first line has a first half, and it needs the same treatment.
+
+On February 3, about $285 billion went out of the stocks of software companies, financial firms and asset managers, a number from Bloomberg that [others quoted](https://techstartups.com/2026/02/05/anthropics-claude-plugins-spark-285-billion-software-stock-selloff-as-ai-targets-entire-saas-workflows/). The trigger was a set of plugins for Claude. People called it the SaaSpocalypse.
+
+Then came May, and software stocks had [their best month since 2001](https://www.cnbc.com/2026/05/29/software-stocks-wrap-best-month-since-2001-as-talk-of-saaspocalypse-.html). Even then, the big software fund in that report was 3.8% down for the year, while the Nasdaq was 18% up. By the end of May, the stock market hadn't called it either way.
+
+## What the three have in common
+
+All three show the same split. The middle of the work goes to the agents: write the code, run it, measure it, throw it away, run it again. Hundreds of times, without a break.
+
+The two ends stay with people for now. At the front, someone picks the question. At the back, someone decides if the answer is worth anything. OpenAI says so about its own staff, The AI Scientist needed a team that picked the topic and the papers, and in the public version of Karpathy's loop a person writes the file with the instructions.
+
+## Three things to look up in December 2027
+
+A prediction should be easy to check, so these are the places:
+
+1. OpenAI's ratio, and whether high-level planning is still "a minimal fraction".
+2. A paper by an AI system in the main track of a big conference, where people only gave the topic. Intology says that its system Zochi [had a paper at the main conference of ACL 2025](https://casrai.org/news/fully-ai-generated-papers-passing-peer-review-zochi-sakana), and that people made the figures, fixed the formatting and answered the reviewers. That's the company's own account.
+3. The nanochat leaderboard. The row to look for is an agent's name next to a step like the dataset change.
+
+If you only want to follow one, take the leaderboard. It's in a public README, so every new row comes with a commit that you can read.

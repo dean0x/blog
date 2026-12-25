@@ -1,0 +1,95 @@
+---
+title: "Pull one function out of a 2,000-line file, by name"
+date: 2026-11-13
+written: 2026-12-23
+theme: context
+related: [skim-search-definition-first, claude-code-large-codebase, claude-code-grep-vs-lsp]
+description: "skim FILE --symbol NAME prints one declaration, as raw source and with its line range. An agent reads 71 tokens in place of 22,405."
+kind: feature
+project: skim
+version: "3.0.0"
+tags: [skim, code-search, coding-agents]
+draft: false
+---
+
+import Clip from '@post/Clip.astro';
+import clip from '../assets/skim/symbol.mp4?url';
+import poster from '../assets/skim/symbol-poster.webp?url';
+
+`module-scanner.ts` is 1,997 lines long, and `findProjectRoot` is 11 of them.
+
+```console title="mdscript, read with skim 3.12.0 in December 2026"
+$ skim packages/mds/src/util/module-scanner.ts --symbol findProjectRoot 2>/dev/null
+export function findProjectRoot(start: string): string {
+  const normalized = resolve(start);
+  const cached = projectRootCache.get(normalized);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const result = _findProjectRootUncached(normalized);
+  projectRootCache.set(normalized, result);
+  return result;
+}
+```
+
+The whole file is 22,405 tokens. This is 71.
+
+[skim](https://github.com/dean0x/skim) is a command-line code reader for coding agents. The output is raw source, so an agent can use it for an edit. A notice on stderr, hidden above, gives the position: `lines 85-95 of 1997 shown (84 above, 1902 below not shown)`. With `-n`, each printed line also gets its line number from the source file.
+
+The function hands the real work to `_findProjectRootUncached`. The agent sees the name in the output and can ask for that one next.
+
+## When there's a name and no path
+
+`--symbol` needs exactly one file. To find it, ask `skim search` for the name:
+
+```console title="The same repo, the first two lines"
+$ skim search findProjectRoot
+def packages/mds/src/util/module-scanner.ts:85-95: export function findProjectRoot(start: string): string {
+def packages/bundler-utils/src/project-root.ts:69-91: export function findProjectRoot(start: string): string {
+```
+
+Line two is the useful surprise. There are two functions with this name, in two packages. After the definitions come the calls. [Another post](/posts/skim-search-definition-first/) shows the whole answer, and what to do if you don't know the name.
+
+If a name has one definition, you can skip the second step: `skim search NAME --def` prints the body right in the search result.
+
+## The comment above stays in the file
+
+A declaration starts at its own first line. Doc comments and Rust attributes above it aren't printed, most decorators aren't either, and `findProjectRoot` shows what that costs.
+
+The second copy, in `project-root.ts`, is a deliberate duplicate. A comment near the top of that file explains why, and it ends with an instruction:
+
+```ts title="project-root.ts, lines 9 and 10"
+// Keep the walk semantics in sync with module-scanner.ts (and with the Rust
+// NativeFs::find_project_root): same markers, same bounded traversal.
+```
+
+Ask for `--symbol findProjectRoot` in that file and you get lines 69 to 91, without a hint that a twin exists. The search shows the twin. Plain `skim project-root.ts` shows the comment, because its default view cuts the function bodies and keeps the comments.
+
+<Clip
+  src={clip}
+  poster={poster}
+  width={1080}
+  height={1080}
+  label="A terminal runs skim node.ts with symbol lintVirtual. Only that function stays, lines 433 to 446 of 454, and 4,335 tokens become 124."
+  caption="Another function from mdscript, recorded with skim 3.7.0 in December 2026."
+/>
+
+## Which name to give it
+
+For a method, name the type as well: `Point::norm` or `Point.norm` picks the member of one type. If several declarations match, skim prints all of them, each under a header such as `==> packages/mds/src/node.ts:111-142 compileFile (1 of 2) <==`.
+
+The match is exact. `--symbol lintvirtual` finds nothing, exits with 1 and lists up to ten names from the file, so the agent can try again with `lintVirtual`.
+
+In C and C++, `--symbol` finds types but no functions. Use `skim search` there. It gives you the line of the function, and the agent reads on from that.
+
+## Commands
+
+```console
+$ npm install -g rskim
+$ skim search parseConfig
+$ skim src/app.ts --symbol parseConfig
+$ skim README.md --symbol "Installation"
+```
+
+The last line is for docs. In a Markdown file, the name is a heading, and you get that section with its subsections.

@@ -1,0 +1,116 @@
+---
+/** The archive: one line for each post, by year. Each row has 16px at its sides, so the list needs a parent that is 16px wider than the text on both sides. */
+import { dayMonth, isoDate } from '@/lib/dates';
+import { groupByYear, markOf, typeset, type Post } from '@/lib/posts';
+import { path, postPath } from '@/lib/urls';
+
+interface Props {
+  posts: readonly Post[];
+  /** Off on the page of one project, where each mark would be the same. */
+  marks?: boolean;
+  /** The level of the year headings. */
+  level?: 2 | 3;
+}
+const { posts, marks = true, level = 2 } = Astro.props;
+const Year = `h${level}` as const;
+---
+
+{groupByYear(posts).map(({ year, posts }) => (
+  <>
+    <Year class="pixel year">{year}</Year>
+    <ul>
+      {posts.map((post) => (
+        <li>
+          <a href={path(postPath(post.id))}>
+            <span>{typeset(post.data.title)}</span>
+            <span class="facts pixel">
+              {marks && markOf(post) && <span>{markOf(post)}</span>}
+              <time datetime={isoDate(post.data.date)}>{dayMonth(post.data.date)}</time>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </>
+))}
+{posts.some(({ data }) => data.written) && (
+  <p>The date is the day that an article is about. The article itself says when I wrote it.</p>
+)}
+
+<style>
+  .year {
+    padding: 40px 16px 24px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.75;
+  }
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 16px;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    transition: color 0.15s;
+  }
+
+  a:focus-visible {
+    outline-offset: -3px;
+    border-radius: 8px;
+  }
+
+  @media (hover: hover) {
+    a:hover {
+      color: var(--text);
+    }
+  }
+
+  a:focus-visible {
+    color: var(--text);
+  }
+
+  .facts {
+    display: flex;
+    flex: none;
+    gap: 16px;
+    font-size: 13px;
+  }
+
+  time {
+    min-width: 46px;
+    text-align: right;
+  }
+
+  p {
+    padding: 24px 16px 0;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  @media (max-width: 640px) {
+    a {
+      flex-direction: column;
+      gap: 2px;
+      padding-block: 14px;
+    }
+
+    .facts {
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+      gap: 12px;
+      order: -1;
+    }
+
+    time {
+      min-width: 0;
+    }
+  }
+</style>

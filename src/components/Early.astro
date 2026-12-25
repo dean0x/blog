@@ -1,0 +1,20 @@
+---
+/** The label of a project that is not released yet. */
+---
+
+<small class="early">Early<span class="sr">, not released yet</span></small>
+
+<style>
+  /* In a list, each element after the first one gets space above it. This one stays in its line. */
+  small.early {
+    display: inline-block;
+    margin: 0;
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+</style>

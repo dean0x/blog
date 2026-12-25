@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-drafts/
+dist-next/
+.astro/
+.claude/
+.devflow/
+.DS_Store

@@ -1,0 +1,163 @@
+---
+interface Props {
+  src: string;
+  poster: string;
+  width: number;
+  height: number;
+  label: string;
+  caption?: string;
+}
+
+const { src, poster, width, height, label, caption } = Astro.props;
+---
+
+<figure class="clip">
+  <div class="player" style={`aspect-ratio: ${width} / ${height}`}>
+    <video class="needs-js" data-src={src} data-poster={poster} width={width} height={height} aria-label={label} muted loop playsinline preload="none"></video>
+    <noscript>
+      <video src={src} width={width} height={height} aria-label={label} controls playsinline preload="none"></video>
+    </noscript>
+    <div class="controls needs-js">
+      <button type="button" aria-label="Play">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+          <path d="M4 2 14 8 4 14Z" />
+          <path d="M3 2h3.5v12H3zm6.5 0H13v12H9.5z" />
+        </svg>
+      </button>
+      <input type="range" aria-label="Seek, percent" value="0" disabled />
+    </div>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .player {
+    position: relative;
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  .player video {
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--line);
+    border-radius: inherit;
+  }
+
+  .controls {
+    position: absolute;
+    inset: auto 12px 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 14px 4px 4px;
+    border: 1px solid var(--glass-line);
+    border-radius: 12px;
+    background: color-mix(in oklch, var(--glass) 70%, var(--card));
+    box-shadow: inset 0 1px var(--shine), 0 4px 16px var(--glass-line);
+    backdrop-filter: blur(12px) saturate(1.15);
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: var(--text);
+    transition: background 0.2s;
+  }
+
+  button:hover {
+    background: var(--hover);
+  }
+
+  button[aria-label='Play'] path:last-child,
+  button[aria-label='Pause'] path:first-child {
+    display: none;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    margin: 0;
+    cursor: pointer;
+    appearance: none;
+    background: linear-gradient(to right, var(--accent) var(--played, 0%), var(--quiet) 0) center / 100% 3px no-repeat;
+  }
+
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  input::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  @media (forced-colors: active) {
+    input {
+      appearance: auto;
+      background: none;
+    }
+  }
+</style>
+
+<script>
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const connection = (navigator as Navigator & { connection?: { saveData: boolean } }).connection;
+
+  for (const player of document.querySelectorAll('.clip .player')) {
+    const video = player.querySelector('video')!;
+    const button = player.querySelector('button')!;
+    const seek = player.querySelector('input')!;
+    let pausedByReader = false;
+
+    const load = () => {
+      if (video.src) return;
+      video.poster = video.dataset['poster']!;
+      video.src = video.dataset['src']!;
+    };
+    const play = () => {
+      load();
+      video.play().catch(() => {
+        if (video.paused) button.setAttribute('aria-label', 'Play');
+      });
+    };
+    new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) {
+        video.pause();
+        return;
+      }
+      load();
+      if (entry.intersectionRatio >= 0.5 && !pausedByReader && !motion.matches && !connection?.saveData) play();
+    }, { threshold: [0, 0.5] }).observe(video);
+
+    button.onclick = () => {
+      pausedByReader = !video.paused;
+      if (pausedByReader) video.pause();
+      else play();
+    };
+    video.onplay = () => button.setAttribute('aria-label', 'Pause');
+    video.onpause = () => button.setAttribute('aria-label', 'Play');
+    video.ondurationchange = () => {
+      seek.disabled = !Number.isFinite(video.duration) || video.duration <= 0;
+    };
+    video.ontimeupdate = () => {
+      if (seek.disabled) return;
+      seek.valueAsNumber = video.currentTime / video.duration * 100;
+      seek.style.setProperty('--played', `${seek.value}%`);
+    };
+    seek.oninput = () => {
+      video.currentTime = video.duration * seek.valueAsNumber / 100;
+    };
+  }
+</script>

@@ -1,0 +1,241 @@
+---
+import '@/styles/prose.css';
+import '@/styles/code.css';
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import { render } from 'astro:content';
+import Mark from '@/components/Mark.astro';
+import RelatedPosts from '@/components/RelatedPosts.astro';
+import ThemeLink from '@/components/ThemeLink.astro';
+import Base from '@/layouts/Base.astro';
+import { fullDate, isoDate, longDate, monthYear } from '@/lib/dates';
+import { lastChange, listPosts, publishedOn, readingMinutes, relatedPosts, releaseName, typeset } from '@/lib/posts';
+import { listThemes, themeOf } from '@/lib/themes';
+import { isEarly, projects } from '@/lib/projects';
+import { listReleases, releaseAnchor } from '@/lib/releases';
+import { postSchema } from '@/lib/schema';
+import { markdownPath, path, postPath, projectPath, shareImagePath } from '@/lib/urls';
+import { site } from '@/site.config';
+
+export const getStaticPaths = (async () => {
+  const posts = await listPosts();
+  const themes = await listThemes(posts);
+  // Newest first: the next post in time is the one before in the list.
+  return posts.map((post, index) => ({
+    params: { slug: post.id },
+    props: { post, newer: posts[index - 1], older: posts[index + 1], theme: themeOf(post, themes), related: relatedPosts(post, posts) },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { post, newer, older, theme, related } = Astro.props;
+const { title, seoTitle, description, date, written, updated, tags, draft, project, version } = post.data;
+const release = releaseName(post);
+const hasNote = (await listReleases()).some(({ data }) => data.project === project && data.version === version);
+const sameDay = written !== undefined && isoDate(written) === isoDate(date);
+// A post with one date shows it in the line below the title. Two dates need a sentence.
+const later = written && (release || !sameDay) ? written : undefined;
+const { Content, headings } = await render(post);
+const sections = headings.filter(({ depth, slug }) => depth === 2 && slug !== 'footnote-label');
+const neighbours = [
+  { post: older, label: 'Previous', side: 'older' },
+  { post: newer, label: 'Next', side: 'newer' },
+];
+---
+
+<Base
+  title={seoTitle ?? title}
+  description={description}
+  to={postPath(post.id)}
+  image={shareImagePath(post.id)}
+  imageAlt={title}
+  schema={postSchema(post, theme)}
+  article={{ published: publishedOn(post), modified: lastChange(post), tags, markdown: markdownPath(post.id) }}
+  island={{ title: typeset(title), headings: sections }}
+  updated={lastChange(post)}
+  indexed={!draft}
+>
+  <article>
+    <header class="grid">
+      <h1 class="headline">{typeset(title)}</h1>
+      <ThemeLink theme={theme} />
+      {later && (
+        <p class="dates">
+          {release && project && version ? (
+            <>About <a href={path(projectPath(project)) + (hasNote ? `#${releaseAnchor(version)}` : '')}>{release}</a>, released <time datetime={isoDate(date)}>{longDate(date)}</time>. </>
+          ) : (
+            <>About {project ? `${projects[project].name} on ` : ''}<time datetime={isoDate(date)}>{longDate(date)}</time>. </>
+          )}
+          Written {sameDay ? 'the same day' : <time datetime={isoDate(later)}>{monthYear(later)}</time>}.
+        </p>
+      )}
+      <p class="meta pixel">
+        {!later && <><time datetime={isoDate(date)}>{fullDate(date)}</time><span aria-hidden="true">/</span></>}
+        <span>{readingMinutes(post.body ?? '')} min read</span>
+        {updated && <><span aria-hidden="true">/</span><span>Updated <time datetime={isoDate(updated)}>{fullDate(updated)}</time></span></>}
+        {project && isEarly(project) && <><span aria-hidden="true">/</span><span>{projects[project].name} is not released yet</span></>}
+        {draft && <><span aria-hidden="true">/</span><strong>Draft</strong></>}
+      </p>
+    </header>
+    <div class="grid">
+      <div class="prose">
+        <p class="summary">{typeset(description)}</p>
+        <Content />
+      </div>
+    </div>
+    <footer class="grid">
+      <div class="end">
+        <RelatedPosts posts={related} />
+        <div class="sign">
+          <Mark size={44} reveal />
+          <p>
+            Did I get something wrong? Tell me on X, <a href={site.x.url}>{site.x.handle}</a>.<br />
+            You can also read this article as <a href={path(markdownPath(post.id))}>Markdown</a>, or follow the blog by <a href={path('/rss.xml')}>RSS</a>.
+          </p>
+        </div>
+        {(newer || older) && (
+          <nav aria-label="Other articles">
+            {neighbours.map(({ post, label, side }) => post && (
+              <a class={side} href={path(postPath(post.id))} rel={side === 'older' ? 'prev' : 'next'}>
+                <span class="pixel">
+                  {side === 'older' && <span class="arrow" aria-hidden="true">← </span>}{label}{side === 'newer' && <span class="arrow" aria-hidden="true"> →</span>}
+                </span>
+                <span>{typeset(post.data.title)}</span>
+              </a>
+            ))}
+          </nav>
+        )}
+      </div>
+    </footer>
+  </article>
+</Base>
+<script>
+  import '@/scripts/post';
+</script>
+
+<style>
+  header {
+    row-gap: 16px;
+    padding-top: clamp(120px, 20dvh, 200px);
+  }
+
+  .headline {
+    max-width: 620px;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    color: var(--quiet);
+    font-size: 14px;
+    line-height: 24px;
+  }
+
+  .dates {
+    color: var(--soft);
+    font-size: 14px;
+    letter-spacing: 0.15px;
+  }
+
+  .dates time {
+    white-space: nowrap;
+  }
+
+  .meta strong {
+    color: var(--warning);
+    font-weight: 400;
+  }
+
+  .end {
+    margin-top: 40px;
+    padding: 24px 0 160px;
+    border-top: 1px solid var(--line);
+    color: var(--soft);
+    letter-spacing: 0.15px;
+  }
+
+  .sign {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .sign > :global(svg) {
+    flex: none;
+    color: var(--text);
+  }
+
+  :is(.dates, .end p) a {
+    text-decoration: underline 1px color-mix(in oklch, currentColor 35%, transparent);
+    text-underline-offset: 4px;
+  }
+
+  nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 40px;
+  }
+
+  nav a {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--soft);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+    letter-spacing: 0.3px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+
+  nav a:hover {
+    border-color: var(--field);
+    color: var(--text);
+  }
+
+  nav .pixel {
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .arrow {
+    display: inline-block;
+    white-space: pre;
+    transition: translate 0.4s;
+  }
+
+  .older:is(:hover, :focus-visible) .arrow {
+    translate: -0.25em;
+  }
+
+  .newer:is(:hover, :focus-visible) .arrow {
+    translate: 0.25em;
+  }
+
+  .newer {
+    grid-column: 2;
+    text-align: right;
+  }
+
+  @media (max-width: 540px) {
+    nav {
+      grid-template-columns: 1fr;
+    }
+
+    .newer {
+      grid-column: 1;
+    }
+  }
+
+  @media print {
+    nav {
+      display: none;
+    }
+  }
+</style>

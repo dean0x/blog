@@ -1,0 +1,76 @@
+---
+/** Inside Playground: <Variant name="structure" value="585 tokens">...Markdown...</Variant> */
+interface Props {
+  name: string;
+  value: string;
+}
+
+const { name, value } = Astro.props;
+---
+
+<section class="variant" aria-label={name} data-value={value}>
+  <h4 class="pixel">{name} <span>{value}</span></h4>
+  <slot />
+</section>
+
+<style>
+  .variant {
+    min-width: 0;
+    padding: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .variant > h4 {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 12px;
+    font: 400 13px/1.5 var(--pixel);
+  }
+
+  h4 span {
+    color: var(--bright);
+  }
+
+  .variant > :global(:not(h4) + *) {
+    margin-top: 16px;
+  }
+
+  :global(html.js) .variant {
+    grid-area: 1 / 1;
+    max-height: 420px;
+    overflow: auto;
+    scrollbar-width: thin;
+    transition: opacity 0.15s, visibility 0.15s;
+  }
+
+  :global(html.js) .variant h4 {
+    display: none;
+  }
+
+  :global(html.js) .variant:not(:first-child, [data-active]),
+  :global(html.js) .variant[inert] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  /* A single fence shares the frame. Keep both scroll axes on the code. */
+  :global(html.js) .variant:has(> :global(.code:last-child:nth-child(2))) {
+    padding: 0;
+  }
+
+  :global(html.js) .variant > :global(.code:last-child:nth-child(2)) {
+    border: 0;
+  }
+
+  :global(html.js) .variant > :global(.code:last-child:nth-child(2)),
+  :global(html.js) .variant > :global(.code:last-child:nth-child(2) pre) {
+    height: 100%;
+    max-height: 420px;
+  }
+
+  .variant :global(.copy) {
+    width: 36px;
+    height: 36px;
+  }
+</style>

@@ -1,0 +1,145 @@
+---
+title: "The connect timeout that only started once the connection was there"
+date: 2026-08-20
+written: 2026-12-23
+theme: agents-together
+related: [claude-code-and-codex-together, run-a-claude-code-subagent-on-an-openai-model]
+description: "Node's request.setTimeout() waits for the connection before it starts. In subswitch, that cut off slow answers and let a dead address hang for 75 seconds."
+kind: feature
+project: subswitch
+version: "0.3.0"
+tags: [subswitch, nodejs, timeouts]
+draft: false
+---
+
+Here's one timeout of 700 milliseconds in two situations. The first server works and needs two seconds to answer. At the second address, nothing is there.
+
+| | What a connect timeout should do | What happened |
+| --- | --- | --- |
+| Slow server | leave it alone | cut off after 709 ms |
+| Dead address | stop after 700 ms | gave up after 75,008 ms |
+
+It's wrong in both rows, and the cause is one line of Node:
+
+```js
+req.setTimeout(700);
+```
+
+[subswitch](https://github.com/dean0x/subswitch), my local proxy between Claude Code and the model providers, had that line for its `connectTimeoutMs` setting until 0.3.0. The default was 10 seconds.
+
+## When Node starts the clock
+
+The [Node docs](https://nodejs.org/docs/latest-v22.x/api/http.html#requestsettimeouttimeout-callback) say it in one sentence: "Once a socket is assigned to this request and is connected `socket.setTimeout()` will be called."
+
+So while the connection is being made, there's no clock. The dead address ran into the limit of macOS, which gives up on a connection after about 75 seconds. Once the connection is there, the clock starts, and it counts silence. A server that thinks for longer than the limit before its first byte gets cut off, however healthy it is.
+
+It's worse for a proxy, because a proxy keeps its connections open and uses them again. On a reused connection there's nothing left to connect. The "connect" timeout then measures only how long the model thinks.
+
+## Every failure took ten seconds
+
+That's how it was found. [Issue 27](https://github.com/dean0x/subswitch/issues/27) has the log evidence: the requests to Anthropic that failed with a 504 all took between 10,004 and 10,098 ms. In the same log, other requests took 25 seconds and more and came back fine. An overloaded server would fail at all kinds of times. A band of 94 milliseconds, right above a default of 10,000, is a timer.
+
+The error text pointed the wrong way. It said "upstream timed out", but it was the proxy that had stopped waiting.
+
+## Half a fix
+
+The first commit changed what happens after the connection. As soon as the socket connected, it replaced the 10 seconds with a longer limit. Slow answers worked again, and the commit has three new tests.
+
+It also meant that the connect timeout now did nothing at all. Node started the clock at the moment of the connection, and the new code replaced it at the same moment. In between, there was no time in which it could fire.
+
+A test with a slow server can't show that. You need an address that never answers. `192.0.2.1` is reserved for documentation, so packets go out and nothing comes back. With the limit at 700 ms, the request to it still failed only after 75 seconds.
+
+So a connect timeout needs two tests, one with a server that answers late and one with an address that never does. The second one is in subswitch's test suite now.
+
+## Put the clock on the socket
+
+The request hands out its socket before the connection is made. A timer that's set there runs during the connection. This is the function that three parts of the proxy share today:
+
+```ts title="src/tcp-connect.ts"
+/** ADR-010: bound DNS/TCP establishment only, then disarm before TLS/headers/streaming. */
+export const boundTcpConnect = (request: ClientRequest, timeoutMs: number): void => {
+  request.once("socket", (socket) => {
+    socket.setNoDelay(true);
+    if (!socket.connecting) return;
+    const clear = () => {
+      socket.off("timeout", timeout);
+      socket.off("connect", clear);
+      request.off("close", clear);
+      socket.setTimeout(0);
+    };
+    const timeout = () => {
+      clear();
+      // Node suppresses request timeout propagation while socket.connecting is true.
+      request.emit("timeout");
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once("timeout", timeout);
+    socket.once("connect", clear);
+    request.once("close", clear);
+  });
+};
+```
+
+There's a second trap. Node passes a socket's `timeout` event on to the request only if you set the timeout through the request, with `setTimeout()` or the `timeout` option. A timer that you set on the socket yourself stays there. You have to pass the event on, or your handler never hears of it. (The comment in the code blames `socket.connecting` for that. With the `timeout` option, the event does arrive while the socket is still connecting.)
+
+What the timer covers is the DNS lookup and the TCP connection. The TLS handshake comes after that, so it isn't in the limit.
+
+## After the connection, no limit at all
+
+If the connection is up and the server is silent, how long should a proxy wait? For requests to Anthropic, subswitch has no limit there. The README gives the reason: a proxy that makes up a 504 sends a status that the server never sent. A model that thinks for a long time is left alone, and so is a stream that pauses.
+
+A server that accepts the connection and then says nothing keeps the request open until Claude Code gives up. Without the proxy, the same request would hang in the same way.
+
+## Check your own code
+
+This is the script behind the table. It sends a request to a local slow server or to the dead address, with the timer on the request or on the socket:
+
+```js title="timeout.mjs"
+import http from "node:http";
+
+const [target, armedOn] = process.argv.slice(2);
+
+const send = (host, port) => {
+  const start = Date.now();
+  const report = (text) => {
+    console.log(`${text} after ${Date.now() - start} ms`);
+    process.exit();
+  };
+  const agent = new http.Agent({ keepAlive: true });
+  const req = http.request({ host, port, agent }, () => report("answer"));
+
+  if (armedOn === "request") {
+    req.setTimeout(700);
+  } else {
+    req.once("socket", (socket) => {
+      socket.setTimeout(700);
+      socket.once("timeout", () => req.emit("timeout"));
+      socket.once("connect", () => socket.setTimeout(0));
+    });
+  }
+
+  req.on("timeout", () => req.destroy(new Error("our timeout")));
+  req.on("error", (error) => report(error.message));
+  req.end();
+};
+
+if (target === "dead") {
+  send("192.0.2.1", 80); // reserved for documentation, nothing answers
+} else {
+  const server = http.createServer((_, res) => setTimeout(() => res.end("ok"), 2000));
+  server.listen(0, "127.0.0.1", () => send("127.0.0.1", server.address().port));
+}
+```
+
+```console title="Node 22.22.3 on macOS"
+$ node timeout.mjs slow request
+our timeout after 709 ms
+$ node timeout.mjs slow socket
+answer after 2009 ms
+$ node timeout.mjs dead socket
+our timeout after 717 ms
+$ node timeout.mjs dead request
+connect ETIMEDOUT 192.0.2.1:80 after 75008 ms
+```
+
+Keep the `agent` line if you copy this. Node's own global agent has a timeout of 5,000 ms, so without that line the last case ends after five seconds, and the fault is harder to see.

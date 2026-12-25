@@ -1,0 +1,241 @@
+---
+interface Props {
+  /** Not `before`: in MDX a prop with the name of a slot is lost. */
+  beforeLabel: string;
+  afterLabel: string;
+  caption?: string;
+  start?: number;
+}
+
+const { beforeLabel, afterLabel, caption, start = 50 } = Astro.props;
+const split = Number.isFinite(start) ? Math.max(0, Math.min(100, Math.round(start))) : 50;
+---
+
+<figure>
+  <div class="comparison" style={`--split: ${split}%`}>
+    <div class="side before">
+      <span class="pixel">{beforeLabel}</span>
+      <slot name="before" />
+    </div>
+    <div class="side after">
+      <span class="pixel">{afterLabel}</span>
+      <slot name="after" />
+    </div>
+    <input class="needs-js" type="range" value={split} aria-label={`Compare ${beforeLabel} with ${afterLabel}: percent of ${beforeLabel} shown`} />
+    <span class="divider needs-js" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m14 14-4 4 4 4m8-8 4 4-4 4" />
+      </svg>
+    </span>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .comparison {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .side,
+  :global(html.js) .comparison {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  .side {
+    position: relative;
+  }
+
+  .pixel {
+    display: block;
+    width: fit-content;
+    margin: 12px;
+    padding: 3px 9px;
+    border: 1px solid var(--glass-line);
+    border-radius: 8px;
+    background: color-mix(in oklch, var(--card) 70%, var(--glass));
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .side :global(img) {
+    width: 100%;
+  }
+
+  .side :global(.code) {
+    border: 0;
+    border-radius: 0;
+  }
+
+  :global(html.js) .side {
+    grid-area: 1 / 1;
+    border: 0;
+    border-radius: 0;
+  }
+
+  :global(html.js) .before {
+    clip-path: inset(0 calc(100% - var(--split)) 0 0);
+  }
+
+  :global(html.js) .after {
+    clip-path: inset(0 0 0 var(--split));
+  }
+
+  :global(html.js) .after .pixel {
+    margin-left: auto;
+    right: 0;
+  }
+
+  :global(html.js) .side:has(:global(img)) .pixel {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+  }
+
+  /* Match the Fira Code advance while the fallback font is in use. */
+  :global(html.js) .side :global(.code code) {
+    width: auto;
+    font-size-adjust: ch-width 0.6154;
+  }
+
+  :global(html.js) .side :global(.code .l) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* The second code starts at the divider, so two halves of a line never read as one. */
+  :global(html.js) .after :global(.code) {
+    translate: var(--split);
+  }
+
+  :global(html.js) .after :global(.code pre) {
+    overflow: hidden;
+    background: none;
+  }
+
+  :global(html.js) .side :global(.copy) {
+    display: none;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y pinch-zoom;
+  }
+
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: 1px;
+  }
+
+  input::-moz-range-thumb {
+    width: 1px;
+  }
+
+  .divider {
+    position: absolute;
+    inset-block: 0;
+    left: var(--split);
+    width: 2px;
+    translate: -50%;
+    pointer-events: none;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--glass-line);
+  }
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    max-width: none;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    color: var(--text);
+    background: color-mix(in oklch, var(--glass) 65%, var(--card));
+    box-shadow: inset 0 1px var(--shine), 0 3px 12px var(--glass-line);
+    backdrop-filter: blur(12px);
+    transition: scale 0.2s var(--ease);
+  }
+
+  .comparison:has(:global(.code)) svg {
+    top: 25px;
+  }
+
+  /* Half a line of code has no meaning on a phone: both sides show in full, one below the other. */
+  @media (max-width: 640px) {
+    :global(html.js) .comparison:has(:global(.code)) {
+      overflow: visible;
+      border: 0;
+      background: none;
+    }
+
+    .comparison:has(:global(.code)) :is(input, .divider) {
+      display: none;
+    }
+
+    :global(html.js) .comparison .side:has(:global(.code)) {
+      grid-area: auto;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      clip-path: none;
+    }
+
+    :global(html.js) .after:has(:global(.code)) .pixel {
+      margin-left: 12px;
+    }
+
+    :global(html.js) .after :global(.code) {
+      translate: none;
+    }
+
+    /* The rest of a long line stands below its text, and not where a new line starts. */
+    :global(html.js) .side :global(.code .l) {
+      padding-left: calc(13px + 2ch);
+      text-indent: -2ch;
+    }
+  }
+
+  input:is(:hover, :active) + .divider svg {
+    scale: 1.1;
+  }
+
+  .comparison:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+</style>
+
+<script>
+  for (const range of document.querySelectorAll<HTMLInputElement>('.comparison > input')) {
+    const frame = range.parentElement!;
+    for (const pre of frame.querySelectorAll('pre')) pre.removeAttribute('tabindex');
+    const update = () => frame.style.setProperty('--split', `${range.value}%`);
+    range.addEventListener('input', update);
+    // A vertical swipe can move a native range before the browser takes over.
+    let initial = range.value;
+    range.onpointerdown = () => { initial = range.value; };
+    range.onpointercancel = () => {
+      range.value = initial;
+      update();
+    };
+    // A tall frame would center itself on focus and leave its handle above the screen.
+    range.addEventListener('focus', () => {
+      if (range.matches(':focus-visible') && frame.offsetHeight > innerHeight / 2) frame.scrollIntoView();
+    });
+    update();
+  }
+</script>

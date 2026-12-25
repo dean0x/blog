@@ -1,0 +1,102 @@
+---
+/** <Details title="Why this file?"> around Markdown. A link to a heading inside opens the box. */
+interface Props {
+  title: string;
+}
+---
+
+<details class="details">
+  <summary>
+    {Astro.props.title}
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+      <path d="M2 9h14M9 2v14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+    </svg>
+  </summary>
+  <div class="answer"><slot /></div>
+</details>
+
+<style>
+  .details {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: inherit;
+    color: var(--text);
+    font-weight: 560;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+
+  summary:focus-visible {
+    border-radius: 11px;
+    outline-offset: -2px;
+  }
+
+  [open] > summary:focus-visible {
+    border-radius: 11px 11px 0 0;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary:hover {
+    color: var(--bright);
+  }
+
+  svg {
+    flex: none;
+    color: var(--accent);
+    transition: rotate 0.4s var(--spring), scale 0.3s var(--spring);
+  }
+
+  summary:active svg {
+    scale: 0.95;
+  }
+
+  [open] > summary svg {
+    rotate: 45deg;
+  }
+
+  .answer {
+    padding: 4px 16px 16px;
+  }
+
+  .answer > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  .answer > :global(* + *) {
+    margin-top: 14px;
+  }
+
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .details::details-content {
+      interpolate-size: allow-keywords;
+      height: 0;
+      overflow: clip;
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .details::details-content {
+        transition: height 0.3s var(--ease), opacity 0.2s, content-visibility 0.3s allow-discrete;
+      }
+    }
+
+    .details[open]::details-content {
+      height: auto;
+      opacity: 1;
+    }
+  }
+</style>

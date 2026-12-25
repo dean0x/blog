@@ -1,0 +1,118 @@
+---
+title: "One command, 8 to 11 reviewers: what devflow's code review does with your branch"
+date: 2025-10-17
+written: 2026-12-24
+theme: review-and-quality
+related: [ai-code-review-bottleneck, devflow-sort-review-findings-by-confidence, multi-agent-orchestration-claude-code]
+checkAgain: 2027-03-24
+seoTitle: "Code review with many agents: one run, step by step"
+description: "One command starts a reviewer for each question about your branch: security, tests, performance and more. You get one list of findings and one verdict. How a run works."
+kind: feature
+project: devflow
+version: "0.3.2"
+tags: [devflow, claude-code, code-review]
+draft: false
+---
+
+A branch that only touches `package-lock.json` gets two reviewers from devflow. A branch with code in it gets at least eight, and they all start at the same time. The paths of the changed files decide:
+
+| What changed | Reviewers in the default setup |
+| --- | --- |
+| Only lockfiles | dependencies, security |
+| Only docs | documentation, consistency, security |
+| Only tests | testing, reliability, consistency, security |
+| A mix of docs, tests and lockfiles | the reviewers of each kind together |
+| Anything with code in it | security, architecture, performance, complexity, consistency, regression, testing, reliability |
+| … with a migration or database file | the eight, and database |
+| … with a manifest like `package.json` | the eight, and dependencies |
+| … with docs, or a lot of code | the eight, and documentation |
+
+[devflow](https://github.com/dean0x/devflow) is my set of commands and agents for Claude Code, and `/devflow:code-review` is the command this post follows from start to end. Each reviewer is an agent of its own, with one topic and its own instructions. So the one that looks for missing tests looks for nothing else, and you still get one list and one verdict: merge, or fix these first.
+
+## First it commits
+
+The command wants a pull request to review. So before any reviewer starts, a small agent for Git gets the branch ready: it commits what you haven't committed, pushes, and opens a pull request if there isn't one. On `main` and other shared branches it stops. If you have several worktrees, it does this in every one with work in it, unless you name one with `--path`.
+
+If you have half an idea in your working folder that nobody should see yet, stash it before you type the command.
+
+## The diff is written down once
+
+Next, the command saves the list of changed paths and sorts the branch into a row of the table. `CLAUDE.md`, anything under `.claude/` and the manifests always count as code, so a change to the instructions of your agents never passes as "only docs".
+
+Then it writes the whole diff to a file, `diff.patch`, and every reviewer gets the path. The description of the pull request goes the same way, and so does the result of the last round of fixes, so that a reviewer doesn't raise something again that's already settled.
+
+## Same diff, one question each
+
+A reviewer loads the skill for its topic, reads the patch and the code around it, and writes a report. For each finding it has to say three things.
+
+Where it is: in lines that you changed (blocking), in code that you touched (should fix), or somewhere older. Older problems only get in if they're critical, and they never block.
+
+How bad it is, from CRITICAL to LOW.
+
+And how sure the reviewer is. Below 60% it drops the finding, and below 80% it's a suggestion. [That number has its own post](/posts/devflow-sort-review-findings-by-confidence/).
+
+A reviewer reports and doesn't repair. It has a shell, but no tool for edits, and nothing in its instructions asks it to change your code.
+
+## What you get back
+
+One more agent reads all the reports and writes the summary. A small script picks the verdict from the blocking findings: a CRITICAL one gives `BLOCK MERGE`, a HIGH one gives `CHANGES REQUESTED`. If the security report is missing, the best you can get is `CHANGES REQUESTED`, too.
+
+The reports stay in the project, in a folder that Git ignores:
+
+```text title="Files of a review (example branch: feat/refunds)"
+.devflow/docs/reviews/feat-refunds/2026-12-24_1030/
+  paths.txt
+  diff.patch
+  pr-description.txt
+  security.md
+  architecture.md
+  …
+  reliability.md
+  review-summary.md
+```
+
+Here's how one ended. [Pull request 915](https://github.com/dean0x/devflow/pull/915) in devflow's own repo changed 36 files, with 1,648 new lines and 123 removed ones. This is from the comment of the review:
+
+| Category | CRITICAL | HIGH | MEDIUM | LOW | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Blocking | 0 | 1 | 5 | - | 6 |
+| Should Fix | - | 0 | 0 | - | 0 |
+| Pre-existing | - | - | 0 | 0 | 0 |
+
+Each reviewer's report has at most three suggestions. If there were more, a line like `Not listed: 4` under them gives the number of the others.
+
+The repairs are the job of a second command, `/devflow:resolve`, which reads the single reports. On this pull request it counted 8 issues, fixed 7 and put one off.
+
+With the default setup, the summary stays on your disk. devflow only posts to a pull request when its compliance part is switched on, and a public repo gets the counts and not the text of the findings.
+
+## Run it again
+
+The second review of a branch only looks at the commits since the first one, so another round has less to read. If there are no new commits, it says so and stops:
+
+```text
+No new commits since last review. Use --full for a full re-review.
+```
+
+`--full` takes the whole branch again. That's worth it after a large rework, because in the short form no reviewer gets the older part of the diff, even if a new commit changes what it means.
+
+## How to get to 20
+
+The default setup starts 11 reviewers at most. There are nine more for special cases. Eight know one language or area each: TypeScript, React, accessibility, UI design, Go, Java, Python and Rust. You install the plugin for the ones you need, and each starts only when a file of its kind is in the diff. The ninth is compliance.
+
+You can go the other way too. devflow has three levels, and the default is the middle one, `standard`. At the lightest, `lean`, three reviewers are left for code: security, testing and reliability. The strictest, `full`, is the one that the TypeScript reviewer needs, for [reasons that come from counting](/posts/multi-agent-orchestration-claude-code/).
+
+## What a run takes
+
+A change with code takes 10 to 13 agents, with the one for Git and the one for the summary. The reviewers run on Opus by default, and `devflow agents` can put them on another model.
+
+In our own work, the review is about 12% of [what a full task costs](/posts/claude-code-pricing-what-a-task-costs/) at API prices, with a plan, a build, a review and the fixes. The build is 44%, and the fixes that follow from the review are 17%. About a quarter of the total runs on OpenAI models, so your share can differ.
+
+## Start one
+
+Install devflow, and start a new Claude Code session on a branch with some work in it:
+
+```console
+$ npx devflow-kit init
+```
+
+Then type `/devflow:code-review`. Use the long name, because Claude Code has [a `/code-review` of its own](https://code.claude.com/docs/en/code-review-local), which looks for bugs and answers in the conversation. When the summary is there, `/devflow:resolve` sorts the findings and fixes the real ones.

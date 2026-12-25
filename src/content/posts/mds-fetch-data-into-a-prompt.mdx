@@ -1,0 +1,115 @@
+---
+title: "Fetch data into a prompt when you build it"
+date: 2026-11-30
+written: 2026-12-24
+theme: prompts-as-code
+related: [mds-compile-prompts-from-javascript-and-python, prompt-template-with-variables, mds-share-one-part-between-prompts]
+description: "A prompt with today's open issues: mdscript reads a file and a web API at build time. The network is off until you name a host, and a build can repeat offline."
+kind: feature
+project: mds
+version: "0.8.0"
+tags: [mdscript, prompts, data]
+draft: false
+---
+
+This prompt sorts the open issues of a product. The issues come from a web API and the name of the person on call from a file. Both are read when you build the prompt:
+
+```markdown title="triage.mds"
+---
+product: Tidemark
+data:
+  oncall: ./on-call.yml
+  issues:
+    url: https://tracker.example.com/issues?state=open
+    cache: 1h
+---
+Sort these open issues of {{product}}. Ask {{oncall.name}} if you're not sure.
+
+@for issue in issues:
+- #{{issue.id}} {{issue.title}}
+@end
+```
+
+The usual ways are a script that puts the text together, or an agent that calls the API itself. With the script, the prompt often sits between quotes in the code. With the agent, each run spends tokens on the call and on the whole JSON. Here the model only gets the finished list.
+
+`.mds` files are templates of [mdscript](https://github.com/dean0x/markdown-script), my compiler for prompts. `on-call.yml` has one line, `name: Ann`.
+
+## The first build fails
+
+```console title="mds 0.12.0, December 2026"
+$ mds build triage.mds
+mds::network_denied
+
+  × network access denied for data entries: "triage.mds", entry "issues"
+  help: provide a runtime value for each entry to replay it without network
+        access
+```
+
+The network is off until the command names the host. A template that somebody sent you can't call anything by itself:
+
+```console title="With a small test server as the tracker, host name changed"
+$ mds build triage.mds -o - --allow-net tracker.example.com
+---
+product: Tidemark
+---
+Sort these open issues of Tidemark. Ask Ann if you're not sure.
+
+- #214 Export stops at 10,000 rows
+- #219 Login loops on Safari {{product}}
+```
+
+Look at the last line. The title in the tracker has `{{product}}` in it, and it stays that way. What comes back is text, and mdscript doesn't run it as a template.
+
+The model still reads it. If strangers can write issue titles, a stranger can write into your prompt. mdscript doesn't filter that.
+
+## What the host name covers
+
+`--allow-net` takes one exact host at a time, with no wildcard. `example.com` doesn't include `tracker.example.com`, and `https` is the default. A name that leads to a private address, like a tracker in your own network, is refused even if you name it. For that one, use the IP address with its port, in the template and in the option.
+
+Two more things need their own yes:
+
+- **An imported file that wants the network.** It needs `--allow-net-imports`, so a shared part can't start to send requests without you.
+- **Anything except GET and HEAD.** A POST fails with "the method is not in the method grant of the host", until you add `--allow-methods POST`. It's sent once and never tried again.
+
+An API key goes in by name. The template says which header needs it, and the command says where it is:
+
+```yaml title="In the template"
+headers:
+  Authorization: {secret: tracker, prefix: "Bearer "}
+```
+
+```bash
+mds build triage.mds --allow-net tracker.example.com \
+  --secret tracker=env:TRACKER_TOKEN@https://tracker.example.com
+```
+
+The key is only sent to the host behind the `@`, and that one must use `https`. Write the key into `Authorization` itself, and the file doesn't compile. The same goes for `Proxy-Authorization`, `Cookie` and `X-Api-Key`. With any other header it does compile, the key goes out with the request, and only `mds lint` warns you.
+
+## The same prompt again tomorrow
+
+An API gives a different answer each day. There are two ways to hold it still.
+
+`--cache` keeps the answer on disk for as long as the `cache:` line says. Within that time, the next build sends no request. Add `--offline`, and the build works with the server switched off. There's no default time: an entry without a `cache:` line is asked for every time, and one with a secret is never stored.
+
+The other way is a saved value. Give `issues` a value from a file, and nothing is fetched:
+
+```console title="The last lines"
+$ echo '{"issues":[{"id":1,"title":"Saved"}]}' > saved.json
+$ mds build triage.mds -o - --vars saved.json
+...
+- #1 Saved
+```
+
+That's the one for a test of the prompt, or for a bug report about it.
+
+## When the answer is wrong
+
+A 404 stops the build with `the server answered with HTTP status 404` and writes nothing. If the API sends an object where the loop needs a list, you get the line of the loop. An empty list builds fine, and then the prompt has no issues in it.
+
+To test a template without the network, build it with a saved value. `mds check` doesn't load the data, so its `OK` comes with `data pending; output was not evaluated`. `mds watch` never uses the network either, and the saved value works there too.
+
+## A config file needs none of this
+
+The options above are for the network. JSON and YAML files work as they are, if they're in the project folder. A template can print any such file in the project, so keep the ones with passwords out of there.
+
+A good first candidate is a list in one of your prompts that also exists in a config file. After `cargo install mds-cli`, point `data:` at that file, and delete the copy in the prompt.

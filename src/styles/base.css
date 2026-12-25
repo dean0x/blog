@@ -1,0 +1,230 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--page);
+  color: var(--text);
+  font: 400 16px/1.75 var(--sans);
+  font-feature-settings: 'cv11', 'cv05';
+  font-optical-sizing: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-size-adjust: 100%;
+  scrollbar-color: var(--field) transparent;
+  scrollbar-width: thin;
+  scroll-padding-top: 6rem;
+}
+
+body {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+img,
+video,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+img,
+video {
+  height: auto;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--page);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+html:not(.js) .needs-js {
+  display: none !important;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 20;
+  padding: 8px 16px;
+  border-radius: 0 0 8px 8px;
+  background: var(--accent);
+  color: var(--page);
+  font-size: 14px;
+  font-weight: 560;
+  transform: translate(-50%, -110%);
+}
+
+.skip:focus {
+  transform: translate(-50%, 0);
+}
+
+/* A way past a long list, and the line that it leads to. Each shows only with focus. */
+.pass:not(:focus) {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.pass:focus {
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.whole {
+  white-space: nowrap;
+}
+
+/* The page is a sheet that slides away from the footer below it. */
+.sheet {
+  position: relative;
+  z-index: 1;
+  background: var(--page);
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 12px 64px light-dark(oklch(40% 0.03 266 / 18%), oklch(0% 0 0 / 80%));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(16px, 1fr) minmax(0, var(--column)) minmax(16px, 1fr);
+}
+
+.grid > * {
+  grid-column: 2;
+}
+
+.headline {
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.026em;
+  font-variation-settings: 'opsz' 28;
+  text-wrap: balance;
+}
+
+.pixel {
+  font-family: var(--pixel);
+  letter-spacing: -1px;
+  text-transform: uppercase;
+}
+
+.icon {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+/* Links to other sites carry a small mark. The word joiner keeps it on the line of the last word. */
+a.out::after {
+  content: '\2060';
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5M15 3h6v6M10 14 21 3'/%3E%3C/svg%3E");
+  padding-left: 0.92em;
+  background: currentColor;
+  mask: var(--icon) right 32% / 0.68em 0.68em no-repeat;
+}
+
+/* The system keeps text colors but not the background that draws an icon. */
+@media (forced-colors: active) {
+  .icon,
+  .copy-icon,
+  .prose .anchor::before,
+  .prose ul > li::before {
+    background: ButtonText !important;
+    forced-color-adjust: none;
+  }
+
+  a.out::after {
+    background: LinkText;
+    forced-color-adjust: none;
+  }
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: 180ms ease both fade-out;
+}
+
+::view-transition-new(root) {
+  animation: 240ms ease both fade-in;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

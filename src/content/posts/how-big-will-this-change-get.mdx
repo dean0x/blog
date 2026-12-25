@@ -1,0 +1,123 @@
+---
+title: "How big will this change get? Ask Claude before it writes the first line"
+date: 2026-11-07
+written: 2026-12-25
+theme: agents-together
+related: [devflow-commands-from-plan-to-release, ai-code-review-bottleneck, claude-code-pricing-what-a-task-costs]
+checkAgain: 2027-03-25
+seoTitle: "Claude Code plan mode: forecast the size of a change"
+description: "One line in the plan tells you roughly how many files and lines a change will take, so you can split it or drop it before there's any code."
+kind: feature
+project: devflow
+version: "3.18.0"
+tags: [devflow, claude-code, plan-mode, workflow]
+draft: false
+---
+
+A change that sounded like three files comes back with thirty. Now you either review them all, or you throw away work that's already done and paid for.
+
+The time to find out is while there's only a plan. Ask for one more line in it, and you can decide on the size before any code exists:
+
+```text
+Size forecast: files 43-49, added 1500-2450, removed 110-300, commits 19-22
+```
+
+That one is from a real plan. The change was [merged](https://github.com/dean0x/devflow/pull/908) with 55 files, 2,310 lines added and 344 removed. So the forecast was a bit low on files and removed lines, but it told you what you were in for.
+
+The line comes from [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. You can also ask for it with a few lines in `CLAUDE.md`.
+
+## Put it in CLAUDE.md
+
+```markdown title="CLAUDE.md" wrap
+When you write a plan, start with a few plain sentences for someone who doesn't know the code:
+what's wrong or missing today, what changes for the user, and what's not in the plan.
+End the plan with one line in exactly this form, with whole numbers:
+`Size forecast: files a-b, added a-b, removed a-b`
+It covers the whole change, with tests and docs. Work it out from the steps and the files they name.
+Never drop or shrink a step to fit the forecast.
+```
+
+The last sentence is there for a reason. Without it, the easiest way to a small number is a plan without tests.
+
+Then start a new session in [plan mode](https://code.claude.com/docs/en/permission-modes) and describe the change:
+
+```bash
+claude --permission-mode plan
+```
+
+Claude reads the code and writes the plan, and its edits normally wait until you approve. The sentences at the top are for you: if "what changes for the user" isn't what you meant, the numbers don't matter yet.
+
+## Too big? Say no here
+
+When Claude asks how to go on, choose **No, keep planning** and tell it what bothers you about the size:
+
+```text
+That's too much for one review. Split it into two plans that can
+each be merged on their own, with a size forecast for both.
+```
+
+Look at the gap between the two numbers as well. With `added 200-900`, the plan has left something open. Ask which step makes the difference. If it's a question for you, like whether the old format still has to work, it's quicker to answer now than in the review.
+
+You can also decide that a nicer error message isn't worth 40 files.
+
+## Compare it with the diff
+
+Before you merge, commit everything and run this on the branch. If your main branch has another name, change `origin/main`:
+
+```bash
+git fetch origin
+git diff --shortstat origin/main...HEAD
+```
+
+For the change at the top, that gives:
+
+```text title="devflow, pull request 908"
+ 55 files changed, 2310 insertions(+), 344 deletions(-)
+```
+
+You can do it halfway through, too. If the diff is already past the upper number and half of the steps are still open, stop and ask what came in that wasn't in the plan.
+
+## 16 forecasts and what got merged
+
+A forecast is a model's estimate, so how far can you trust it? In devflow's own repo, 16 plans with a forecast can be compared with the one merged pull request that each of them led to. Here are four of them, from good to bad:
+
+| Change | Files | Lines added and removed |
+| --- | --- | --- |
+| [Deny unused tools for three agents](https://github.com/dean0x/devflow/pull/779) | 9-11, merged 10 | 190-340, merged 252 |
+| [The change from the top](https://github.com/dean0x/devflow/pull/908) | 43-49, merged 55 | 1,610-2,750, merged 2,654 |
+| [Check a page against a design](https://github.com/dean0x/devflow/pull/822) | 65-90, merged 75 | 3,400-6,100, merged 2,541 |
+| [Name the cause of a refused claim](https://github.com/dean0x/devflow/pull/797) | 3-4, merged 7 | 245-465, merged 1,033 |
+
+In lines, 6 of the 16 ended inside their range, and 9 went over it. So plan with the upper number, and if you wouldn't review that much, split the plan. It isn't a ceiling, though: one change came out at more than double.
+
+The files were mostly right until the review. When the pull requests opened, 12 of the 16 were inside their range. At the merge it was 4, because fixes from the review and updated notes came on top.
+
+The line from devflow has commits in it as well. Don't plan with those: all 16 changes had more of them at the end.
+
+These are plans from devflow's agents, for one repo. Yours will be off in its own way. Write down forecast and result for your next five changes, and you'll know by how much.
+
+## What `/devflow:plan` does on top
+
+With the text in `CLAUDE.md`, you depend on Claude remembering it. If you use the command, take that text out again, because devflow has its own form of the line. `/devflow:plan` asks an agent for the line, asks once more if it's missing, and has a script check its form in the finished plan. If there's still none, the report says `Size forecast: missing`.
+
+You see the forecast before you approve, under a short overview in plain words: the problem, what changes for the user, the approach, and what's left out. If the work is meant for several pull requests, each of them can have a forecast of its own.
+
+The plan itself has more behind it. Other agents have read the code, looked for gaps and reviewed the design before you get to see it. When it goes to `/devflow:implement`, the agents that write the code are told to work without the forecast line, so it's no target for them. There's [another post](/posts/devflow-commands-from-plan-to-release/) on what the command asks you, and where the plan goes next.
+
+All those agents use tokens, even if you drop the plan afterwards. In 87 larger changes in my public repos, planning was about a fifth of the whole cost at API prices. For a typo, skip it.
+
+## Guess first, then ask
+
+The text for `CLAUDE.md` needs no install. devflow does, and it needs Node 22 or later. Run this in a terminal, and answer its questions:
+
+```bash
+npx devflow-kit init
+```
+
+Then open a new Claude Code session in your project and give it an issue number or a sentence:
+
+```text
+/devflow:plan #42
+```
+
+Before you look at the forecast, write down your own guess. Then see which of you was closer when it's merged.

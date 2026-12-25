@@ -1,0 +1,117 @@
+---
+title: "One safety rule in three prompts, and one file to change it in"
+date: 2026-05-31
+written: 2026-12-24
+theme: prompts-as-code
+related: [prompt-template-with-variables, agent-software-must-be-malleable, prompt-linting]
+description: "Write a rule for your agents once and import it into each prompt. One edit changes it in all of them, and a typo in an import stops the build."
+kind: feature
+project: mds
+version: "0.1.0"
+tags: [mdscript, prompts, templates]
+draft: false
+---
+
+import CodeGroup from '@post/CodeGroup.astro';
+
+A reviewer, a migration writer and a release agent should all follow the same rule: don't delete anything without a yes. If the rule is copied into three prompts, a better wording has to be copied three times too.
+
+Here it's in one file. The part in braces is what differs from prompt to prompt:
+
+```text title="src/_shared.mds"
+@define safety(what):
+Never delete or overwrite {{what}} without a yes from the user.
+@end
+```
+
+The three prompts import it, each in a different way:
+
+<CodeGroup label="Three prompts that import the same rule">
+
+```text title="reviewer.mds"
+@import "./_shared.mds" as shared
+
+You review the diff. You report findings and change nothing.
+
+{{shared.safety("files")}}
+```
+
+```text title="migrator.mds"
+@import { safety } from "./_shared.mds"
+
+You write database migrations.
+
+{{safety("tables")}}
+```
+
+```text title="release.mds"
+@import "./_shared.mds"
+
+You tag and publish a release.
+
+{{safety("tags")}}
+```
+
+</CodeGroup>
+
+This is [mdscript](https://github.com/dean0x/markdown-script), my template language for prompts in Markdown. Its command is `mds`, and it writes the finished prompts as normal `.md` files:
+
+```console title="mds 0.12.0, December 2026"
+$ mds build src --out-dir dist
+Compiled to dist/migrator.md
+Compiled to dist/release.md
+Compiled to dist/reviewer.md
+3 built, 0 failed
+```
+
+There's no `_shared.md` in the list. In a folder build, a file whose name starts with `_` is only a part, so it gets no output of its own.
+
+## Change the rule once
+
+Say the rule should ask for a yes in this session, and not for one from last week. One line changes in `_shared.mds`, and after the next build all three outputs have it:
+
+```diff title="dist/migrator.md, before and after"
+-Never delete or overwrite tables without a yes from the user.
++Never delete or overwrite tables unless the user typed yes in this session.
+```
+
+"After the next build" matters. The agents read the files in `dist`, and until you build, those have the old rule. `mds watch src --out-dir dist` builds all three again when you save the shared file.
+
+## A typo stops the build
+
+| What's wrong | What `mds` says |
+| --- | --- |
+| The file isn't there | `file not found: ./_sharde.mds` |
+| The name is misspelled | `undefined function 'shared.saftey'` |
+| The value is missing | `arity mismatch for 'shared.safety': expected 1 argument, got 0` |
+| Two files import each other | `circular import detected: a.mds → b.mds → a.mds` |
+
+None of these writes a prompt with a hole in it. The exit code isn't 0, so a CI job stops as well.
+
+## Which of the three imports to take
+
+For a rule that must not get lost, take the form with `as`, from `reviewer.mds`. `shared.safety` can only come from one file, and two files with the same alias are an error. If you import the rule and forget to use it, `mds lint` reports an `unused-import`.
+
+The other two forms are shorter, because the name `safety` goes straight into the prompt. With the one in `release.mds`, a second `safety` from another file stops the build with `name collision: 'safety' is already defined`. With the one in `migrator.mds`, the last import wins without a warning. In both forms, a `@define safety` in the prompt itself wins too.
+
+## When the prompts share more than a rule
+
+A prompt can also start from a base with `@extends`. The base has the full text with named blocks, and each prompt replaces only the blocks that differ. The front matter comes along, so the model and the tools can be in the base too. [The post on malleable software](/posts/agent-software-must-be-malleable/) has an example.
+
+A prompt that extends a base can contain only blocks. An `@import` in its text is an error, but one in its front matter works.
+
+## Where the shared file can be, and what it sees
+
+A path starts with `./` or `../` and stays below the project folder, the nearest one above with a `.git` or a `.mdsroot` in it. A web address isn't possible.
+
+The shared part doesn't see the front matter of the prompt that uses it. Pass the value, as with `"tables"` above. Values from `--set` or `--vars` do reach it.
+
+## Do you need a tool for it?
+
+If the shared text is for `CLAUDE.md`, Claude Code can do this alone. A line such as `@docs/safety.md` [imports a file](https://code.claude.com/docs/en/memory), up to four steps deep. The docs describe no parameters for it. If your prompts are strings in a Python program, Jinja has [`import` and `extends`](https://jinja.palletsprojects.com/en/stable/templates/), and its macros take parameters.
+
+For prompts in Markdown files, where the rule says "files" in one and "tables" in the next, take `mds`:
+
+```console
+$ cargo install mds-cli
+```

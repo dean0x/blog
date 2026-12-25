@@ -1,0 +1,45 @@
+---
+import Base from '@/layouts/Base.astro';
+import { path } from '@/lib/urls';
+---
+
+<Base title="Page not found" description="This page does not exist. Go back to the list of articles." to="/404.html" indexed={false}>
+  <div class="grid">
+    <div class="missing">
+      <p class="number pixel" aria-hidden="true">404</p>
+      <h1 class="headline">There’s no page here.</h1>
+      <p>The address may have a typo, or the page has moved.</p>
+      <p><a href={path('/')}>Go to the list of articles</a></p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .missing {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 16px;
+    min-height: 88dvh;
+    color: var(--soft);
+    text-align: center;
+  }
+
+  .headline {
+    color: var(--text);
+  }
+
+  .number {
+    background: linear-gradient(90deg, var(--accent), var(--text));
+    background-clip: text;
+    color: transparent;
+    font-size: 88px;
+    line-height: 1;
+    letter-spacing: -4px;
+  }
+
+  a {
+    text-decoration: underline 1px color-mix(in oklch, currentColor 35%, transparent);
+    text-underline-offset: 4px;
+  }
+</style>

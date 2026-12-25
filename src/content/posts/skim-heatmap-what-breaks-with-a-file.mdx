@@ -1,0 +1,98 @@
+---
+title: "Ask git what usually breaks with a file, before an agent edits it"
+date: 2026-05-08
+written: 2026-12-23
+theme: context
+related: [claude-code-grep-vs-lsp, claude-code-large-codebase]
+description: "skim heatmap reads git history and names the files that change together, the ones that keep needing fixes, and the test you're about to forget."
+kind: feature
+project: skim
+version: "2.9.0"
+tags: [skim, git, coding-agents]
+draft: false
+---
+
+A coding agent opens `watch.rs`, makes a clean change and stops. The code compiles. What it doesn't know is that `cli_watch.rs`, 13,395 lines of tests, changed in 17 of the last 23 commits to `watch.rs`, and that 10 of those 23 were fixes.
+
+Git knows. The agent just never asked.
+
+`skim heatmap` is the question, a command of [skim](https://github.com/dean0x/skim), my command-line code reader for coding agents. Give it a file and it answers with a card. This one is from [mdscript](https://github.com/dean0x/markdown-script), another project of mine:
+
+```console title="mdscript, December 2026"
+$ skim heatmap crates/mds-cli/src/watch.rs
+Heatmap: mdl 2026-05-18..2026-12-23, 186 commits, dual window (count), scoped to 1 file
+warning: coupling: 18 commits with more than 50 files not paired (5 touch crates/mds-cli/src/watch.rs)
+crates/mds-cli/src/watch.rs: 23 commits
+  partners, tests first (confidence, shared commits):
+     74%  13  crates/mds-cli/tests/cli_watch.rs
+     69%  13  crates/mds-cli/src/main.rs
+     67%  13  crates/mds-cli/src/build.rs
+     61%  11  README.md
+  fix commits from history (newest first):
+    7dc0943 2026-11-20 "fix(watch): the late check uses the byte count the read gave; sorted ..."
+    1a15f26 2026-11-20 "fix: four P1 bugs, scan budget and Node 22.12 floor (#490)"
+    a3e2f85 2026-09-15 "fix(core,cli): enforce internal invariants in release builds (degrade..."
+  1 more partner, 7 more fix commits (raise --top)
+```
+
+That's the whole answer: 13 lines, in about a second on a laptop. Test files come first on purpose. After them, the partners are sorted by confidence.
+
+## What the percentage means
+
+At 74%, the agent should open the test file before it changes `watch.rs`. The number is about how often the two changed together, and small commits count more. A commit that touches two files says a lot about those two files. A commit that touches forty says very little about any pair of them.
+
+Commits with more than 50 files don't count for partners at all. That's the warning line in the output. Five of the 23 commits to `watch.rs` were that big, and four of them had the test file in them. So the card says 13 shared commits, and not the 17 from the top.
+
+If you squash feature branches into one commit, as I do in this repo, your biggest changes are no evidence for partners. They do count for fix risk and for the hotspots below.
+
+The window is the last 90 days or the last 200 commits, whichever reaches further back. `--window`, `--since` and `--last` change it.
+
+## The view of the whole repo
+
+Without a file, you get a ranked summary in 30 lines or fewer:
+
+```console title="The same repo, three rows per section"
+$ skim heatmap --top 3
+Heatmap: mdl 2026-05-18..2026-12-23, 186 commits, dual window (count)
+warning: coupling: 18 commits with more than 50 files not paired
+Hotspots (commits x lines):
+   24 x 13395 = 321480  crates/mds-cli/tests/cli_watch.rs
+   23 x 13027 = 299621  crates/mds-cli/src/watch.rs
+   22 x 9568 = 210496  crates/mds-cli/tests/cli_lint.rs
+  667 more (--detail hotspots); 58 non-code files left out (--include-docs); 566 paths not at HEAD
+Coupling (confidence, shared commits):
+  100%  24  packages/bundler-utils/package.json <-> packages/webpack-loader/package.json
+  100%  14  Cargo.toml <-> crates/mds-python/Cargo.toml
+  100%  13  crates/mds-core/src/resolver.rs <-> crates/mds-core/src/resolver_tests.rs
+  437 more (--detail coupling)
+Fix risk (fix commits/commits, lift, base rate):
+  10/23  lift 2.2  base 20%  crates/mds-cli/src/watch.rs
+  6/12  lift 2.5  base 20%  crates/mds-cli/tests/common/mod.rs
+  7/16  lift 2.2  base 20%  crates/mds-cli/tests/cli_build.rs
+  1 more (--detail fix-risk); 1 non-code file left out (--include-docs)
+Before you edit a file: skim heatmap <file>
+```
+
+Look at fix risk. The base rate in this repo is 20%, and `watch.rs` sits at 10 out of 23, a bit more than twice that. It's also the second row under hotspots, with 13,027 lines.
+
+`--diff main` cuts the same view down to the files your branch changed.
+
+## What gets a file on the list
+
+Two commits, one of them a fix, don't make a file risky. It needs at least five commits, and a pair needs three shared ones. A file only shows up under fix risk when the 95% lower bound of its fix rate is above the base rate of the repo. That's why only four files qualify above, out of 670.
+
+What counts as a fix comes from your commit messages. The type, a tag or the first word of the subject has to say so, as in `fix(watch):`, `[fix]` or `Revert "..."`. If fixes land as "wip" or "updates", fix risk stays empty, so this is one more reason for clear subjects.
+
+All of this is history. For a new file, skim says that there's none. And if two files depend on each other but never changed together, ask the code and not Git: [`skim graph impact`](/posts/claude-code-grep-vs-lsp/) lists where the names of a file are used.
+
+## Get the card for your file
+
+Your agent can run the card without you: `skim init` writes it a short guide, and one line in there says to do that before an edit.
+
+Homebrew 7 wants you to trust a third-party formula first. Older versions don't have that command, so skip the first line there.
+
+```console
+$ brew trust --formula dean0x/tap/skim
+$ brew install dean0x/tap/skim
+$ skim heatmap path/to/the/file/you/are/about/to/edit
+```

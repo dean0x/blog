@@ -1,0 +1,90 @@
+---
+title: "Correct Claude Code twice, and have it remember the third time"
+date: 2026-12-18
+written: 2026-12-24
+theme: context
+related: [search-claude-code-session-history, devflow-decisions-and-pitfalls, devflow-rules-in-every-prompt]
+checkAgain: 2027-03-24
+seoTitle: "Make Claude Code learn from past sessions"
+description: "curation reads your finished Claude Code sessions and keeps the few things worth knowing: a trap, a decision, a way to work. The next session starts with them."
+kind: feature
+project: curation
+version: "0.1.0"
+tags: [curation, claude-code, memory, archive]
+draft: false
+---
+
+import Aside from '@post/Aside.astro';
+
+"Run the integration tests against the real store, not the mock." You said it on Monday, and Claude did it. On Thursday, in a new session, the mock is back, and you say it again.
+
+You could add a line to `CLAUDE.md`, if you remember to do it in the middle of something else. My command-line tool [archive](https://github.com/dean0x/archive) has a part that does this for you, called curation. It reads your sessions afterwards, looks for the things that you had to say more than once, and puts them in front of Claude at the next start:
+
+```text title="Example data"
+pitfall: Run integration tests against the real store, not a mock.
+```
+
+It's one line, because Claude reads it in every new session. The reason is stored behind it:
+
+```json title="The same note with its reason (shortened)"
+{
+  "type": "pitfall",
+  "title": "Mock stores hide real faults",
+  "line": "Run integration tests against the real store, not a mock.",
+  "body": "Two sessions show a mock store that passed while the real store failed. The user asked twice to use the real store in integration tests.",
+  "why": "A mock store passed in both sessions and the real store failed each time."
+}
+```
+
+## Three kinds of notes
+
+- **A pitfall** is a trap that caused a real failure.
+- **A decision** is a choice about the code or its tools, so that the question isn't opened again by accident.
+- **A lesson** is a way to do the work, like the order of two steps in a release.
+
+## Once is an accident
+
+A tool that writes down everything gives you a second pile to read. So a note from a single session is only a candidate, and Claude doesn't see it at the start of a session.
+
+It becomes active when two different sessions support it and at least one of the sources is a message that you typed. Claude can't promote its own opinion just by repeating it. Each source has to be a real message in a stored session. The model can still get a message wrong, so read the list now and then.
+
+Claude Code has a memory of its own, and it stays as you set it. What curation adds is the bar: two sessions, and a message that you typed.
+
+Notes also leave again. One that hasn't been used for 90 days is retired, and so is one that two later sessions contradict. At most 30 are active, so the start of your session doesn't grow with every week of work.
+
+## Get it with archive
+
+curation starts together with archive, which also [keeps your old sessions searchable](/posts/search-claude-code-session-history/). Run this once in a Git project:
+
+```bash
+npm install --global @dean0x/archive
+cd ~/work/web
+archive init
+```
+
+After a few days of work, see what it found, and correct it where it's wrong:
+
+| Command | What it does |
+|---|---|
+| `archive notes` | lists the active notes, with their IDs |
+| `archive notes mock` | lists only those with this word |
+| `archive notes --full <id>` | shows one note with its reason |
+| `archive curation retire <id>` | takes it out |
+| `archive curation pin <id>` | keeps the background job from changing it |
+| `archive curation promote <id>` | makes it a skill for the project |
+
+If you use [devflow](https://github.com/dean0x/devflow), it has [a curation of its own](/posts/devflow-decisions-and-pitfalls/), off by default. One is enough for a project, so `archive init` switches the one from devflow off there, without asking. It does that in `.devflow/config.json`. If that file is in Git, or already has a setting for curation, nothing changes, and then both can run.
+
+## What it reads, and what that uses
+
+<Aside title="What it sends to the model">
+curation asks a model what's worth keeping. It sends selected parts of your sessions, earlier ones too, through your own Claude Code, after the secrets that archive recognizes are removed. That counts toward your usage. You can't turn it off on its own: only `archive uninstall` stops it, together with the archive.
+</Aside>
+
+It normally waits until you've written at least five new messages. Then it runs at most once in 30 minutes, and 10 times a day for each project. `archive doctor` shows the calls and the tokens of each day. You choose the model by its ID, for example:
+
+```bash
+archive init --curator-model claude-haiku-5-5
+```
+
+The notes are data for Claude, not orders. The text above them says that they can't overrule you or `CLAUDE.md`. If something has to happen every single time, it still belongs in `CLAUDE.md`, or in a hook. For everything else, run `archive init` once, and go on correcting Claude the way you always do.

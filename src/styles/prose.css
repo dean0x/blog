@@ -1,0 +1,420 @@
+/* Text setting of a post. All blocks have 24px between them. */
+.prose {
+  padding-block: 48px;
+  color: var(--soft);
+  letter-spacing: 0.15px;
+}
+
+.prose > * + * {
+  margin-top: 24px;
+}
+
+/* In the full column, this size gives about 78 characters in a line. */
+@media (min-width: 800px) {
+  article .prose > :is(p, ul, ol) {
+    font-size: 17px;
+    line-height: 29px;
+  }
+}
+
+.prose .summary {
+  color: var(--text);
+}
+
+.prose h2,
+.prose h3,
+.prose h4 {
+  color: var(--text);
+  letter-spacing: 0.3px;
+}
+
+.prose h2 {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 80px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.prose h2::after {
+  content: '';
+  flex: 1 0 24px;
+  height: 1px;
+  margin: 4px 0 0;
+  background: var(--line);
+}
+
+/* The link sits in the gap before the line. */
+.prose h2 .anchor {
+  margin-inline: -24px;
+}
+
+/* A heading of two lines has its line below it. */
+@media (max-width: 640px) {
+  .prose h2 {
+    position: relative;
+    display: block;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .prose h2::after {
+    display: none;
+  }
+
+  /* On the line, so that it never takes a row of its own. */
+  .prose h2 .anchor {
+    position: absolute;
+    right: 0;
+    bottom: -12px;
+    margin: 0;
+    background: var(--page);
+  }
+
+  /* The line of this heading is right above the first note. */
+  .prose .footnotes h2 {
+    margin-bottom: 24px;
+  }
+}
+
+.prose h3 {
+  margin-top: 56px;
+  font-size: 16px;
+  font-weight: 560;
+}
+
+.prose h4 {
+  margin-top: 40px;
+  font-size: 14px;
+  font-weight: 560;
+}
+
+.prose .anchor {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--quiet);
+  vertical-align: middle;
+  opacity: 0;
+  transition: opacity 0.2s, color 0.2s;
+}
+
+.prose .anchor::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19'/%3E%3C/svg%3E");
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.prose :is(h2, h3, h4):hover .anchor,
+.prose .anchor:focus-visible {
+  opacity: 1;
+}
+
+.prose .anchor:hover {
+  color: var(--accent);
+}
+
+.prose strong {
+  color: var(--text);
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+.prose em {
+  color: var(--text);
+  letter-spacing: -0.1px;
+}
+
+.prose :is(p, li, td, blockquote, figcaption) a:not(.anchor, [data-footnote-ref]) {
+  text-decoration: underline 1px color-mix(in oklch, currentColor 35%, transparent);
+  text-underline-offset: 4px;
+  transition: color 0.3s, text-decoration-color 0.3s;
+}
+
+@media (hover: hover) {
+  .prose :is(p, li, td, blockquote, figcaption) a:not(.anchor, [data-footnote-ref]):hover {
+    color: var(--text);
+    text-decoration-color: currentColor;
+  }
+}
+
+.prose :not(pre) > code {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--chip);
+  color: var(--bright);
+  font: 400 0.875em/1.45 var(--mono);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.prose :is(ul, ol) {
+  display: grid;
+  gap: 12px;
+}
+
+.prose li {
+  position: relative;
+  padding-left: 28px;
+}
+
+.prose li > * + * {
+  margin-top: 12px;
+}
+
+.prose ul > li::before {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12h16M13 5l7 7-7 7'/%3E%3C/svg%3E");
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  background: var(--accent);
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.prose ol {
+  counter-reset: item;
+}
+
+.prose ol > li {
+  counter-increment: item;
+}
+
+.prose ol > li::before {
+  content: counter(item) '.';
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.prose blockquote {
+  padding: 4px 0 4px 24px;
+  border-left: 2px solid var(--accent);
+  color: var(--text);
+  font-size: 18px;
+  font-style: italic;
+  line-height: 1.7;
+  letter-spacing: -0.1px;
+}
+
+.prose blockquote > * + * {
+  margin-top: 12px;
+}
+
+.prose blockquote footer {
+  color: var(--quiet);
+  font-size: 14px;
+  font-style: normal;
+}
+
+.prose hr {
+  height: 1px;
+  margin-block: 48px;
+  border: 0;
+  background: var(--line);
+}
+
+.prose .table {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background:
+    linear-gradient(to right, var(--card) 60%, transparent) left / 48px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 60%, transparent) right / 48px 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 28px 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 28px 100% no-repeat scroll,
+    var(--card);
+  scrollbar-width: thin;
+}
+
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose :is(th, td) {
+  padding: 10px 16px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  color: var(--quiet);
+  font: 400 13px/1.6 var(--pixel);
+  letter-spacing: -0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Six columns fit next to each other when their names can wrap. */
+.prose thead:has(th:nth-child(6)) th {
+  white-space: normal;
+}
+
+/* The columns fit on a phone. */
+@media (max-width: 640px) {
+  .prose :is(th, td) {
+    padding-inline: 10px;
+  }
+
+  .prose th {
+    white-space: normal;
+  }
+}
+
+.prose tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.prose td code {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .prose td code {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .prose table:has(th:nth-child(4)) :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .prose table:has(th:nth-child(4)) td code {
+    padding-inline: 3px;
+  }
+}
+
+.prose :is(th, td)[align='right'] {
+  text-align: right;
+}
+
+.prose :is(figure.figure, .clip) :is(img, video) {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.prose figcaption {
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.3px;
+}
+
+.prose figure:not(.code) > figcaption {
+  padding-top: 10px;
+}
+
+.prose .figure > a,
+.prose .clip .player {
+  box-shadow: var(--lift);
+}
+
+/* Footnotes */
+.prose [data-footnote-ref],
+.prose [data-footnote-backref] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  border-radius: 5px;
+  background: var(--line);
+  color: var(--text);
+  font: 400 12px/1 var(--mono);
+  letter-spacing: 0;
+}
+
+/* The chip is small, and the area that takes a tap is 28px. */
+.prose :is([data-footnote-ref], [data-footnote-backref])::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+
+.prose sup {
+  margin-left: 2px;
+  line-height: 0;
+  vertical-align: 0.4em;
+}
+
+.prose [data-footnote-ref]:hover,
+.prose [data-footnote-backref]:hover {
+  background: var(--accent);
+  color: var(--page);
+}
+
+.prose .footnotes {
+  margin-top: 72px;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.prose .footnotes ol {
+  gap: 8px;
+}
+
+.prose .footnotes li {
+  scroll-margin-top: 7rem;
+}
+
+.prose .footnotes li:target {
+  color: var(--text);
+}
+
+.prose .note-preview {
+  position: fixed;
+  z-index: 5;
+  width: max-content;
+  max-width: min(360px, 100vw - 32px);
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--chip);
+  box-shadow: 0 12px 32px light-dark(oklch(40% 0.03 266 / 14%), oklch(0% 0 0 / 60%));
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 4px;
+  scale: 0.98;
+  transition: 0.15s ease-in-out;
+  transition-property: opacity, visibility, translate, scale;
+}
+
+.prose .note-preview[data-open] {
+  opacity: 1;
+  visibility: visible;
+  translate: 0;
+  scale: 1;
+}
+
+@media print {
+  .prose .note-preview {
+    display: none;
+  }
+}

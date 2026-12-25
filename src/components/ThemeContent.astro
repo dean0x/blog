@@ -1,0 +1,60 @@
+---
+import '@/styles/prose.css';
+import '@/styles/code.css';
+import { render } from 'astro:content';
+import PostList from '@/components/PostList.astro';
+import type { ThemePage } from '@/lib/themes';
+
+type Props = ThemePage;
+const { theme, posts } = Astro.props;
+const { Content } = await render(theme);
+---
+
+<div class="grid">
+  <article>
+    <h1 class="headline">{theme.data.name}</h1>
+    <div class="prose">
+      <p class="summary">{theme.data.question}</p>
+      <Content />
+    </div>
+    <section aria-labelledby="theme-articles">
+      <h2 id="theme-articles">Articles</h2>
+      <div class="articles"><PostList posts={posts} level={3} /></div>
+    </section>
+  </article>
+</div>
+
+<script>
+  import '@/scripts/post';
+</script>
+
+<style>
+  article {
+    padding: clamp(112px, 16dvh, 160px) 0 160px;
+  }
+
+  .prose {
+    padding-block: 24px 0;
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-top: 80px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  h2::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .articles {
+    margin-inline: -16px;
+  }
+</style>

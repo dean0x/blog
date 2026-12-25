@@ -1,0 +1,252 @@
+---
+interface Props {
+  label: string;
+  steps: readonly { title: string; text: string }[];
+}
+
+const { label, steps } = Astro.props;
+// Unique on the page, and the same in every build.
+const marker = `arrow-${label.toLowerCase().replace(/\W+/g, '-')}`;
+---
+
+<div class="steps" role="group" aria-label={label}>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <marker id={marker} markerWidth="8" markerHeight="10" refX="7" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+        <path d="M1 1l5 4-5 4" fill="none" stroke="var(--field)" stroke-width="1.6" />
+      </marker>
+    </defs>
+  </svg>
+  <div class="diagram" style={`--arrow: url(#${marker})`}><slot /></div>
+  <ol>
+    {steps.map(({ title, text }, i) => (
+      <li data-current={i === 0 ? '' : undefined}>
+        <strong>{title}</strong>
+        <p>{text}</p>
+      </li>
+    ))}
+  </ol>
+  {steps.length > 1 && (
+    <div class="controls needs-js">
+      <span class="pixel"><span>1</span> / {steps.length}</span>
+      <div class="track" aria-hidden="true" style={`--total: ${steps.length}`}></div>
+      {['Previous step', 'Next step'].map((name, i) => (
+        <button type="button" aria-label={name} aria-disabled={i === 0}>
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path d="M2 9h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          </svg>
+        </button>
+      ))}
+      <span class="sr" aria-live="polite" aria-atomic="true"></span>
+    </div>
+  )}
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.steps').forEach((card) => {
+    const items = card.querySelectorAll('li');
+    const parts = card.querySelectorAll<SVGElement>('[data-on]');
+    const [prev, next] = card.querySelectorAll('button');
+    if (!prev || !next) return;
+    const count = card.querySelector('.pixel span')!;
+    const status = card.querySelector('[aria-live]')!;
+    let current = 1;
+
+    const show = (step: number) => {
+      if (step < 1 || step > items.length) return;
+      current = step;
+      prev.ariaDisabled = String(step === 1);
+      next.ariaDisabled = String(step === items.length);
+      count.textContent = String(step);
+      card.style.setProperty('--step', String(step));
+      items.forEach((item, i) => item.toggleAttribute('data-current', i + 1 === step));
+      parts.forEach((part) => {
+        const lit = part.dataset['on']!.split(/\s+/).some((n) =>
+          n.endsWith('-') ? step >= Number(n.slice(0, -1)) : step === Number(n),
+        );
+        part.dataset['lit'] = String(lit);
+      });
+      const item = items[step - 1]!;
+      status.textContent = `Step ${step} of ${items.length}. ${item.firstElementChild?.textContent}. ${item.lastElementChild?.textContent}`;
+    };
+
+    prev.onclick = () => show(current - 1);
+    next.onclick = () => show(current + 1);
+    card.onkeydown = (event) => {
+      if (event.target !== prev && event.target !== next) return;
+      switch (event.key) {
+        case 'ArrowLeft': show(current - 1); break;
+        case 'ArrowRight': show(current + 1); break;
+        case 'Home': show(1); break;
+        case 'End': show(items.length); break;
+        default: return;
+      }
+      event.preventDefault();
+    };
+  });
+</script>
+
+<style>
+  .steps {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .diagram {
+    --edge: var(--field);
+    --tile: var(--page);
+    overflow-x: auto;
+    padding-block: 16px;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid var(--line);
+    background: radial-gradient(var(--line) 1px, transparent 1px) center / 16px 16px var(--under);
+    color: var(--soft);
+    scrollbar-width: thin;
+    outline-offset: -3px;
+  }
+
+  .diagram > :global(svg) {
+    min-width: 352px;
+    height: auto;
+    margin-inline: auto;
+  }
+
+  @supports (stroke: context-stroke) {
+    marker path {
+      stroke: context-stroke;
+    }
+  }
+
+  :global(html:not(.js)) .diagram :global([data-on]),
+  .diagram :global(:is([data-on~='1'], [data-on~='1-']):not([data-lit])),
+  .diagram :global([data-lit='true']) {
+    --edge: var(--accent);
+    --tile: var(--code-mark);
+    color: var(--bright);
+  }
+
+  .diagram :global(.box),
+  .diagram :global(.line) {
+    stroke: var(--edge);
+    stroke-width: 1.5;
+    transition: stroke 0.2s, fill 0.2s;
+  }
+
+  .diagram :global(.box) {
+    rx: 10px;
+    fill: var(--tile);
+  }
+
+  .diagram :global(.line) {
+    fill: none;
+    marker-end: var(--arrow);
+  }
+
+  .diagram :global(:is(.label, .note)) {
+    fill: currentColor;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    font: 560 16px var(--sans);
+    transition: fill 0.2s;
+  }
+
+  .diagram :global(.note) {
+    font: 400 15px var(--pixel);
+    letter-spacing: -0.5px;
+  }
+
+  .steps ol {
+    padding: 18px 20px;
+    gap: 16px;
+  }
+
+  .steps strong {
+    font-size: 16px;
+    font-weight: 560;
+    color: var(--text);
+  }
+
+  .steps li p {
+    margin-top: 4px;
+  }
+
+  :global(html.js) .steps ol {
+    display: grid;
+  }
+
+  :global(html.js) .steps li {
+    grid-area: 1 / 1;
+    padding: 0;
+    transition: opacity 0.18s, visibility 0.18s;
+  }
+
+  :global(html.js) .steps li::before {
+    content: none;
+  }
+
+  :global(html.js) .steps li:not([data-current]) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0 16px 16px 20px;
+  }
+
+  .pixel {
+    color: var(--soft);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .pixel span {
+    color: var(--bright);
+  }
+
+  .track {
+    flex: 1;
+    margin-inline: 6px 10px;
+    height: 2px;
+    background: var(--line);
+  }
+
+  .track::before {
+    content: '';
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left;
+    scale: calc(var(--step, 1) / var(--total)) 1;
+    transition: scale 0.35s var(--ease);
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  button:first-of-type svg {
+    rotate: 180deg;
+  }
+
+  button[aria-disabled='true'] {
+    color: var(--field);
+    cursor: default;
+  }
+
+  button:not([aria-disabled='true']):hover {
+    background: var(--hover);
+  }
+</style>

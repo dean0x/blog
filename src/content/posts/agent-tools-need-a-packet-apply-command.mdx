@@ -1,0 +1,92 @@
+---
+title: "If you build for agents, you need a packet apply command"
+date: 2026-12-23
+written: 2026-12-23
+theme: prompts-as-code
+related: [agent-software-must-be-malleable, ai-code-review-bottleneck]
+description: "A user changed your prompt, and you changed it too. How to merge the two, what to do when the same line changed twice, and who gets the last word."
+kind: essay
+tags: [ai-agents, product, git, upgrades]
+draft: false
+---
+
+I ship text. A skill, a role, a rule: a Markdown file that tells an agent how to work. The user, or the user's agent, edits that file so it fits how they work. Then I release a new version of the same file. Whose text wins?
+
+Until December 22, the upgrade in one of my own tools gave the user two choices: keep your text, or take mine. Either way, one of the two changes didn't make it into the file.
+
+If you build for agents, you need a packet apply command. You haven't heard of it, so here's how it works, from the easy case to the hard one.
+
+## Git can already merge three texts
+
+A three-way merge needs three texts: the one you started from, yours, and mine. If you keep a copy of what you shipped, you have all three.
+
+Here it is on a real file. devflow is my workflow kit for Claude Code, and its testing skill changed a lot between 3.10.0 and 3.31.2: 39 lines added, 57 removed, in a file of 137 lines. Now play the user, and add one sentence to the old version:
+
+```diff title="testing/SKILL.md, the user's copy of 3.10.0"
+ ## Test Doubles Taxonomy [1][9]
+ 
++Our database tests run against a real Postgres, never a mock.
++
+ | Type | When to Use | Example |
+```
+
+```console
+$ git merge-file -p yours.md shipped-3.10.0.md shipped-3.31.2.md > merged.md
+$ echo $?
+0
+$ diff shipped-3.31.2.md merged.md
+36a37,38
+> Our database tests run against a real Postgres, never a mock.
+> 
+```
+
+No conflict. The result is my new file plus their sentence, and no model was involved. So the command starts with a copy: keep each text you write to a user's machine. Without it there's no merge, only a guess.
+
+## The same line, twice
+
+Now make it harder, and change a line that the release changed too:
+
+```console title="Exit code 1"
+$ git merge-file -p --diff3 -L yours -L 3.10.0 -L 3.31.2 yours.md shipped-3.10.0.md shipped-3.31.2.md
+[... the lines above the conflict ...]
+<<<<<<< yours
+"Mock roles, not objects" — mock interfaces you own, never third-party internals [3][9]. Never mock the database.
+
+---
+||||||| 3.10.0
+"Mock roles, not objects" — mock interfaces you own, never third-party internals [3][9].
+
+---
+=======
+"Mock roles, not objects" — mock interfaces you own, never third-party internals.
+>>>>>>> 3.31.2
+```
+
+A reader sees the answer: take my shorter line, add their last sentence. Git can't, because it compares lines and doesn't read them.
+
+In code, markers in a file break the build, and somebody fixes them. Here there's no build. An agent loads this file and reads `<<<<<<< yours` as part of its instructions. So the markers never go into the live file.
+
+An agent can read. So give it the two versions of the sentence and the one they came from, and ask for one that says both.
+
+## The packet
+
+So on a conflict, the upgrade leaves the user's text alone and writes a packet to a separate folder. The packet is everything someone needs to write the merge, and nothing else:
+
+1. the text I shipped before
+2. the text I ship now
+3. the user's text
+4. the diff
+
+The user's agent reads the packet and writes a draft. The draft isn't live. It's a file in a folder.
+
+Then a person runs the apply command. It checks that nothing moved since the packet was made. It shows the full change. It marks each line that's in neither my text nor the user's, because that's a line the agent wrote. It can be the merge you wanted, or a sentence it made up. And it writes only after a yes.
+
+That mark is there because a merge can fail in two ways. A merge can be wrong by losing a line, and the diff shows that. It can also be wrong by adding one, and in a file full of instructions a new sentence looks like all the others.
+
+An agent that's allowed to edit the live file can still skip all of this. The review only works if the packet is the way in.
+
+## Start with the copies
+
+I shipped this on December 22, in the tool with the two choices. The part that can't wait is the copy of each shipped text. For a file that was installed before I kept copies, there's nothing to compare with. The user keeps their text and gets a packet without the first part.
+
+devflow doesn't have the command, so an upgrade [leaves your own copy of a skill as it is](/posts/agent-software-must-be-malleable/). But every release is a tag in its repo, and you can do the merge by hand. If you took your copy with 3.10.0, `git show v3.10.0:src/assets/skills/testing/SKILL.md` in a clone of [devflow](https://github.com/dean0x/devflow) prints the text that you started from. Run it again with the tag of the new release, and you have all three files for `git merge-file`.

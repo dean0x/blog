@@ -1,0 +1,124 @@
+---
+title: "A formatter for prompts that won't save if the compiled prompt would change"
+date: 2026-09-02
+written: 2026-12-23
+theme: prompts-as-code
+related: [prompt-linting, mds-message-blocks-compile-to-chat-json]
+description: "mds fmt cleans up a prompt template, compiles it before and after, and saves it only if the finished prompt is the same. What it changes, and a check for CI."
+kind: feature
+project: mds
+version: "0.4.0"
+tags: [mdscript, prompts, formatter]
+draft: false
+---
+
+Two spaces at the end of a line are a line break in Markdown. A formatter that trims every line removes that break, and if the file is a prompt, the model now gets a different text.
+
+In JavaScript, an extra space between two words of code means nothing. In a prompt template, nearly all of the whitespace ends up in the output.
+
+[mdscript](https://github.com/dean0x/markdown-script) is my compiler for such templates, and `mds fmt` is its formatter. It compiles the file before and after its changes. If the two prompts aren't the same, byte for byte, it doesn't save. So for a template that compiles on its own, you don't have to read the finished prompt again.
+
+## Before and after, with the line ends showing
+
+This template was saved with Windows line ends. `cat -e` prints those as `^M$`, and a normal line end as `$`:
+
+```console title="mds 0.11.0"
+$ cat -e prompt.mds
+---^M$
+strict: true^M$
+---^M$
+Review the diff.  ^M$
+One finding per line.^M$
+^M$
+^M$
+@if strict:   ^M$
+Block the merge on a failed check.^M$
+@end ^M$
+^M$
+^M$
+$ mds build prompt.mds -o before.md
+Compiled to before.md
+$ mds fmt prompt.mds
+Formatted: prompt.mds
+$ cat -e prompt.mds
+---$
+strict: true$
+---$
+Review the diff.  $
+One finding per line.$
+$
+$
+@if strict:$
+Block the merge on a failed check.$
+@end$
+$ mds build prompt.mds -o after.md
+Compiled to after.md
+$ cmp before.md after.md && echo same
+same
+```
+
+Three things changed. The carriage returns are gone, the spaces after `@if strict:` and `@end` are gone, and the file ends with one line end.
+
+The two spaces after "Review the diff." are still there. So are both blank lines in the middle.
+
+It only removes what the compiler throws away as well. `mds build` drops carriage returns from Markdown output and cuts the end of the text to one line end. Directive lines never reach the output, so the spaces behind them don't either. Comment lines, which start with `@#`, work the same way.
+
+## Compile, compare, write
+
+Rules like these can have a bug, so `mds fmt` doesn't trust them. Before it writes, it compiles the old text and the new text and compares the two results. If they differ, it stops with an error, `mds::formatter_invariant`, and the file stays as it was. That error means the formatter is wrong. There's nothing in your template to fix.
+
+The refusal you're more likely to see is this one, for a template with a mistake in it:
+
+```console
+$ mds fmt broken.mds
+mds::syntax
+
+  × syntax error: unclosed @if block (missing @end)
+   ╭─[broken.mds:1:1]
+ 1 │ @if strict:   
+   · ─┬─
+   ·  ╰── syntax error occurred here
+ 2 │ Block the merge on a failed check.
+   ╰────
+```
+
+The spaces after `@if strict:` are still in the file after that. A template that doesn't parse isn't touched at all.
+
+## When a value is missing or off
+
+Many templates need a value that only exists at build time, such as `{{code}}` from `--set`. `mds fmt` has no `--set`, so it can't compile those. It falls back to a comparison of the parts: the same directives, the same variables and the same text in the same order, apart from the whitespace that it's allowed to remove.
+
+The full check uses the values in the front matter. If `strict` is false there, the text under `@if strict:` is in neither result, so a change in it wouldn't show. Set it to `true` while you format, and that text is compared too.
+
+## Windows files with chat messages
+
+`@message` blocks compile to [JSON chat messages](/posts/mds-message-blocks-compile-to-chat-json/), and the compiler doesn't drop carriage returns in those. So `mds fmt` leaves them in, and only cleans the directive and comment lines:
+
+```console title="A Windows file after mds fmt"
+$ cat -e chat.mds
+@message user:$
+Hi.^M$
+Review this diff.^M$
+@end$
+$ mds build chat.mds -o -
+[
+  {
+    "role": "user",
+    "content": "Hi.\r\nReview this diff."
+  }
+]
+```
+
+The message is the same as before, `\r` included. Bodies of `@define` functions are left alone in the same way. If you want the `\r` out of the prompt, convert the line ends of the file with another tool first. That does change the prompt, and this time you want it to.
+
+## Look, write, check in CI
+
+`cargo install mds-cli` gives you `mds`, and the formatter is part of it. Look at the diff, write the file, and check the folder in CI:
+
+```console
+$ mds fmt --diff prompt.mds
+$ mds fmt prompt.mds
+$ mds fmt --check .
+```
+
+The first and the last never write. `--check` exits with 1 if a file would change, which is the one for CI. With a folder, `mds fmt` also takes the shared parts, the files that start with `_`. It looks at the file again before it writes, and leaves it alone if somebody edited it in the meantime.

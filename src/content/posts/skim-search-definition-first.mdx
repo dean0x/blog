@@ -1,0 +1,103 @@
+---
+title: "Search for a name and get the definition first"
+date: 2026-11-13
+written: 2026-12-24
+theme: context
+related: [skim-symbol-read-one-declaration, claude-code-grep-vs-lsp, claude-code-large-codebase]
+description: "skim search sorts what it finds: the definition, then the calls with the function around them, then a count of the rest. An agent sees at once what to read next."
+kind: feature
+project: skim
+version: "3.0.0"
+tags: [skim, code-search, coding-agents]
+draft: false
+---
+
+`rg -n validate_import_path` finds 24 lines in the repo of [mdscript](https://github.com/dean0x/markdown-script). The definition was somewhere in the middle, between a comment and an import. Nothing in the list marks it, and nothing says where the function ends.
+
+The same name with `skim search`:
+
+```console title="skim 3.13.0, mdscript at 25cbc5f8, December 2026"
+$ skim search validate_import_path
+def crates/mds-core/src/resolver/import_paths.rs:102-116: pub(super) fn validate_import_path(path: &str) -> Result<(), MdsError> {
+calls: 9 lines in 4 files
+crates/mds-core/src/resolver/imports.rs:24: [resolve_import_from] validate_import_path(relative)?;
+crates/mds-core/src/resolver/extends.rs:329: [resolve_extends_components] validate_import_path(&ext.path)
+crates/mds-core/src/resolver/extends.rs:654: [resolve_intermediate_base] validate_import_path(&ext.path)
+crates/mds-core/src/resolver/process.rs:365: [check_module] validate_import_path(path)?;
+crates/mds-core/src/resolver_tests.rs:5246: [validate_import_path_requires_relative_nul_free_form] let err = validate_import_path(bad).unwrap_err();
+crates/mds-core/src/resolver_tests.rs:5256: [validate_import_path_requires_relative_nul_free_form] let err = validate_import_path("./a\0b.mds").unwrap_err();
+crates/mds-core/src/resolver_tests.rs:5263: [validate_import_path_requires_relative_nul_free_form] assert!(validate_import_path(ok).is_ok(), "{ok:?} must be accepted");
+crates/mds-core/src/resolver_tests.rs:5280: [validate_import_path_refuses_every_forbidden_char] let err = validate_import_path(&path).unwrap_err();
+crates/mds-core/src/resolver_tests.rs:5312: [validate_import_path_refuses_every_forbidden_char] let msg = validate_import_path(&hostile_bare).unwrap_err().to_string();
+other: 4 import, 5 comment, 4 text, 3 partial lines (--all lists them)
+total: 26 lines in 9 files, all listed or counted; 763 files searched, 0 left out
+```
+
+The first line has the file and where the function starts and ends, so the next step can be a read of 15 lines. The name in brackets is the function that the call is in. Imports, comments, plain text and longer names that contain this one are counted, and `--all` prints them.
+
+[skim](https://github.com/dean0x/skim) is a command-line code reader for coding agents. Its search keeps no index. Each query looks through the files as they are on disk, also the edits you haven't committed.
+
+The answer is also shorter, about half the size of the one from `rg`. The more often a name comes up outside of calls, the more there is to count and not print. These are three more names from the same repo, in bytes:
+
+| Name | `skim search` | `rg -n` |
+| --- | ---: | ---: |
+| `load_vars_file` | 1,937 | 9,932 |
+| `write_output` | 1,398 | 2,482 |
+| `isMdsExtension` | 1,086 | 2,395 |
+
+In the first row, part of the difference is longer names that contain this one. `rg -w` leaves them out and gets to 5,208.
+
+For a rare name, or one where nearly every line is a call, there's nothing to leave out, and the list from `rg` is the shorter one. That was so for 5 of 22 names from this repo.
+
+## Two with the same name
+
+```console title="skim 3.13.0"
+$ skim search check_if_block
+def crates/mds-core/src/lint/rules/empty_block.rs:155-251: fn check_if_block(
+def crates/mds-core/src/lint/rules/unreachable_branch.rs:99-109: fn check_if_block(
+note: 2 definitions of check_if_block; call lines assigned to the one definition in their file: 2; call lines not split by definition: 0
+calls: 2 lines in 2 files
+crates/mds-core/src/lint/rules/empty_block.rs:69: [check_nodes] (def 155) check_if_block(b, filename, severity, builder);
+crates/mds-core/src/lint/rules/unreachable_branch.rs:75: [check_nodes] (def 99) check_if_block(b, filename, severity, builder);
+other: 5 comment, 4 text lines (--all lists them)
+total: 13 lines in 5 files, all listed or counted; 763 files searched, 0 left out
+```
+
+With a plain list, an agent could read the wrong one of the two and not notice. `(def 155)` says which definition a call belongs to. skim gives this mark in Rust, TypeScript, JavaScript, Python and Go, when the definition and the call are in the same file. It reads the syntax and knows no types, so where it can't tell, it lists all the definitions and says that the calls aren't split.
+
+## When you don't know the name
+
+Put a few words in quotes, and skim lists the files that have all of them. If fewer than three do, files with only some of the words follow.
+
+```console title="skim 3.13.0, the first lines"
+$ skim search "lock manifest" --limit 2
+files: 45 hold all 2 words; 2 listed
+crates/mds-cli/src/build/lock.rs  lock=15 manifest=56
+crates/mds-cli/src/build/lock.rs:1: [top] //! Read a lock manifest without following any path from its records.
+crates/mds-cli/src/build/lock.rs:20: [top] #[must_use = "a locked build must stop when the manifest cannot be read"]
+```
+
+Source files come before tests, tests before docs, and a file with one of the words in its name goes up. After that it's the number of matching lines.
+
+Pick words that are in the code, because skim compares text and not meaning. `"lock file changes"` doesn't find `lock.rs`: the file says "differ", and never "changes". Add `-w` for whole words, or "lock" also matches "clock".
+
+## Next to rg
+
+`-i`, `-w`, `-g` and `-t` do what they do in `rg`. The pattern is plain text, and `-E` turns it into a regex. Stay with `rg` for a list of exact lines or files, for several paths, or for anything with `-A`, `-B`, `-v` or a match over two lines.
+
+Four things work in another way than you may expect:
+
+- From a subfolder, skim still searches the whole repo, unless you give it `--root`.
+- It also searches hidden files if git tracks them. That's why it counts 26 lines at the top, and `rg` 24. If a `.env` was committed, its lines can be in the result. `-g '!.env'` leaves it out.
+- C and C++ functions are listed as plain references, and Lua and Elixir lines as text, without a definition on top.
+- In a very large file, such as one with 13,000 lines in this repo, skim doesn't label anything. You get all its lines with their numbers, as `rg` would print them.
+
+## Two steps in one
+
+```console
+$ npm install -g rskim
+$ skim search parseConfig
+$ skim search parseConfig --def
+```
+
+With `--def`, the answer has [the lines of the function](/posts/skim-symbol-read-one-declaration/) in it, if there's only one definition. For [who calls the callers](/posts/claude-code-grep-vs-lsp/), there's `skim graph`.

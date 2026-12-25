@@ -1,0 +1,83 @@
+---
+title: "The dark factory in AI software development: one decision, from a person to a rule"
+date: 2026-12-23
+written: 2026-12-23
+theme: agents-together
+related: [ai-code-review-bottleneck, multi-agent-orchestration-claude-code, ai-kills-research-in-2027]
+seoTitle: "Dark factory AI software development: one decision"
+description: "A reviewer says that something is wrong. Fix it now, later, or never? How that one decision moved from a person to a written rule, and which ones a person still takes."
+kind: essay
+tags: [ai-agents, automation, devflow, code-review]
+draft: false
+---
+
+In AI software development, a dark factory is a setup where agents write the code, test it and review it, and no person has to be there while it runs. The name comes from plants with nobody on the floor, so the lights can stay off. Agents can do that work already. What keeps a person there is that the agents stop and ask.
+
+So the way there goes through the decisions, one at a time. This is one of them.
+
+In November 2025, devflow asked you what to do with the comments on a pull request. Implement, defer, or reply? It asked again when a comment was unclear, and when two reviewers disagreed, and once more before the commit.
+
+Today the same kind of question gets an answer without a person. I picked it because I think this is the next big topic for anyone who runs agents: how do you hand over decisions, step by step, until the whole thing runs on its own?
+
+## The same decision, three times
+
+[devflow](https://github.com/dean0x/devflow) is my set of commands and agents for Claude Code. The decision: a reviewer says that something is wrong. Fix it now, fix it later, or ignore it?
+
+**0.6.0, November 2025: ask.** The command was called `/resolve-comments`. It fetched the comments, and a person picked the ones to address.
+
+**1.0.0, February 2026: a rough rule.** That command was gone. `/devflow:resolve` took the findings of devflow's own review, threw out the false ones, fixed the ones with a low risk and sent the rest to a list of technical debt. It asked no one. When an agent wasn't sure, the finding went on the list.
+
+**2.0.0, August 2026: a written order.** One agent, Triage, now does nothing but decide. It never edits code. It goes through a fixed list for every finding, and the first match wins. Shortened, the list of today looks like this:
+
+| Verdict | When | What it has to show |
+| --- | --- | --- |
+| Fix now, or give it to a person | it's a security finding | nothing else is allowed, unless hard evidence shows it doesn't exist |
+| False positive | the reviewer is wrong | a search result, or the file and line that proves it |
+| By design | the code is meant to be like this | a comment or a document that says so |
+| Fix now | the file is part of this change, or the fix is isolated | |
+| Fix separately | it's real, but too wide for this change | |
+| Technical debt | it needs a complete redesign | "touches many files" doesn't count as a reason |
+
+At the default level, a second list then moves the less severe findings from "fix now" to "fix separately". Security findings never move.
+
+## Four things that made it possible
+
+Put the three versions next to each other, and there are four differences that aren't about the model.
+
+**The answers are a closed list.** The first version could end in a conversation. The last one can only end in one of a few words, and every finding must get exactly one.
+
+**The order is written down.** When two rules fit, the list says which one wins. Without that, two agents can read the same finding and both be right with different verdicts.
+
+**An easy way out costs evidence.** "False positive" is the verdict that saves the most work. So it's the one that needs proof: no search result, no verdict.
+
+**There's a door to a person.** An unclear security finding isn't dismissed. It's marked `ESCALATED`, and it lands in its own section of the report.
+
+## Save each decision
+
+That's one decision, and it took three versions of a tool to move it. There are a lot more of them.
+
+What I want is a setup that saves each decision I take. Over time that becomes a profile: what I said yes to, what I refused, and why. The more the profile holds, and the more it gets tuned, the more the setup can decide without asking, and the more smoothly the tasks go.
+
+It has to be the owner's profile, though. How I set priorities comes from how I work, and for someone else it might be completely irrelevant. The tool should bring the place for the decisions. The content is yours.
+
+The same goes for the merge and the release. Who may do them, the owner or an agent that the owner trusts with it, should be a setting that you choose when you set the thing up.
+
+## Where devflow still stops
+
+Most of the questions are at the start. `/devflow:plan` has three gates: you confirm what you want, you agree on the scope and the gaps, and you approve the final plan.
+
+After the plan, they mostly end. `/devflow:implement` writes the code, checks it, opens the pull request and waits for CI. It comes back to you when the tests keep failing, when the result doesn't match the request and can't be repaired, or when your team requires a ticket or a test plan and there isn't one. `/devflow:code-review` and `/devflow:resolve` have no question at all.
+
+Two more things wait for a person. None of these commands merges the pull request, and `/devflow:release` asks before it executes.
+
+So the line runs roughly between what to build and how to build it. The how has moved to rules. The what is still three questions, and there's no table for them.
+
+## Read what the rule decided
+
+A rule can decide wrong a hundred times before anyone looks, where a person makes one bad call at a time. Triage can also be wrong with a perfect citation. A comment that says "this is on purpose" is enough evidence for "by design", and the comment can be old.
+
+What you get in return is a report with every verdict in it, and the reason for each finding that wasn't fixed. So you can check the decisions after the fact. A person still has to read that report, but once per review and not once per finding.
+
+## Move one of your own
+
+Take a question that your agents ask you again and again. Write down the few answers it can have and which one wins when two fit. Say what proof the easy answer needs, and which cases still come to you. Then let an agent decide with that list, and read what it decided.

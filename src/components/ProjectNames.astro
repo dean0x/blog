@@ -1,0 +1,12 @@
+---
+/** The names of all projects in one sentence, each with a link to its page. */
+import { isEarly, PROJECTS, projects } from '@/lib/projects';
+import { path, projectPath } from '@/lib/urls';
+
+const parts = new Intl.ListFormat('en-GB').formatToParts(PROJECTS);
+---
+
+{parts.map(({ type, value }) => {
+  const key = type === 'element' && PROJECTS.find((project) => project === value);
+  return key ? <><a href={path(projectPath(key))}>{projects[key].name}</a>{isEarly(key) && ' (early)'}</> : value;
+})}

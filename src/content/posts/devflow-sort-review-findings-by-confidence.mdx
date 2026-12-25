@@ -1,0 +1,64 @@
+---
+title: "Sort review findings by how sure the reviewer is"
+date: 2026-03-13
+written: 2026-12-23
+theme: review-and-quality
+related: [ai-code-review-false-positives, ai-code-review-bottleneck, multi-agent-orchestration-claude-code]
+description: "Each finding in a devflow code review has a confidence score. What happens at 59, 60, 79 and 80%, and what 237 reviews say about how well the number sorts."
+kind: feature
+project: devflow
+version: "1.5.0"
+tags: [devflow, claude-code, code-review]
+draft: false
+---
+
+When a devflow reviewer is 59% sure of a finding, you never hear about it. At 60% you get a short suggestion. At 80% it can change the verdict on your pull request.
+
+[devflow](https://github.com/dean0x/devflow) is my set of commands and agents for Claude Code, and `/devflow:code-review` is the one that sends several reviewer agents over a branch, each with its own topic. Eight reviewers can write a lot, and a real bug is easy to miss between remarks about style. So every finding has a confidence from 0 to 100%, and the number decides how loud it gets.
+
+The number does sort. In 237 of our reviews, 45% of the findings with a score in the sixties ended in a fix. From 85% up, it was 89%. The agent that decides about the fix sees the score, though, so part of that can be the score itself.
+
+## The model grades itself
+
+The reviewer is told to "assess how certain you are that each finding is a real issue (not a false positive)", and it gets a scale:
+
+```text title="From the reviewer prompt (the row for 90-100% is cut)"
+| Range | Label | Meaning |
+|-------|-------|---------|
+  ...
+| 80-89% | High | Very likely an issue, but minor chance of false positive |
+| 60-79% | Medium | Plausible issue, but depends on context you may not fully see |
+| < 60% | Low | Possible concern, but likely a matter of style or interpretation |
+```
+
+So read 85% as "very likely an issue", the row that the model picked, and not as 85 out of 100.
+
+You can put the same scale into a review prompt of your own. The useful part is the middle row: it gives the reviewer a place for "I can't see enough to be sure", so it doesn't have to choose between an alarm and silence.
+
+## 79 and 80 are far apart
+
+| Score | Where the finding goes |
+| --- | --- |
+| 80 to 100% | into the main sections of the report, after a second check |
+| 60 to 79% | into the suggestions, at most three per reviewer |
+| below 60% | nowhere, the reviewer drops it |
+
+In the second check, the same reviewer looks if the code already handles the problem. LOW findings skip it.
+
+The verdict counts blocking findings, the ones in lines you changed, and suggestions aren't part of that. If the only finding is a HIGH one at 80%, the verdict is `CHANGES REQUESTED`. At 79% the same finding is a suggestion, under a verdict that says `APPROVED`.
+
+## For the fixes, the score doesn't count
+
+`/devflow:resolve`, the command that fixes the findings, gets the suggestions as well. An agent called Triage gives each finding a verdict first. It sees the score, but none of its rules use it. To call a finding a false positive it has to cite evidence, at 62% as much as at 95%. What gets fixed depends on severity: with the default settings, a valid suggestion marked HIGH in a file of your branch gets fixed, and one marked LOW is put off, unless it's about security.
+
+## A stricter limit wouldn't help much
+
+If 80 is good, is 90 better? Not by a lot. Findings at 80 to 84% got fixed 85% of the time, and those at 90% or more 89%. With the limit at 90, about 1,100 findings that got fixed would've been lost, to be rid of 27 that were false or by design. [The post on false positives](/posts/ai-code-review-false-positives/) has the full table, and a prompt that sorts the findings of any reviewer.
+
+The suggestions are worth a look for the same reason: almost half of the ones in the sixties got fixed.
+
+## Read the suggestions too
+
+Install devflow with `npx devflow-kit init`, and type `/devflow:code-review` in a new session. Use the long name, because Claude Code has a `/code-review` of its own.
+
+After the run, open the reports of the single reviewers in `.devflow/docs/reviews/`, not only `review-summary.md`. The summary shows at most five suggestions from all reviewers together. If a reviewer had more than its three, a line like `Not listed: 4` under them gives the number of the others, so you know that there was more.

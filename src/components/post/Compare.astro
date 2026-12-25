@@ -1,0 +1,107 @@
+---
+/** <Compare best="2" caption="What each mode keeps"> around a Markdown table. Count columns from one. */
+interface Props {
+  best: string | number;
+  caption: string;
+}
+
+const { best, caption } = Astro.props;
+const signs = new Map([
+  ['yes', 'M3 9l4 4 8-9'],
+  ['no', 'M4 4l10 10M14 4L4 14'],
+  ['partly', 'M9 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14M9 2a7 7 0 0 1 0 14Z'],
+]);
+
+// Keep the scroll region, formatting and escaped text from Markdown. Only plain answers get signs.
+const table = await Astro.slots.render('default');
+const rows = table.replace(/<tr>([\s\S]*?)<\/tr>/g, (row) => {
+  let column = 0;
+  return row.replace(/<(th|td)([^>]*)>([\s\S]*?)<\/\1>/g, (_, tag: string, attrs: string, text: string) => {
+    const selected = ++column === Number(best);
+    const header = tag === 'th';
+    const word = text.trim().toLowerCase();
+    const path = !header && signs.get(word);
+    const sign = path && `<svg class="${word}" aria-hidden="true" viewBox="0 0 18 18" width="18" height="18"><title>${word}</title><path d="${path}"/></svg><span class="sr">${word}</span>`;
+    const label = header && selected ? '<span class="sr"> (recommended)</span>' : '';
+    return `<${tag}${attrs}${selected ? ' data-best' : ''}>${sign || text}${label}</${tag}>`;
+  });
+});
+---
+
+<figure class="compare">
+  <Fragment set:html={rows} />
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<style>
+  /* Keep the absolute screen reader text inside the horizontal scroll region. */
+  .compare :global(.table) {
+    position: relative;
+  }
+
+  .compare :global(table) {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .compare :global(:is(th, td)) {
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .compare :global(td) {
+    border-top: 1px solid var(--line);
+  }
+
+  .compare :global(:is(th, td):first-child) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 32%;
+    min-width: min(10rem, 42vw);
+    max-width: 42vw;
+    background: var(--card);
+    border-right: 1px solid var(--line);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .compare :global(:is(th, td)[data-best]) {
+    background: var(--chip);
+    color: var(--bright);
+  }
+
+  .compare :global(th[data-best]) {
+    box-shadow: inset 0 2px var(--accent);
+  }
+
+  .compare :global(svg) {
+    margin-inline: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .compare :global(.yes) {
+    color: var(--success);
+  }
+
+  .compare :global(.no) {
+    color: var(--danger);
+  }
+
+  .compare :global(.partly) {
+    color: var(--warning);
+    fill: currentColor;
+    fill-rule: evenodd;
+  }
+
+  @media (max-width: 640px) {
+    .compare :global(:is(th, td):first-child) {
+      min-width: 0;
+    }
+  }
+</style>

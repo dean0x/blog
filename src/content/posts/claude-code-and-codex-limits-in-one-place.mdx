@@ -1,0 +1,99 @@
+---
+title: "Claude Code and Codex limits in one place, and whether each week will last"
+date: 2026-11-20
+written: 2026-12-24
+theme: limits-and-cost
+related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-and-codex-together, reduce-claude-code-token-usage]
+checkAgain: 2027-02-24
+seoTitle: "Claude Code and Codex usage limits in one place"
+description: "The five-hour and weekly limits of Claude Code and Codex in one small table, with a forecast that tells you if each week will last. It all runs on your machine."
+kind: feature
+project: tokenmeter
+version: "0.1.0"
+tags: [tokenmeter, claude-code, codex, limits]
+draft: false
+---
+
+Will your week last? Take the percentage that you've used, divide it by the hours since the week began, and multiply by 168. With 62% after three days that's 145%, so at this speed the limit comes about two days before the reset.
+
+You can do that by hand, with `/usage` in Claude Code and `/status` in Codex. With two subscriptions it's two programs, two weeks that start on different days, and a five-hour limit on top. [tokenmeter](https://github.com/dean0x/tokenmeter), my command line tool for the logs of both, does it from one place:
+
+```console title="tokenmeter 0.14.0, my own limits"
+$ tokenmeter status | jq -r -f limits.jq | column -t
+name    5h  at_reset  week  at_reset  runs_out_in
+claude  -   -         80%   211%      15h
+codex   -   -         80%   122%      27h
+```
+
+Read the first row like this: 80% of Claude's week is gone, and at this speed the rest lasts 15 hours. The reset is more than three days after that. Codex is at 80% too, and it runs out about 30 hours before its own reset. So it doesn't help to move work from one to the other: both weeks are too short. The two `5h` columns are empty because neither program reports a five-hour limit for my plans at the moment. If yours do, the percentages are there, and for Codex a forecast too.
+
+## The table is yours to make
+
+`tokenmeter status` prints JSON, so you can put the numbers wherever you look anyway. The table above comes from this filter for `jq`:
+
+```jq title="limits.jq"
+def pct: if . == null then "-" else "\(round)%" end;
+def left: if . == null then "-" else "\((. / 1000 - now) / 3600 | floor)h" end;
+["name", "5h", "at_reset", "week", "at_reset", "runs_out_in"],
+(.data.limits[] | select(.seven_day.pct) | [.id,
+  (.five_hour.pct | pct), (.forecast.five_hour.at_reset_pct | pct),
+  (.seven_day.pct | pct), (.forecast.seven_day.at_reset_pct | pct),
+  (.forecast.seven_day.runs_out_at | left)])
+| @tsv
+```
+
+For Claude alone there's also a ready status line, so the forecast is always on the screen:
+
+```text title="tokenmeter statusline, at the same time"
+Claude wk 80% | 211% by reset, runs out in 15h | today 53.5M, 5m ago
+```
+
+After the first `tokenmeter collect`, today's tokens follow at the end of the line.
+
+## Where the percentages come from
+
+It doesn't guess the percentages from tokens. Both programs already know them.
+
+Claude Code hands them to its status line command, as part of a JSON text. So tokenmeter has to be that command, or stand in front of the one you have. Without this, it knows nothing about your Claude limit.
+
+Codex writes them into its session logs, next to the token counts. `tokenmeter collect` picks them up there, and you don't have to connect anything. A plan that has no five-hour limit works too: the field is `null`, and the forecast for the week stays.
+
+Each percentage is as old as the last time you used that program on this machine, and the one from Codex waits for the next `collect` on top of that. An hour of work in the Claude app counts toward the same limit, and tokenmeter hears about it when Claude Code sends its next update. The field `at` has the time of the reading. When a reset has passed since then, you get no percentage at all, and the status line starts with `Claude wk ?`.
+
+If you have several sessions open, one that sits idle goes on reporting its old, lower percentage. So tokenmeter doesn't take a lower number at once. It counts when nothing has confirmed the higher one for 10 minutes, for example after a limit was reset early.
+
+`status` can also show Cursor, Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Cursor it uses the sign-in that's already on your machine (Cursor only on a Mac), and for Gemini it runs Google's `agy` program.
+
+The table has the limit for the whole plan. If your Claude plan also has a weekly limit for one model, look at that one in Claude Code. And use it with one Claude account per machine, because the readings don't say which account they belong to.
+
+## When to believe the forecast
+
+It's the formula from the top and nothing else: the latest percentage, and the guess that you go on like that. So it counts on you to work through every night and weekend.
+
+If you don't, it's off in a way that you can predict. With 14% on each of five working days, starting on Monday, you'd end the week at 70%. At the end of each of those days the forecast says 98%, and it only starts to fall on Saturday. So with a free weekend still ahead of you, the real number will be lower. With the weekend already behind you, it'll be higher.
+
+In the first five hours or so of a week there's no forecast at all. And if you want to know about one task and not the whole week, there's [an estimate for that](/posts/claude-code-weekly-limit-what-will-this-task-use/).
+
+## Connect it
+
+You need Node 22 or newer, and `jq` for the table.
+
+```bash
+npm install --global @dean0x/tokenmeter@0.14.0
+```
+
+If you don't have a status line yet, this goes into the settings of Claude Code:
+
+```json title="~/.claude/settings.json"
+{ "statusLine": { "type": "command", "command": "tokenmeter statusline" } }
+```
+
+If Claude Code can't find the command, write the full path. If you already have a status line, keep it and put `tokenmeter record` in front. It stores the limits and passes the text on unchanged:
+
+```bash
+{ tokenmeter record 2>/dev/null || cat; } | { your-status-line-command; }
+```
+
+After the next reply from Claude, run `tokenmeter collect` once, and then `tokenmeter status`. Before the first `collect`, `status` only gives you an error. The README suggests running `collect` every five minutes with cron.
+
+`collect`, `status` and the status line read files on your disk and make no network requests. `tokenmeter refresh` can lead to one, and so can `tokenmeter hud`, made for other status bars, because it starts a refresh in the background. By default that only runs the Codex CLI, which asks OpenAI for the current limits. `tokenmeter config app_server off` stops it.

@@ -1,0 +1,162 @@
+---
+/** <Files label="Source files"> around a nested list. Use - src/ and indent - **app.ts**: Entry point. */
+interface Props {
+  label: string;
+}
+
+// The Markdown renderer has already escaped the text. Keep its list and strong tags.
+const list = await Astro.slots.render('default');
+const tree = list.replace(/<li>([\s\S]*?)(<ul>|<\/li>)/g, (_, line: string, end: string) => {
+  const text = line.trim().replace(/^<p>(.*)<\/p>$/, '$1');
+  const note = /^(<strong>[^<]+<\/strong>|[^<]*?)(?::\s+| {2,}#\s+)(.+)$/.exec(text);
+  const name = note?.[1] ?? text;
+  const folder = end === '<ul>' || /\/(?:<\/strong>)?$/.test(name);
+  const row = `<span class="${folder ? 'folder' : 'file'}">${name}</span>` + (note ? `<span class="note">${note[2]}</span>` : '');
+  if (end === '<ul>') return `<li><details open><summary>${row}</summary><ul>`;
+  return `<li><div>${row}</div></li>`;
+}).replace(/<\/ul>\s*<\/li>/g, '</ul></details></li>');
+---
+
+<figure class="files">
+  <figcaption class="pixel">{Astro.props.label}</figcaption>
+  <Fragment set:html={tree} />
+</figure>
+
+<style>
+  .files {
+    container-type: inline-size;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font: 400 14px/1.5 var(--mono);
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .files .pixel {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: -0.2px;
+  }
+
+  .files :global(ul) {
+    gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .files > :global(ul) {
+    padding: 8px 12px;
+  }
+
+  .files :global(details > ul) {
+    margin-left: 10px;
+    padding-left: 11px;
+    border-left: 1px solid var(--line);
+  }
+
+  .files :global(li) {
+    padding: 0;
+  }
+
+  .files :global(li::before) {
+    content: none;
+  }
+
+  .files :global(:is(summary, li > div)) {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: center;
+    gap: 0 12px;
+    min-height: 36px;
+    padding: 6px 4px 6px 22px;
+    border-radius: 6px;
+  }
+
+  .files :global(summary) {
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .files :global(summary::-webkit-details-marker) {
+    display: none;
+  }
+
+  .files :global(summary:hover) {
+    background: var(--hover);
+  }
+
+  .files :global(summary::before) {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: 6px;
+    width: 7px;
+    height: 7px;
+    border: solid var(--quiet);
+    border-width: 0 1.5px 1.5px 0;
+    rotate: -45deg;
+    transition: rotate 0.3s var(--spring), scale 0.3s var(--spring);
+  }
+
+  .files :global([open] > summary::before) {
+    rotate: 45deg;
+  }
+
+  .files :global(summary:active::before) {
+    scale: 0.95;
+  }
+
+  .files :global(:is(.folder, .file)) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .files :global(.folder) {
+    color: var(--text);
+  }
+
+  .files :global(strong) {
+    color: var(--bright);
+    font-weight: 600;
+  }
+
+  .files :global(:is(.folder, .file)::before) {
+    content: '';
+    flex: none;
+    width: 16px;
+    height: 16px;
+    background: var(--quiet);
+    mask: var(--icon) center / contain no-repeat;
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M4 3.5A1.5 1.5 0 0 1 5.5 2H11l5 5v9.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 16.5Z M11 2v5h5'/%3E%3C/svg%3E");
+  }
+
+  .files :global(.folder::before) {
+    background: var(--accent);
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M2 5a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z M2 8h16'/%3E%3C/svg%3E");
+  }
+
+  .files :global(.file:has(strong)::before) {
+    background: var(--bright);
+  }
+
+  .files :global(.note) {
+    justify-self: end;
+    color: var(--quiet);
+    font-family: var(--sans);
+  }
+
+  @container (width < 480px) {
+    .files :global(:is(summary, li > div)) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .files :global(.note) {
+      padding-left: 25px;
+      justify-self: start;
+    }
+  }
+</style>

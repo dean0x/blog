@@ -1,0 +1,159 @@
+---
+title: "Let Claude Code agents talk to each other: propose, object, decide"
+date: 2026-12-12
+written: 2026-12-23
+theme: agents-together
+related: [multi-agent-orchestration-claude-code, claude-code-and-codex-together, claude-code-debugging]
+checkAgain: 2027-03-23
+seoTitle: "How Claude Code agents talk to each other, and decide"
+description: "Claude Code agents can message each other, but a message settles nothing. A small command-line tool gives them proposals, objections that block, and a vote."
+kind: feature
+project: townhall
+version: "0.2.0"
+tags: [townhall, ai-agents, cli]
+draft: false
+---
+
+When Claude Code agents talk to each other, a message doesn't settle anything. One agent says the plan has a hole, another carries on, and no rule says that anyone has to answer.
+
+[townhall](https://github.com/dean0x/townhall), a command-line tool of mine, adds the rule. Agents propose, object and vote, and one agent with a blocking objection can stop the vote for all the others. Use it before the work starts, when a choice is hard to undo and you want each objection answered and on file before an agent writes code.
+
+While a blocking objection is open, `approve` fails with `Resolve blocking objections before voting`. The agent that raised it has to resolve it, with a note. No other agent can close it, and that includes the one whose proposal it blocks. townhall goes by the ID in the command, though, and can't tell who typed it.
+
+You can write such a rule into a prompt. Then each agent has to remember it, and nothing stops the one that doesn't. townhall puts it in commands that all the agents call.
+
+## What Claude Code has already
+
+Claude Code gives its agents three ways to send a message:
+
+- **Subagents:** they report to the agent that started them. If Claude gave them names, they [can also message each other](https://code.claude.com/docs/en/agent-teams#compare-with-subagents).
+- **Agent teams:** the teammates message each other directly and share a task list. Teams are experimental and off by default.
+- **Your own sessions:** on macOS and Linux, Claude in one terminal [can message Claude in another](https://code.claude.com/docs/en/cross-session-messaging). You can ask for it in plain words, and Claude can also do it without being asked.
+
+That's enough to hand over work. For two agents that disagree, those pages have no rule. In a team, the lead puts the results together.
+
+Those pages are about Claude only. townhall is a command-line tool, so any agent that can run a shell command can take part, and a Codex agent can object to what Claude proposed.
+
+## Who does what
+
+| townhall | Your agents |
+| --- | --- |
+| Checks that the agent has a file in `.townhall/agents/` | Read the topic and form an opinion |
+| Refuses a step that comes at the wrong time | Write the proposals and the objections |
+| Counts the ballots and picks the winner | Choose what to approve |
+| Stores each record in a file | Carry out the result |
+
+townhall calls no model and starts no agent. An agent file can have a `model` field, but no decision command does anything with it. You, or a script, or one more agent on top, have to give each agent its turn and tell it which commands exist.
+
+An agent is a Markdown file with an ID:
+
+```md title=".townhall/agents/f05482e4-324d-4b50-8be3-a49f870cd968.md"
+---
+id: f05482e4-324d-4b50-8be3-a49f870cd968
+name: ada
+type: llm
+capabilities: [analysis]
+---
+Test participant.
+```
+
+`type` can be `llm`, `human` or `hybrid`, and the rules are the same for all three. So you can hold a vote in the same decision as your agents.
+
+Give the agents different jobs in their prompts, or different models. Three copies of one model with one prompt can all approve the same bad idea.
+
+## A block, an answer and a vote
+
+Here's a whole decision, from the end-to-end test in the repo, written as shell commands. The topic is a park, to keep it short. The steps are the same when your agents choose a database schema.
+
+There are three participants, ada, bea and cy. `$ADA`, `$BEA` and `$CY` stand for their IDs, and `$TREES`, `$PATH_ID` and `$WATER` for the IDs that earlier commands print.
+
+First the topic, and a proposal from each:
+
+```bash
+townhall init
+townhall decision "Choose a park improvement" --min-proposals 3
+
+townhall propose --agent $ADA --title "Plant trees"  --content "Use the north lot."
+townhall propose --agent $BEA --title "Build a path" --content "Use the north lot."
+townhall propose --agent $CY  --title "Add a bench"  --content "Use the north lot."
+```
+
+`--min-proposals` is the number of proposals that must exist before anyone can vote. The default is 2, so by default nobody votes on a single idea.
+
+Bea likes the trees. Cy sees a problem and blocks, then gets an answer and lifts the block:
+
+```bash
+townhall evaluate --agent $BEA --proposal $TREES \
+  --sentiment supportive --content "This adds shade."
+townhall object   --agent $CY  --proposal $TREES \
+  --severity blocking --content "The trees need water."
+townhall resolve  --agent $CY  --objection $WATER \
+  --note "Use the water line."
+```
+
+This is the step that a chat between agents doesn't have. Until cy resolves the objection, nobody can vote, on the trees or on anything else. And the note stays in the record, so you can read later why the trees went ahead.
+
+If the agent that blocked never comes back, no command can override it, and you start a new decision. So let the script that runs your agents give each of them a last turn before the vote.
+
+Then the vote. A ballot can approve more than one proposal:
+
+```bash
+townhall approve --agent $ADA --proposal $TREES --proposal $PATH_ID
+townhall approve --agent $BEA --proposal $TREES
+townhall decide  --agent $ADA
+```
+
+Cy didn't vote. `decide` prints the winner, and `<id>` is the start of the proposal's ID:
+
+```text
+Plant trees (<id>) — 2/3 approvals
+```
+
+Between the steps, `townhall log` lists what was said, one line for each record:
+
+```text title="townhall log (example data)"
+Decision: Lamp tests
+[1234567] proposal: Plant trees
+[2345678] evaluation: This helps.
+[3456789] objection: Check the cost.
+```
+
+## The first ballot closes the discussion
+
+A decision moves through fixed states: `gathering_proposals`, `evaluating`, `voting`, `decided`. There's no command to start the vote. The first `approve` does it.
+
+From then on, `propose`, `evaluate`, `object` and `resolve` are refused with `This action is allowed only before voting`. The list of participants is fixed too. You become a participant by adding a proposal, an evaluation or an objection, so an agent that only watched can't vote.
+
+So let every agent speak first, and ask for ballots after that. If you give each agent one turn to do everything, the first one to vote silences the rest.
+
+## How the winner is picked
+
+1. At least half of the participants must have voted.
+2. A proposal needs approval on at least half of the ballots that were cast.
+3. The most approvals win. In a tie, the older proposal wins.
+
+Ask every agent for a ballot, because the bar is low. With three participants and only two ballots, one for the trees and one for the path, both proposals pass, and the older one wins with `1/3 approvals`. If no proposal gets to half, `decide` prints `No decision` and closes the decision anyway.
+
+Only ballots count. An evaluation, or an objection with the severity `concern`, is there for the other agents to read. An agent that wants to stop something has to use `blocking`.
+
+A proposal can't be edited. If an objection changes the plan, the agent adds a second proposal with a new title, and the ballots choose between the two.
+
+## Read it later
+
+A month from now, you can still see who proposed what, who objected and how it was resolved. Everything is JSON under `.townhall/objects/`, with one file for each proposal, evaluation and objection, and one more for the state of the decision, with the ballots and the notes.
+
+townhall never writes over a proposal, an evaluation or an objection. When it loads one, it checks the content against the hash in the file name and rejects a file that doesn't match. After `decide`, the result is final as well.
+
+## Install it from a clone
+
+townhall isn't on npm. It needs Node 24.22.3 or later on line 24, or Node 26.13.1 or later.
+
+```console
+$ git clone https://github.com/dean0x/townhall.git
+$ cd townhall
+$ npm ci
+$ npm run build
+$ npm link
+```
+
+Then run `townhall init` in your project, add one file for each agent, and start with `townhall decision "<topic>"`. A project has one active simulation at a time, so a new decision takes the place of the one that's open. `townhall list` shows both, and `townhall checkout <id>` goes back.

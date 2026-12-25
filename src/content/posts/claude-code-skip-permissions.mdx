@@ -1,0 +1,130 @@
+---
+title: "Claude Code: skip permission prompts and keep the checks"
+date: 2026-12-23
+written: 2026-12-23
+theme: safety
+related: [before-claude-code-deletes-your-files, claude-code-hooks-example, multi-agent-orchestration-claude-code]
+checkAgain: 2027-02-16
+seoTitle: "Claude Code: skip permission prompts, keep the checks"
+description: "You don't need --dangerously-skip-permissions to stop the questions in Claude Code. What auto mode, rules, the sandbox and hooks each let through, and what they stop."
+kind: guide
+tags: [claude-code, permissions, safety]
+draft: false
+---
+
+To get fewer permission prompts in Claude Code, use auto mode, and add a few rules for the things you always or never want. In auto mode a second model reviews what Claude wants to do, apart from most simple steps like reading and editing in your project. It blocks what looks risky, so you're rarely asked. `--dangerously-skip-permissions` also stops the questions, but it takes that check away with them.
+
+I don't let any session start with that flag, not even for a test. The docs say to use it [only in isolated environments](https://code.claude.com/docs/en/permission-modes#skip-all-checks-with-bypasspermissions-mode) like containers and virtual machines, and my agents run on the Mac I work on.
+
+## Six modes
+
+`Shift+Tab` switches between most of them. "Protected" are paths like `.git`, `.husky`, `.claude` and `.zshrc`, where a small edit can change what runs later.
+
+| Mode | Runs without a question | Write to a protected path |
+| --- | --- | --- |
+| `default` | reading in your project, read-only commands | asks |
+| `acceptEdits` | also edits, and `mkdir`, `mv`, `cp`, `rm` and a few more in your project | asks |
+| `plan` | reading, and commands that the second model approves | depends on the session |
+| `auto` | everything the second model lets through | the second model decides |
+| `dontAsk` | reading, and what you allowed before; the rest is denied | denied |
+| `bypassPermissions` | nearly everything | allowed |
+
+`--dangerously-skip-permissions` is the last row under another name. Since 2.1.283, `auto` is the built-in start mode for sessions in the terminal on every plan. If yours still asks about every command, a setting may have picked another mode.
+
+`dontAsk` is the one for scripts and CI. Nobody is there to answer, so whatever you haven't allowed fails.
+
+## What auto mode has stopped here
+
+The docs have [a long list](https://code.claude.com/docs/en/permission-modes#what-the-classifier-blocks-by-default) of what the second model blocks. In our sessions since October, it has refused, among other things:
+
+- to start a release
+- to merge a pull request that I hadn't approved in that session
+- to open an issue on GitHub, and to delete a comment
+- to let a session type into its own terminal
+- to let one agent pass my approval on to another, in some cases
+
+A merge or a release then waits until I do it myself, or until I say yes to exactly that action in the session. Even then, some stay blocked. If a blocked action was fine, open `/permissions`: it's listed under "Recently blocked", and you can approve it there. After three blocks in a row or 20 in total, auto mode pauses and Claude Code asks again.
+
+An agent that gets a no will often look for another way. So my agents have this in their instructions:
+
+```text title="CLAUDE.md, shortened"
+A denial is final. If the permission system denies an action, do not get the same
+result another way (another tool, a script, or another session). Report it, or drop it.
+```
+
+A model can still ignore an instruction. What must never happen needs more than that. Rules and hooks are next, and for a branch there's the server.
+
+## Rules for always and never
+
+Rules work in every mode. They're read in a fixed order: [deny, then ask, then allow](https://code.claude.com/docs/en/permissions#manage-permissions). A narrow allow rule can't win against a broad deny rule.
+
+```json title="~/.claude/settings.json, an example"
+{
+  "permissions": {
+    "defaultMode": "auto",
+    "allow": ["Bash(npm test)"],
+    "ask": ["Bash(git push *)"],
+    "deny": ["Read(./.env)", "Bash(sudo *)"]
+  }
+}
+```
+
+`"defaultMode": "auto"` only counts in your own settings file, and not in the one of a project. The `ask` rule is the useful one here: it brings a question back in every mode, also in `bypassPermissions`. In `dontAsk` it becomes a no.
+
+Rules have gaps:
+
+- In auto mode, an allow rule also skips the second model. Keep those rules narrow.
+- `Bash(curl *)` doesn't match `/usr/bin/curl`, and `Bash(git push *)` doesn't match `git -C ../app push`. That holds for `ask` rules too.
+- `Read(./.env)` stops the Read tool, and commands like `cat .env`. It doesn't stop `grep -r` over the folder, or a script that opens the file itself.
+- A [mod](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods) that you installed can approve some calls that a deny rule or a hook refuses.
+
+## A hook for what a rule can't say
+
+If the condition is more than a prefix, a [PreToolUse hook](/posts/claude-code-hooks-example/) can decide. Exit code 2 stops the call before the rules are read, in every mode. This one is for forced pushes:
+
+```bash title="no-force-push.sh"
+#!/bin/bash
+command=$(jq -r '.tool_input.command // ""')
+if [[ "$command" =~ git[[:space:]].*push.*(--force|[[:space:]]-f([[:space:]]|$)) ]]; then
+  echo "Forced push blocked. Push to a new branch, or ask me." >&2
+  exit 2
+fi
+```
+
+This is what it says to six commands. A 2 means blocked:
+
+```console title="Exit code of the hook for each command"
+0  git push
+2  git push --force
+2  git -C ../app push -f origin main
+2  git push --force-with-lease
+0  git push origin +main
+0  ./release.sh
+```
+
+The last two get through. `+main` is a forced push in another spelling, and the hook can't see what `release.sh` does. A pattern like this also stops harmless commands, for example a commit whose message mentions `push --force`. If a branch must never be overwritten, protect it on the server.
+
+## The sandbox, for what a command does
+
+Rules and hooks read the command. The [sandbox](https://code.claude.com/docs/en/sandboxing) limits the program while it runs, whatever its name is. By default a sandboxed command can write only to the folder you started in and a temporary one. `/sandbox` turns it on.
+
+It has two defaults you should know:
+
+- Commands in it can still read most of your files, "including many credentials". Since 2.1.341 it hides some common places by default, like `~/.ssh` and `~/.aws`.
+- When a command fails in the sandbox, Claude can ask to run it again outside. Auto mode can approve that without asking you.
+
+The second one can be turned off:
+
+```json title="~/.claude/settings.json"
+{ "sandbox": { "enabled": true, "allowUnsandboxedCommands": false } }
+```
+
+Read, Edit and Write don't go through it, and hooks and local MCP servers run outside it too. The docs say themselves that it "isn't a security boundary", and point to a container for that.
+
+## What's left with the flag
+
+Not every question goes away with `bypassPermissions`. Deny rules still block, ask rules still ask, a hook can still stop a call, and by default an `rm -rf ~` still gets a question in the terminal. Your allow rules have no meaning there, because everything else is allowed.
+
+What you lose is the second model. A force push, `curl | bash` or a write to `.git` runs, unless one of your own rules names it.
+
+If you have a container without internet access and nothing in it that you'd miss, that can be fine. For the machine you work on, start with auto mode and one ask rule, and open "Recently blocked" after a week.

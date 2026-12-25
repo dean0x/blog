@@ -1,0 +1,165 @@
+---
+import wide from '@/assets/hero/prompt.webp?url&no-inline';
+import small from '@/assets/hero/prompt-small.webp?url&no-inline';
+import PostList from '@/components/PostList.astro';
+import ProjectNames from '@/components/ProjectNames.astro';
+import Themes from '@/components/Themes.astro';
+import Base from '@/layouts/Base.astro';
+import { lastChange, listPosts } from '@/lib/posts';
+import { indexSchema } from '@/lib/schema';
+import { listThemes } from '@/lib/themes';
+import { site } from '@/site.config';
+
+const posts = await listPosts();
+const themes = await listThemes(posts);
+const updated = posts.map(lastChange).toSorted((a, b) => b.getTime() - a.getTime())[0];
+---
+
+<Base title={`${site.title}: building software with coding agents`} description={site.description} to="/" schema={indexSchema()} updated={updated}>
+  <div class="hero" aria-hidden="true" style={`--wide:url(${wide});--small:url(${small})`}><div class="shape"></div></div>
+  <div class="grid page">
+    <section class="intro">
+      <div>
+        <h1 class="headline">Building software<br /> with coding agents.</h1>
+        <p>
+          Hi, I’m <strong>Dean</strong>, and this is my blog. I’m a founder and CTO who still builds every day, and I ship{' '}
+          <strong>my own open-source tools</strong> for coding agents.
+        </p>
+      </div>
+      <p>
+        I write about <em>running engineering with agents</em>, <em>what context and tokens cost</em>, and <em>agent config as
+        code</em>. I use real numbers and real command output. The tools I build are <ProjectNames />.
+      </p>
+    </section>
+    <section class="archive" id="articles" aria-label="Articles">
+      {posts.length === 0 && <p class="empty">The first article is on its way.</p>}
+      <PostList posts={posts} />
+      <Themes pages={themes} />
+    </section>
+  </div>
+</Base>
+
+<style>
+  /* Where the intro starts. The light of the hero ends there on every screen height. */
+  .page,
+  .hero {
+    --intro: clamp(440px, 67dvh, 620px);
+  }
+
+  /* Blue light that falls to black at the right, a line grid, and the particle mark. */
+  .hero {
+    --light: light-dark(#2b80ff, #0070ff);
+    --night: light-dark(var(--page), #000);
+    --grid: light-dark(rgb(255 255 255 / 40%), rgb(153 204 255 / 17%));
+    position: absolute;
+    inset: 0 0 auto;
+    height: min(900px, 100dvh + 60px);
+    min-height: 700px;
+    overflow: hidden;
+    background:
+      linear-gradient(transparent calc(var(--intro) - 130px), var(--page) calc(var(--intro) + 200px)),
+      radial-gradient(
+        ellipse 71% calc(var(--intro) + 90px) at 17% 0%,
+        var(--light) 0 64%,
+        color-mix(in srgb, var(--light) 70%, var(--night)) 84%,
+        color-mix(in srgb, var(--light) 28%, var(--night)) 94%,
+        transparent 100%
+      ),
+      var(--night);
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 30px 30px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 30px 30px;
+    mask: linear-gradient(#000 35%, transparent 78%);
+  }
+
+  .shape {
+    position: absolute;
+    --height: min(520px, var(--intro) - 30px);
+    top: calc(var(--intro) - var(--height) - 14px);
+    left: 50%;
+    height: var(--height);
+    aspect-ratio: 960 / 520;
+    translate: -50%;
+    /* White dust, and another color for the box at the lower right that holds the underscore. */
+    background: linear-gradient(light-dark(#0b4fc4, #d3daea) 0 0) 100% 100% / 52% 38% no-repeat, #fff;
+    mask: var(--wide) 0 0 / 100% 100%;
+  }
+
+  .page {
+    position: relative;
+  }
+
+  .intro {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding-top: var(--intro);
+    color: var(--soft);
+    letter-spacing: -0.15px;
+  }
+
+  .headline {
+    margin-bottom: 20px;
+    color: var(--text);
+    font-size: 28px;
+    text-wrap: initial;
+  }
+
+  strong {
+    color: var(--text);
+    font-weight: 560;
+  }
+
+  em {
+    color: var(--text);
+  }
+
+  .archive {
+    margin-inline: -16px;
+    padding: 64px 0 160px;
+    scroll-margin-top: 24px;
+  }
+
+  .empty {
+    padding-inline: 16px;
+    color: var(--quiet);
+  }
+
+  @media (max-width: 640px) {
+    .page,
+    .hero {
+      --intro: 590px;
+    }
+
+    .shape {
+      top: 128px;
+      height: 400px;
+      aspect-ratio: 420 / 400;
+      mask-image: var(--small);
+    }
+
+    .hero {
+      height: 800px;
+    }
+
+    .intro {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media print {
+    .hero {
+      display: none;
+    }
+
+    .intro {
+      padding-top: 0;
+    }
+  }
+</style>

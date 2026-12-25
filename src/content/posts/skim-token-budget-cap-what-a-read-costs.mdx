@@ -1,0 +1,108 @@
+---
+title: "Cap what a file read costs, and let skim pick the view"
+date: 2026-03-18
+written: 2026-12-23
+theme: context
+related: [claude-code-large-codebase, reduce-claude-code-token-usage]
+description: "Give skim a number of tokens, and it prints a file in the first view that fits: without bodies, as signatures, or as types. It works for one file and for a whole folder."
+kind: feature
+project: skim
+version: "1.0.0"
+tags: [skim, tokens, coding-agents]
+draft: false
+---
+
+An agent sees a path, and the path doesn't say how big the file is. It finds out when the text is already in its context. With [skim](https://github.com/dean0x/skim), a command-line code reader for coding agents, it can say first how many tokens the read may cost, and it gets a view of the file that fits:
+
+| `--tokens` | What you get from one Rust file | Tokens used |
+| ---: | --- | ---: |
+| 5,000 | everything except function bodies | 2,153 |
+| 300 | function signatures | 204 |
+| 203 | type declarations | 124 |
+| 123 | type declarations, cut after 10 lines | 116 |
+
+skim can print a file in several views, from the full text down to the type declarations. [Another post](/posts/claude-code-large-codebase/) shows each one. With a budget, the agent doesn't have to choose between them. This is the second row:
+
+```console title="skim's own source at v3.12.0, read with skim 3.12.0"
+$ skim crates/rskim-tokens/src/counter.rs --tokens 300
+[skim] token budget: escalated from structure to signatures mode (204 tokens)
+[skim] signatures view: all but signatures removed — SKIM_PASSTHROUGH=1 for full output
+fn prefilled_lock(bpe: CoreBPE) -> OnceLock<CoreBPE>
+fn build_bpe(
+    encoding: &'static str,
+    result: std::result::Result<CoreBPE, anyhow::Error>,
+) -> Result<CoreBPE>
+fn count_bpe(lock: &OnceLock<CoreBPE>, text: &str) -> usize
+pub fn new(encoding: Encoding) -> Result<Self>
+pub(crate) fn from_raw_bpe(encoding: Encoding, bpe: CoreBPE) -> Self
+pub fn count(&self, text: &str) -> usize
+pub fn as_closure(&self) -> impl Fn(&str) -> usize + '_
+pub fn heuristic() -> Self
+pub fn encoding(&self) -> Encoding
+fn from_raw_bpe_produces_same_counts_as_new()
+fn counter_new_ok_for_all_encodings()
+fn build_bpe_err_path_is_exercised()
+fn build_bpe_ok_path_passes_bpe_through()
+```
+
+The two `[skim]` lines go to stderr and don't count against the budget. They tell the agent which view it got, and how to get the full text.
+
+## Start from the full text
+
+The whole file is 3,069 tokens. A budget of 5,000 has room for it, and you still don't get the bodies. That's because skim starts at its default view, `structure`, and only goes down from there. If the agent wants the whole file whenever it fits, say so:
+
+```console
+$ skim crates/rskim-tokens/src/counter.rs --mode=full --tokens 5000
+```
+
+Now the order is `full`, `minimal`, `pseudo`, `structure`, `signatures`, `types`, and this file comes out whole.
+
+skim makes a view, counts its tokens, and moves on if there are too many. The first view that fits is printed. There's one exception: if both `signatures` and `types` fit, you get the one that keeps more declarations.
+
+## Get more out of the budget
+
+The step from one view to the next can be a big one. At a budget of 2,000, this file gives you its signatures, and they're only 204 tokens. A line limit fills more of the budget, because skim applies it to each view before it counts:
+
+```console
+$ skim crates/rskim-tokens/src/counter.rs --tokens 2000 --max-lines 170
+```
+
+That prints 1,836 tokens of the `structure` view, with the public methods and their doc comments. Most of what it cuts is the test module at the end. Try a few values for your file. With 190 lines, this one was over budget, and skim went back to the signatures.
+
+## When no view fits
+
+Then skim takes the last view that had any text and cuts it at a line. A budget of 40 is far too small for real work, but it shows the cut:
+
+```console
+$ skim crates/rskim-tokens/src/counter.rs --tokens 40 2>/dev/null
+pub struct Counter {
+    inner: CounterInner,
+}
+
+enum CounterInner {
+// ... (316 lines truncated) — SKIM_PASSTHROUGH=1 for full output
+```
+
+The 316 counts lines of the source file, so the agent knows how much it hasn't seen.
+
+## One number for a whole folder
+
+This is where a budget helps most, because an agent knows even less about the size of a folder. `skim src/ --tokens 4000` means 4,000 for everything it prints, with the file headers, and not 4,000 for each file. The folder of `counter.rs` has eight files. With a budget of 698, all eight are in the output, two of them cut, and skim says how many lines are hidden. If there are too many files for the budget, it leaves out the last ones, and the last line of the output says how many.
+
+## Leave some room for Claude
+
+skim counts with `cl100k_base`, OpenAI's encoding for GPT-4. A comment in skim's source cites guidance from Anthropic that this kind of count comes out about 15 to 20% too low for Claude on typical text, and further off on code. So leave some room: if you want about 4,000 in Claude, ask for 3,000.
+
+Without any option, skim keeps its output under 29,000 characters. `--tokens` takes the place of that limit, so a large budget can print more than no budget at all.
+
+## Four ways to ask
+
+```console
+$ npm install -g rskim
+$ skim src/app.ts --tokens 1500
+$ skim src/app.ts --mode=full --tokens 1500
+$ skim src/app.ts --tokens 1500 --max-lines 120
+$ skim src/ --tokens 4000
+```
+
+If you know the name of the function, you don't need a budget: [`--symbol`](/posts/skim-symbol-read-one-declaration/) prints that one declaration.

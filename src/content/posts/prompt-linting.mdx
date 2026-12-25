@@ -1,0 +1,200 @@
+---
+title: "Prompt linting: find the prompt bug that compiles"
+date: 2026-09-02
+written: 2026-12-23
+theme: prompts-as-code
+related: [prompt-template-with-variables, mds-fmt-refuses-to-change-what-a-prompt-compiles-to]
+description: "A prompt template can build without an error and still be wrong. mds lint finds dead branches and leftover braces, shows you a fix as a diff, and fails the job in CI."
+kind: feature
+project: mds
+version: "0.4.0"
+tags: [mdscript, prompts, ci]
+draft: false
+---
+
+This prompt builds without an error, and it's wrong in two places:
+
+```console title="mds 0.11.0"
+$ mds check triage.mds
+OK: triage.mds
+$ mds build triage.mds -o -
+---
+language: Go
+severity: low
+---
+You are a {language} reviewer.
+
+Say nothing.
+```
+
+The model reads `{language}` with the braces. And the source has an instruction for findings that don't block the merge, which can never reach the model.
+
+Prompt linting finds such mistakes before a model reads the prompt. `mds lint` does it for prompt templates: it reports a variable that nothing uses, or a branch that can never run. It's part of [mdscript](https://github.com/dean0x/markdown-script), my compiler for prompts in Markdown. (If you want a check of the wording, for a vague phrase or a missing output format, [prompt-lint-py](https://github.com/ravikiranpagidi/prompt-lint-py) is a small tool for that.)
+
+This is the source:
+
+```md title="triage.mds"
+---
+language: Go
+severity: low
+---
+You are a {language} reviewer.
+
+@if severity == "high":
+Block the merge and page the author.
+@elseif severity == "high":
+Leave a comment and let the merge through.
+@else:
+Say nothing.
+@end
+```
+
+In the first line of the text, the variable should be `{{language}}`, with two braces. A single brace is ordinary text, so JSON and code need no escape in a prompt, and ordinary text always compiles. Templates from before mds 0.4.0 still have the single braces everywhere, which is why the linter calls them legacy.
+
+The second fault is a copied line. The `@elseif` asks for `high` again, so its text can never appear. That's valid syntax too.
+
+## Three findings, one of them an error
+
+```console
+$ mds lint triage.mds
+mds::lint::unused-variable
+
+  ⚠ [unused-variable] Variable 'language' is defined in frontmatter but never
+  │ referenced in the body.
+   ╭─[triage.mds:2:1]
+ 1 │ ---
+ 2 │ language: Go
+   · ────┬───
+   ·     ╰── Variable 'language' is defined in frontmatter but never referenced in the body.
+ 3 │ severity: low
+   ╰────
+  help: Remove the frontmatter key or reference it in the template body.
+
+mds::lint::legacy-interpolation
+
+  ⚠ [legacy-interpolation] legacy single-brace interpolation `{language}` —
+  │ use `{{language}}` (double braces)
+   ╭─[triage.mds:5:11]
+ 4 │ ---
+ 5 │ You are a {language} reviewer.
+   ·           ─────┬────
+   ·                ╰── legacy single-brace interpolation `{language}` — use `{{language}}` (double braces)
+ 6 │ 
+   ╰────
+  help: Run `mds lint --fix` to migrate to `{{x}}` syntax automatically.
+
+mds::lint::unreachable-branch
+
+  × [unreachable-branch] @elseif condition is structurally identical to an
+  │ earlier branch — this branch can never be reached.
+    ╭─[triage.mds:9:1]
+  8 │ Block the merge and page the author.
+  9 │ @elseif severity == "high":
+    · ───┬───
+    ·    ╰── @elseif condition is structurally identical to an earlier branch — this branch can never be reached.
+ 10 │ Leave a comment and let the merge through.
+    ╰────
+  help: Remove the duplicate @elseif branch or change its condition.
+```
+
+The first two are the same mistake seen from both ends: the variable isn't used, because the place that should use it has the wrong braces.
+
+## Look at the diff before you take the fix
+
+```console
+$ mds lint --fix --diff triage.mds
+--- triage.mds
++++ triage.mds
+@@ -2,12 +2,10 @@
+ language: Go
+ severity: low
+ ---
+-You are a {language} reviewer.
++You are a {{language}} reviewer.
+ 
+ @if severity == "high":
+ Block the merge and page the author.
+-@elseif severity == "high":
+-Leave a comment and let the merge through.
+ @else:
+ Say nothing.
+ @end
+[... the three findings again, on stderr ...]
+```
+
+The braces are right now. The second change is safe and still not the right one. It deletes the dead branch, so the file is clean, and a low finding still gets "Say nothing." In this template, the second condition should say `low`. The linter can prove that a branch is dead. It can't know which word you wanted there.
+
+Fixes are careful in one more way. mds lints the changed source again before it accepts it. If the original compiles, it also compares the compiled output before and after, and drops a fix that changes it. There's one exception. A brace fix changes the output on purpose, so when a file has one, mds skips the comparison for every fix in that file. The example here is such a file, and that's a good reason to use `--diff`.
+
+## The 14 rules
+
+- **Dead or double code:** `unreachable-branch`, `duplicate-import`, `duplicate-export`, `redundant-else`, `empty-block`
+- **Unused names:** `unused-variable`, `unused-import`, `unused-function`
+- **Names and syntax:** `legacy-interpolation`, `literal-directive` for an `@if` line in a code fence that stays plain text, and `shadow-variable`, which is off until you turn it on
+- **Data from a URL:** `insecure-data-origin`, `literal-credential-header`, `cross-origin-reference`
+
+Three rules are errors by default: the unreachable branch and the two duplicates. The rest are warnings, apart from `shadow-variable`.
+
+A misspelled value isn't on the list. `@if severity == "hihg":` comes back as clean, because mds doesn't know which values you're going to pass.
+
+## In CI
+
+The exit code is 0 for clean, 1 for warnings only, 2 for errors and 3 for a resource limit. So `mds lint .` fails a job on the first warning, too. For a tool that reads the result, there's JSON on stdout:
+
+```console title="One of the three findings"
+$ mds lint --format json triage.mds | jq .
+{
+  "files": [
+    {
+      "diagnostics": [
+        [... unused-variable ...]
+        {
+          "fix_edits": [
+            {
+              "end": 55,
+              "new_text": "{{language}}",
+              "start": 45
+            }
+          ],
+          "fixable": true,
+          "help": "Run `mds lint --fix` to migrate to `{{x}}` syntax automatically.",
+          "message": "legacy single-brace interpolation `{language}` — use `{{language}}` (double braces)",
+          "rule": "legacy-interpolation",
+          "severity": "warn",
+          "span": {
+            "length": 10,
+            "offset": 45
+          }
+        },
+        [... unreachable-branch ...]
+      ],
+      "file": "triage.mds"
+    }
+  ],
+  "truncated": false,
+  "version": 1
+}
+```
+
+`mds build` doesn't run the linter, so give `mds lint` its own step in the job.
+
+## Agent files need one rule off
+
+An agent definition has front matter for the program that loads it. `description` and `model` never appear in the body, so each one gives an `unused-variable` warning, and the exit code is 1. Put an `mds.json` next to the agent files:
+
+```json title="mds.json"
+{"lint":{"rules":{"unused-variable":"off"}}}
+```
+
+After that, an agent file with no other fault is `Clean`. The same warning was right about `triage.mds`, so keep this setting in the folder that needs it.
+
+## Run it on your own prompts
+
+On a folder, `mds lint` reads the `.mds` files, including the shared parts. It skips a template that lives in a `.md` file. Read the diff, then run the last line:
+
+```console
+$ cargo install mds-cli
+$ mds lint .
+$ mds lint --fix --diff path/to/template.mds
+$ mds lint --fix path/to/template.mds
+```

@@ -1,0 +1,109 @@
+---
+title: "From a request to a merged change: the devflow commands in one run"
+date: 2026-08-23
+written: 2026-12-24
+theme: agents-together
+related: [devflow-code-review-many-angles, multi-agent-orchestration-claude-code, dark-factory-ai-software-development]
+checkAgain: 2027-03-24
+seoTitle: "Claude Code workflow: plan, implement, review, fix"
+description: "Four commands take an issue to a pull request that's reviewed and repaired. What each one asks you, what it leaves for the next, and a real change from start to merge."
+kind: feature
+project: devflow
+version: "2.0.0"
+tags: [devflow, claude-code, workflow]
+draft: false
+---
+
+```text title="One change, from the issue to the fixes (example file name)"
+/devflow:plan #42
+/devflow:implement .devflow/docs/design/42-jwt-auth.2026-04-07_1430.md
+/devflow:code-review
+/devflow:resolve
+```
+
+These four lines take an issue to a pull request that's been reviewed and repaired. You approve the plan at the start and read the result at the end. In between, agents write the code, test it, review it and fix what the review found.
+
+They're commands of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. What makes them a workflow is the hand-over: what the next one needs is in a file, in Git or on GitHub, and not in the conversation. So you can run `/clear` between any two, stop for the day, or start in the middle.
+
+## The plan asks you three times
+
+`/devflow:plan` takes a text, an issue number, or several. It stops for you at three places. First it repeats what it understood and how deep it wants to go. After some agents have read the code and looked for gaps, it shows you the scope with what they found. At the end you see the plan itself, and you can accept it, send it back twice at most, or cancel.
+
+Only after that does it write the file, into `.devflow/docs/design/`. There are acceptance criteria in it, the steps with the files they touch, the known limits, and a test plan with at least one line for each criterion. No branch exists yet, and no code.
+
+It also asks if you want an issue for the plan. That's the only thing it would put on GitHub.
+
+## This hand-over is yours
+
+`/devflow:implement` doesn't search for the plan. You give it the path, and `/devflow:plan` prints the line to copy.
+
+It prints a second suggestion next to it, with the issue number, and the two aren't the same. With `#42`, the agents work from the text of the issue. The plan you just approved stays on your disk, and nobody tells them about it. So use the path. The issue number is for a task that's described well enough without a plan.
+
+## Then it's quiet for a while
+
+From here you aren't asked anything unless something breaks. `/devflow:implement` makes a branch, and one agent writes the code, or several in a row for a large plan. The next one goes over it and repairs what it finds. Another compares the result with what you asked for. Then come build and tests, a round of trying the change out against the test plan, and the pull request. If your repo has CI, it waits for the result and tries to repair a red run, twice at most.
+
+It stops and gets you when an agent reports that it can't finish, when a mismatch with the request can't be repaired, or when the tests or the trial run keep failing. Then no pull request opens. If a mismatch was repaired, the report says so. By default the repair isn't compared with the request again, so look at that part of the diff yourself.
+
+## The review finds the branch, the fixer finds the review
+
+`/devflow:code-review` needs no input. It takes the branch you're on, and its pull request. What happens inside has [a post of its own](/posts/devflow-code-review-many-angles/). It leaves a folder with one report per reviewer:
+
+```text
+.devflow/docs/reviews/feature-42-jwt-auth/2026-04-07_1815/
+```
+
+`/devflow:resolve` needs no input either. It takes the newest finished review of this branch, unless there's already a `resolution-summary.md` in it. That file is what it writes itself when it's done, so the same review isn't worked off twice.
+
+With several worktrees, both commands take every one that has work in it, unless you name one with `--path`.
+
+Between the two, there's nothing to approve. An agent gives each finding a verdict, like fix now, false positive, that's on purpose, or later. Other agents fix the first kind, and the result is pushed. If the tests are still red after the last try, it pushes anyway and writes `FAILED` into the summary. Read that file before you merge, because none of the four commands does that for you. It also lists what was put off, and in the default setup that list is only on your machine.
+
+## One that you can look at
+
+[Issue 658](https://github.com/dean0x/devflow/issues/658) in devflow's repo is about a box in the installer that was 238 columns wide, so it fell apart in every normal terminal. [Pull request 659](https://github.com/dean0x/devflow/pull/659) fixed it on the same evening, about three hours after the issue was opened:
+
+| Time (UTC) | What's on GitHub |
+| --- | --- |
+| 20:14 | The issue, with six acceptance criteria |
+| 21:03 | The pull request, with six test lines, one per criterion |
+| 21:43 | The review: 3 blocking findings, 3 others |
+| 22:47 | The fixes: 9 made, 8 put off, 2 on purpose, 13 duplicates |
+| 23:16 | Merged, 8 files, 224 lines added and 177 removed |
+
+The fixer has more to do than the review shows, because it reads the report of each reviewer. The suggestions are in there too, and if several reviewers found the same thing, it arrives several times.
+
+In this repo, devflow posts all of that to the pull request. With the default settings nothing gets posted, and you find the same reports and test lines in `.devflow/docs/`.
+
+## Leave some out
+
+For a small fix, start at `/devflow:implement` with a sentence. It takes plain text:
+
+```text
+/devflow:implement the note in the installer must fit in 80 columns
+```
+
+If you wrote the code yourself, start at the review. If you want a plan for something small, look at the depth in its first summary. devflow proposes `small` for a fix or a text change in one area, and then the plan needs four agents and not seven, plus one if you give it an issue.
+
+The size of the task makes the biggest difference to the bill, and [our own tasks show how much](/posts/claude-code-pricing-what-a-task-costs/). [Which checks you can switch off](/posts/multi-agent-orchestration-claude-code/) in a full run depends on the level you set.
+
+Claude Code has some of the parts too: a [plan mode](https://code.claude.com/docs/en/permission-modes), and a [`/code-review`](https://code.claude.com/docs/en/code-review-local) that can fix what it finds with `--fix`. There, you carry the plan and the findings from one step to the next yourself, or keep them all in one conversation.
+
+## The other six
+
+- `/devflow:explore` maps a part of the code before you touch it.
+- `/devflow:research` looks into a question with several agents and writes a report.
+- `/devflow:debug` tests several causes for a bug at once. [There's a post on it](/posts/claude-code-debugging/).
+- `/devflow:bug-analysis` searches a branch for bugs before the review, and `/devflow:resolve` can work off its report as well.
+- `/devflow:self-review` runs the cleanup agents on a change without the rest of the chain.
+- `/devflow:release` does the version, the changelog, the tag and the GitHub release. It shows you what it's going to do, and waits for your yes.
+
+## Try it on one issue
+
+All ten are in the default install:
+
+```console
+$ npx devflow-kit init
+```
+
+Pick an issue with clear criteria, one that you could review in a few minutes, and give it to `/devflow:plan`. If you don't like the plan, cancel it: there's no branch and no code yet, so nothing has to be undone.

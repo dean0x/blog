@@ -1,0 +1,330 @@
+---
+/**
+ * MDX: <Walk label="How the parser works"> around a code fence and a numbered list.
+ * Start each item with a bold range: `1. **Lines 1-3** Read the input.` or `2. **Line 4** Return it.`
+ */
+interface Props {
+  label: string;
+}
+---
+
+<div class="walk" role="group" aria-label={Astro.props.label}>
+  <slot />
+  <div class="controls needs-js">
+    <span class="pixel" aria-hidden="true"></span>
+    <div class="track" aria-hidden="true"></div>
+    {['Previous step', 'Next step'].map((name) => (
+      <button type="button" aria-label={name}>
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path d="M2 9h14m-6-6 6 6-6 6" stroke="currentColor" fill="none" stroke-width="1.6" />
+        </svg>
+      </button>
+    ))}
+  </div>
+  <span class="sr" aria-live="polite" aria-atomic="true"></span>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.walk').forEach((card) => {
+    const pre = card.querySelector('pre');
+    const lines = [...card.querySelectorAll<HTMLElement>('.code .l')];
+    const steps = [...card.querySelectorAll<HTMLElement>(':scope > ol > li')];
+    const ranges = steps.map((step) => {
+      const label = step.querySelector('strong')?.textContent ?? '';
+      const match = /^Lines? (\d+)(?:[-–](\d+))?$/i.exec(label);
+      const start = Number(match?.[1]);
+      const end = Number(match?.[2] ?? start);
+      return start >= 1 && end >= start && end <= lines.length ? lines.slice(start - 1, end) : [];
+    });
+    if (!pre || !steps.length || ranges.some((range) => !range.length)) {
+      card.toggleAttribute('data-static', true);
+      return;
+    }
+    const [prev, next] = card.querySelectorAll<HTMLButtonElement>('.controls button');
+    if (!prev || !next) return;
+    const count = card.querySelector('.pixel')!;
+    const status = card.querySelector('[aria-live]')!;
+    const wide = matchMedia('(min-width: 900px)');
+    const buttons = steps.map((step, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'needs-js';
+      button.setAttribute('aria-label', `Step ${i + 1}. ${step.textContent}`);
+      button.onclick = () => select(i);
+      step.append(button);
+      return button;
+    });
+    let current = -1;
+    const select = (index: number) => {
+      const range = ranges[index];
+      if (!range || index === current) return;
+      ranges[current]?.forEach((line) => line.classList.remove('mark'));
+      range.forEach((line) => line.classList.add('mark'));
+      const top = range[0]!.getBoundingClientRect().top - pre.getBoundingClientRect().top;
+      const bottom = range.at(-1)!.getBoundingClientRect().bottom - pre.getBoundingClientRect().top;
+      if (top < 0 || bottom > pre.clientHeight) {
+        pre.scrollTop += top - Math.max(8, (pre.clientHeight - (bottom - top)) / 2);
+      }
+      buttons.forEach((button, i) => {
+        button.ariaCurrent = i === index ? 'step' : null;
+        steps[i]!.toggleAttribute('data-current', i === index);
+      });
+      count.textContent = `${index + 1} / ${steps.length}`;
+      prev.ariaDisabled = String(index === 0);
+      next.ariaDisabled = String(index === steps.length - 1);
+      card.style.setProperty('--progress-step', String((index + 1) / steps.length));
+      if (current !== -1) status.textContent = buttons[index]!.ariaLabel;
+      current = index;
+    };
+    select(0);
+    prev.onclick = () => select(current - 1);
+    next.onclick = () => select(current + 1);
+    card.onkeydown = (event) => {
+      if (!(event.target instanceof HTMLButtonElement) || event.target.matches('.copy')) return;
+      const start = wide.matches ? buttons.indexOf(event.target) : current;
+      let index: number;
+      switch (event.key) {
+        case 'ArrowLeft': index = start - 1; break;
+        case 'ArrowRight': index = start + 1; break;
+        case 'Home': index = 0; break;
+        case 'End': index = steps.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      select(index);
+      if (wide.matches) buttons[index]?.focus({ preventScroll: true });
+    };
+
+    const follow = () => {
+      if (!wide.matches) return;
+      const at = innerHeight * 0.42;
+      const rect = card.getBoundingClientRect();
+      if (rect.top > at || rect.bottom < at) return;
+      const index = steps.findLastIndex((step) => step.getBoundingClientRect().top <= at);
+      select(index);
+    };
+    addEventListener('scroll', follow, { passive: true });
+    follow();
+  });
+</script>
+
+<style>
+  .walk {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .walk :global(.copy) {
+    width: 36px;
+    height: 36px;
+  }
+
+  .walk :global(pre) {
+    max-height: min(420px, 52svh);
+  }
+
+  :global(html.js) .walk:not([data-static]) :global(.l:not(.mark)),
+  :global(html.js) .walk:not([data-static]) :global(.l:not(.mark) span) {
+    color: var(--quiet);
+  }
+
+  .walk :global(.l) {
+    transition: background 0.18s, border-color 0.18s, color 0.18s;
+  }
+
+  .walk > :global(ol) {
+    gap: 0;
+  }
+
+  .walk :global(ol > li) {
+    padding: 16px 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .walk :global(ol > li)::before {
+    content: none;
+  }
+
+  .walk :global(li strong:first-child) {
+    display: block;
+    margin-bottom: 6px;
+    font: 400 13px/1.5 var(--pixel);
+    text-transform: uppercase;
+    letter-spacing: -0.2px;
+    color: var(--quiet);
+  }
+
+  .walk :global(li[data-current] strong:first-child) {
+    color: var(--bright);
+  }
+
+  .controls,
+  .walk :global(li button) {
+    display: none;
+  }
+
+  @media (min-width: 900px) {
+    .walk {
+      --width: min(1000px, 100vw - 64px);
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 24px;
+      width: var(--width);
+      margin-inline: calc((100% - var(--width)) / 2);
+    }
+
+    .walk > :global(.code) {
+      position: sticky;
+      top: 110px;
+    }
+
+    .walk > :global(ol) {
+      gap: 8px;
+    }
+
+    .walk :global(ol > li) {
+      border-radius: 12px;
+      border: 1px solid transparent;
+      transition: background 0.18s, border-color 0.18s;
+    }
+
+    .walk :global(ol > li[data-current]) {
+      border-color: var(--line);
+      background: var(--card);
+      color: var(--text);
+    }
+
+    .walk :global(li[data-current])::after {
+      content: '';
+      position: absolute;
+      inset: 16px auto 16px 0;
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .walk :global(li button) {
+      display: block;
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      border-radius: 12px;
+      transition: scale 0.3s var(--spring);
+    }
+
+    .walk :global(li:has(button:hover)) {
+      border-color: var(--field);
+    }
+
+    .walk :global(li button:active) {
+      scale: 0.95;
+    }
+
+    .walk :global(li a) {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
+  @media (width < 620px) {
+    .walk :global(pre code) {
+      width: 100%;
+    }
+
+    .walk :global(.l) {
+      padding-inline: 46px 10px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      text-indent: -33px;
+    }
+
+    .walk :global(.l)::before {
+      text-indent: 0;
+    }
+  }
+
+  @media (width < 900px) {
+    .walk {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+    }
+
+    .walk > :global(.code) {
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      border-radius: 12px 12px 0 0;
+    }
+
+    :global(html.js) .walk:not([data-static]) :global(ol > li) {
+      grid-area: 1 / 1;
+      transition: opacity 0.18s;
+    }
+
+    :global(html.js) .walk:not([data-static]) :global(ol > li:not([data-current]):not(:first-child)),
+    .walk :global(ol:has([data-current]) > li:not([data-current])) {
+      visibility: hidden;
+      opacity: 0;
+    }
+
+    .walk:not([data-static]) .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px 16px 20px;
+    }
+
+    .pixel {
+      min-width: 5ch;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .track {
+      flex: 1;
+      height: 2px;
+      margin-inline: 6px 10px;
+      background: var(--line);
+    }
+
+    .track::before {
+      content: '';
+      display: block;
+      height: 100%;
+      transform-origin: left;
+      scale: var(--progress-step, 0) 1;
+      background: var(--accent);
+      transition: scale 0.35s var(--ease);
+    }
+
+    button {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--text);
+      transition: background 0.15s, scale 0.3s var(--spring);
+    }
+
+    button:first-of-type svg {
+      rotate: 180deg;
+    }
+
+    button[aria-disabled='true'] {
+      color: var(--field);
+      cursor: default;
+    }
+
+    button:not([aria-disabled='true']):hover {
+      background: var(--hover);
+    }
+
+    button:not([aria-disabled='true']):active {
+      scale: 0.95;
+    }
+  }
+</style>

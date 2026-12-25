@@ -1,0 +1,111 @@
+---
+title: "One line at the end of the test log shows if Claude's run really passed"
+date: 2026-10-30
+written: 2026-12-25
+theme: review-and-quality
+related: [devflow-test-plan-with-evidence, parallel-agents-one-test-suite-at-a-time, devflow-commands-from-plan-to-release]
+checkAgain: 2027-03-25
+seoTitle: "Claude Code says tests pass but they fail: one rule"
+description: "A rule for CLAUDE.md that ends every test log with the exit code. Then a run is passed, failed or without a result, and you can check it with one command."
+kind: feature
+project: devflow
+version: "3.10.0"
+tags: [devflow, claude-code, testing, ai-agents]
+draft: false
+---
+
+Claude writes "all tests pass". You scroll up, and the run it's talking about had stopped halfway, or it never started.
+
+One extra line in the test log settles that. `EXIT=0` at the end means the run passed. With another number it failed, or it never got to the tests. If the log ends with something else, there's no result. This rule gets you that line, and tells Claude how to read it:
+
+```markdown title="CLAUDE.md" wrap
+Run the tests in this form, in one Bash call with nothing after it:
+`LOG=$(mktemp); echo "LOG=$LOG"; npm test >"$LOG" 2>&1; printf '\nEXIT=%s\n' "$?" >>"$LOG"; tail -n 40 "$LOG"`
+Only the last line of the log gives the result:
+- `EXIT=0`: passed. Tell me how many tests ran, and the path of the log.
+- `EXIT=` with another number: failed, if any tests ran.
+- Anything else, or no test ran: no result. Say why and name the log. Never call it a pass.
+If the command moves to the background, wait until it has ended.
+Then read the last line of the log.
+```
+
+Change `npm test` to your own command. The rest works as it is, in bash and zsh, on macOS and Linux. It comes from [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, where the agents [test this way without being told](#in-devflow-its-built-in).
+
+"Nothing after it" matters: the line as a whole ends with the code of `tail`, so an `&& git push` would push after a failed run too.
+
+If Claude Code asks for permission each time, put the line into a script in your repo, name the script in the rule, and allow the script. The log lands in the temp folder of your system, not in the project.
+
+## Passed, broken, stopped
+
+Here's the form with seven real tests from my tool [tokenmeter](https://github.com/dean0x/tokenmeter): one normal run, one with a line of the source broken on purpose, and one that was stopped a tenth of a second after the start.
+
+```text title="The last line of each log"
+normal    EXIT=0
+broken    EXIT=1
+stopped   TAP version 13
+```
+
+The third log is the dangerous one. `TAP version 13` is the first line that Node 22 writes into every such log, so it looks like a good start. The word "fail" isn't in it. An agent that searches the log for failures finds none, and can report that there were none.
+
+If the test command doesn't exist, you get `EXIT=127`. No test ran, so that's no result either.
+
+## Where the result goes missing
+
+**In a pipe.** Agents like to shorten long output with `tail`. In bash and zsh, a pipe then normally has the exit code of `tail`, and the one from the tests is gone. This is the broken copy again. With `tail -n 4`, even the `fail 1` would be gone:
+
+```console title="One test fails, and the code is 0"
+$ node --test test/timing.test.ts | tail -n 5
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 88.673792
+$ echo $?
+0
+```
+
+**At the time limit.** Claude Code gives a command [two minutes, or up to ten](https://code.claude.com/docs/en/tools-reference#timeout-and-output-limits) if Claude asks for more. After that, it can [move the command to the background](https://code.claude.com/docs/en/tools-reference#foreground-commands-that-move-to-the-background). The tests go on, but at that moment there's no result yet. If four agents test at the same time, you get there sooner. A [queue for the suites](/posts/parallel-agents-one-test-suite-at-a-time/) helps, but the wait counts too, so use it with a background command.
+
+**In the background.** A run there can be stopped before it's done, for example [together with the subagent that started it](https://code.claude.com/docs/en/tools-reference#when-a-background-command-stops), or by the time limit of `claude -p`.
+
+## What the rule leaves to you
+
+`EXIT=0` doesn't say that anything was tested. With a filter that matches no test, `node --test` ends with 0 too, and Node 22 even counts the file as one passed test. That's why the rule asks for the number. Compare it with the usual one.
+
+A rule in `CLAUDE.md` is also only a request. The [Claude Code docs](https://code.claude.com/docs/en/best-practices) say that "All tests pass" on its own "tells you very little", and that you should ask for the command and its output. Here you can check the claim yourself, with the path from its answer:
+
+```bash
+tail -n 1 /path/from/the/answer
+```
+
+If you want it enforced, the same page shows a `Stop` hook that sends Claude back to work when a check fails.
+
+## In devflow, it's built in
+
+With devflow, there's nothing to paste. `/devflow:implement` takes a task from the code to the pull request. When the code is written, an agent called Validate runs the build, the type check, the linter and the tests, as far as your project has them. It isn't allowed to repair anything. It reports `PASS`, `FAIL` or `BLOCKED`, and it takes that from the last line of the log.
+
+After a `FAIL`, another agent gets the failures and fixes them, twice at most. `BLOCKED` is for a run without a result. Then the command stops, no pull request opens, and you get the cause and the path of the log. No agent starts to repair code that may be fine. If a run hangs, devflow waits for it. Press Esc, and if it still runs, stop it in `/tasks`.
+
+The final report has a part called `Not tested or assumed`. There, the agent that wrote the code lists each of its checks that didn't run. And if the agent that tries out the acceptance criteria had to skip one that matters, its status says so:
+
+```text title="Example data"
+### Status: PASS (1 BLOCKING scenario skipped: no browser tools)
+```
+
+Read the brackets too, because `PASS` stands there even if all of them were skipped.
+
+If a test file that your branch didn't touch fails on a timeout or a busy port, Validate runs it once more on its own, and a green second run counts. Only Validate's own report names that file. And `/devflow:resolve`, which fixes the findings of a review, pushes its commits even without a result. So look for `FAILED (Validate blocked)` in its report before you merge.
+
+Let your CI run the tests again in any case. If a script should compare the claims with those CI runs, there's the [test plan](/posts/devflow-test-plan-with-evidence/).
+
+## Start with the rule or with devflow
+
+The rule needs no installation. Paste it, open a new session, and ask Claude to run your tests. The answer should have a path and a number of tests in it.
+
+For devflow you need Node 22 or later. Start a new session after the installation:
+
+```bash
+npx devflow-kit init
+```
+
+Give `/devflow:implement` the next small thing on your list. In its report, read `Not tested or assumed` before you open the diff.

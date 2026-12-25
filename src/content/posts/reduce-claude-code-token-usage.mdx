@@ -1,0 +1,116 @@
+---
+title: "How to reduce Claude Code token usage: what each change saves, from 98% to nothing"
+date: 2026-12-23
+written: 2026-12-23
+theme: limits-and-cost
+related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-opus-vs-sonnet, claude-code-hooks-example]
+checkAgain: 2027-01-23
+seoTitle: "How to reduce Claude Code token usage, measured"
+description: "What to clear, cut and switch off to use fewer tokens in Claude Code, with the measured effect of each change and what you lose. Most of it needs no extra tool."
+kind: guide
+tags: [claude-code, tokens, git, skim]
+draft: false
+---
+
+To use fewer tokens in Claude Code, keep the conversation short, set the model and the effort for the job, and let less text in from commands and files. The first one needs no setup: type `/clear` when you start something unrelated. Claude Code sends the whole conversation with every request, so whatever you keep out is saved again each time, at the lower price for cached text.
+
+The [docs page on costs](https://code.claude.com/docs/en/costs#reduce-token-usage) has a long list of tips and hardly a measurement. Here's what five changes did to the text that reaches Claude:
+
+| Change | Before and after | Saved | What you lose |
+| --- | --- | ---: | --- |
+| `git log --oneline` for `git log`, the last 10 commits | 27,516 to 530 characters | 98% | author, date, and the message below its first line |
+| The function signatures for the whole file, one Rust file | 12,365 to 1,479 tokens | 88% | the function bodies |
+| `git diff -U0` for `git diff`, 24 diffs | 294,311 to 210,780 characters | 28% | the unchanged lines around each change |
+| `git diff` through skim, the same 24 | 294,311 to 282,951 characters | 4% | header lines of the diff |
+| Only the last 100 lines of a long test run that passed | about 2,000 (a preview) to 4,388 characters | nothing | everything above them |
+
+The commits are from the repo of [skim](https://github.com/dean0x/skim), a code reader I made for agents, and its commit messages are long. Each row is about one command, so don't add them up.
+
+## Long output is cut already
+
+The last row looks like a mistake. The whole test log had about 62,000 characters, and 100 lines of it have 4,388. That would be 93% less, if Claude got the whole log.
+
+It doesn't. By default, a successful command puts [up to about 30,000 characters](https://code.claude.com/docs/en/tools-reference#output-limits) into the conversation. If there's more, Claude gets a preview of up to 2,000 characters and the path of a file with the rest. A failed command gives about 10,000, from the start and the end. So cutting a very long output yourself saves nothing until Claude opens that file.
+
+Among commands, the expensive ones are those just under the limit. Ten long commit messages are 27,516 characters, and twenty would've been a preview. Diffs work the same way: the 24 in the table are under the limit. On one that's over it, `-U0` saves nothing, and if the diff gets just short enough to go in whole, you pay more than before.
+
+## What an old conversation costs
+
+In 173 finished tasks in my repos, 95% of the tokens were old conversation, read again from the cache. They made about 36% of the cost at API prices.
+
+On Opus 5.6 and Sonnet 5.6, reading a token from the cache costs [5% of the normal input price](https://platform.claude.com/docs/en/about-claude/pricing). That sounds like nothing. But with 150,000 tokens in the conversation, each request then costs as much as 7,500 new input tokens before anything new is in it. A request goes out every time Claude has used its tools, too, and not only when you type.
+
+A break is worse. The cache lasts five minutes or an hour, depending on your setup. Come back later than that, and all 150,000 tokens are written to the cache again, at 1.25 or 2 times the input price. That's as much as 25 or 40 of those requests.
+
+So if the old conversation has nothing to do with the next task, use `/clear`, which costs nothing. `/compact` has to read the conversation before it can shorten it. That's cheap while the cache is warm and expensive after a long break.
+
+## Effort: check whether you ever raised it
+
+Since Opus 5.5 and Sonnet 5.5, the default effort is `medium`. If you never touched it, there's nothing to take back here. There is if you once saved `xhigh`, or if one of your agent files asks for it.
+
+How much, you can see in [a comparison by Anthropic](https://claude.dev/blog/spending-your-effort/) on hard coding tasks. Fable 5.1 used about 73,000 tokens in the median attempt at `low` and 222,000 at `max`. So the lowest level took a third of the tokens, and it passed about a third less often. Lower the effort for a job where a miss is cheap, and leave it up where it isn't.
+
+`/effort medium` sets the level and saves it as your default for that model. To change only this session, open `/effort` and press `s`. For one agent, it's two lines in its Markdown file:
+
+```yaml title=".claude/agents/reviewer.md"
+---
+name: reviewer
+description: Reviews a diff for bugs
+model: opus
+effort: high
+---
+```
+
+An agent on Sonnet is cheaper because its tokens are. In [our own runs](/posts/claude-code-opus-vs-sonnet/), Sonnet 5.5 used hardly fewer of them than Opus.
+
+## Files: the outline before the whole thing
+
+If Claude only has to find a function, it doesn't need the bodies of all the others. `skim cache.rs --mode=signatures` prints the functions of a 1,479-line file from [mdscript](https://github.com/dean0x/markdown-script) without them, and that's the 88% in the table, by skim's own token count.
+
+For one language, a pattern gets you most of the way. This one is for Rust, and its list is about as short:
+
+```console
+$ grep -nE '^ *(pub(\([a-z]+\))? )?(async )?fn ' cache.rs
+```
+
+It misses two `unsafe fn` in this file and the rest of a signature that runs over several lines. skim reads the syntax, so it has those too, and it does the same for other languages without a new pattern each time.
+
+Either way, the bodies are gone. That's fine for finding a function and [wrong for changing one](/posts/claude-code-large-codebase/).
+
+## Command output: logs, tests, diffs
+
+You can ask for `git log --oneline` in your `CLAUDE.md`. That's a request, and nothing enforces it.
+
+skim's hook makes a similar swap by itself, outside auto mode, so it also works when Claude forgets. The agent gets hash, first line, age and author of each commit, the same as from `git log --format='%h %s (%cr) <%an>'`, and [a line that says](/posts/claude-code-hooks-example/) that the message text is missing.
+
+For tests, the Claude Code docs have [a hook](https://code.claude.com/docs/en/costs#offload-processing-to-hooks-and-skills) that keeps the last 100 lines. Before you copy it:
+
+- For a run that passed, it only helps with a log between those 100 lines and the limit.
+- It only knows `npm test`, `pytest` and `go test`, and only if nothing like a pipe or `&&` is in the command. `npm run test`, `cargo test`, `cd app && npm test` and even `npm test 2>&1` go through unchanged.
+- It adds `| tail -n 100`. In a plain shell, the exit code is then the one from `tail`, so a failed run can end with 0. And if the message of an early failure is above the last 100 lines, Claude doesn't get it.
+
+Most of a diff is the change itself, so there's less to cut. Without the lines around each change, Claude may have to open the file to see what's around it. `git diff --stat` is far smaller and shows no code at all.
+
+## Every agent brings its own conversation
+
+A subagent keeps long output out of your main conversation, but its own requests count too. In the same 173 tasks, agents made about 69% of the cost. For agent teams, the docs give a number of their own: [about 7 times the tokens](https://code.claude.com/docs/en/costs#manage-agent-team-costs) of a standard session when the teammates run in plan mode.
+
+Leaving an agent out saves all of its tokens. Which ones you can leave out is [a question of what they find](/posts/multi-agent-orchestration-claude-code/).
+
+## Look at your own first
+
+```text title="In a Claude Code session"
+/usage
+/context
+```
+
+On a paid plan, `/usage` lists what drew on your limit on this machine, and recommends a change for some habits behind at least 10% of it. Press `w` for the last seven days. That share is how much of your usage the row is about, and not what the change would save. `/context` shows what fills the conversation right now. If that's a long `CLAUDE.md` or a pile of MCP servers, shorten the one and switch off the others.
+
+For a single command, compare the sizes:
+
+```console
+$ git log -n 10 | wc -m
+$ git log --oneline -n 10 | wc -m
+```
+
+If your commit messages are one line long, the gap is much smaller. And if a number is over 30,000, Claude only gets the preview.

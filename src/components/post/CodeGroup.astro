@@ -1,0 +1,150 @@
+---
+interface Props {
+  label: string;
+}
+---
+
+<div class="code-group">
+  <div class="tabs needs-js" role="tablist" aria-label={Astro.props.label}></div>
+  <slot />
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.code-group').forEach((group, id) => {
+    const list = group.querySelector<HTMLElement>('[role=tablist]')!;
+    const blocks = [...group.querySelectorAll<HTMLElement>(':scope > .code')];
+    const tabs = blocks.map((block, i) => {
+      const panel = document.createElement('div');
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.role = 'tab';
+      tab.id = `code-tab-${id}-${i}`;
+      tab.textContent = block.querySelector('figcaption > span')?.textContent ?? `Code ${i + 1}`;
+      panel.role = 'tabpanel';
+      panel.id = `code-panel-${id}-${i}`;
+      panel.setAttribute('aria-labelledby', tab.id);
+      tab.setAttribute('aria-controls', panel.id);
+      block.replaceWith(panel);
+      panel.append(block);
+      list.append(tab);
+      return { tab, panel };
+    });
+
+    const select = (index: number) => {
+      tabs.forEach(({ tab, panel }, i) => {
+        panel.hidden = i !== index;
+        tab.ariaSelected = String(i === index);
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+    };
+    const activate = (index: number) => {
+      select(index);
+      const target = tabs[index]!.tab;
+      target.focus({ preventScroll: true });
+      const left = target.offsetLeft - list.scrollLeft;
+      if (left < 0 || left + target.offsetWidth > list.clientWidth) {
+        list.scrollLeft = target.offsetLeft + (target.offsetWidth - list.clientWidth) / 2;
+      }
+    };
+    select(0);
+    tabs.forEach(({ tab }, i) => {
+      tab.onclick = () => activate(i);
+      tab.onkeydown = (event) => {
+        const last = tabs.length - 1;
+        let index: number;
+        switch (event.key) {
+          case 'ArrowLeft': index = i === 0 ? last : i - 1; break;
+          case 'ArrowRight': index = i === last ? 0 : i + 1; break;
+          case 'Home': index = 0; break;
+          case 'End': index = last; break;
+          default: return;
+        }
+        event.preventDefault();
+        activate(index);
+      };
+    });
+  });
+</script>
+
+<style>
+  .code-group > :global(.code + .code) {
+    margin-top: 24px;
+  }
+
+  :global(html.js) .code-group {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+  }
+
+  /* Reserve the tab row and the first block before the module runs. */
+  :global(html.js) .code-group > :global(.code ~ .code),
+  :global(html.js) .code-group :global(figcaption > span) {
+    display: none;
+  }
+
+  :global(html.js) .code-group :global(.code) {
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 12px 12px;
+  }
+
+  :global(html.js) .code-group :global(figcaption) {
+    position: absolute;
+    right: 8px;
+    top: -39px;
+    padding: 0;
+  }
+
+  .tabs {
+    position: relative;
+    display: flex;
+    height: 44px;
+    margin-right: 48px;
+    padding-inline: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    anchor-scope: --active-tab;
+  }
+
+  .tabs :global(button) {
+    flex: none;
+    padding-inline: 12px;
+    color: var(--soft);
+    font: 400 13px/1.5 var(--pixel);
+    letter-spacing: -0.2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    outline-offset: -4px;
+    transition: color 0.15s;
+  }
+
+  .tabs :global(button:hover) {
+    color: var(--text);
+  }
+
+  .tabs :global([aria-selected='true']) {
+    anchor-name: --active-tab;
+    color: var(--bright);
+    box-shadow: inset 0 -2px var(--accent);
+  }
+
+  @supports (anchor-scope: --active-tab) and (left: anchor(left)) {
+    .tabs :global([aria-selected='true']) {
+      box-shadow: none;
+    }
+
+    .tabs:not(:empty)::after {
+      content: '';
+      position: absolute;
+      position-anchor: --active-tab;
+      left: anchor(left);
+      right: anchor(right);
+      bottom: 0;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--accent);
+      transition: left 0.3s var(--ease), right 0.3s var(--ease);
+    }
+  }
+</style>

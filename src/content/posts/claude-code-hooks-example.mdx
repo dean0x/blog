@@ -1,0 +1,151 @@
+---
+title: "A Claude Code hook example: rewrite a command before it runs"
+date: 2026-03-27
+written: 2026-12-23
+theme: context
+related: [reduce-claude-code-token-usage, claude-code-large-codebase, skim-token-budget-cap-what-a-read-costs]
+checkAgain: 2027-03-23
+seoTitle: "Claude Code hooks example: rewrite a command"
+description: "A Claude Code hook in nine lines that turns git log into its short form, how to test it, and a ready-made hook that does the same for tests, builds and linters."
+kind: feature
+project: skim
+version: "2.0.0"
+tags: [skim, hooks, coding-agents]
+draft: false
+---
+
+A Claude Code hook can change a command before it runs. This one turns a plain `git log` into `git log --oneline`:
+
+```bash title=".claude/hooks/short-log.sh"
+#!/bin/bash
+input=$(cat)
+command=$(jq -r '.tool_input.command' <<<"$input")
+[ "$command" = "git log" ] || exit 0
+
+jq '{hookSpecificOutput: {
+  hookEventName: "PreToolUse",
+  updatedInput: (.tool_input + {command: "git log --oneline"})
+}}' <<<"$input"
+```
+
+It needs `jq`, and `chmod +x` on the file. This entry makes Claude Code call it before each shell command:
+
+```json title=".claude/settings.json"
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/short-log.sh",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The script gets the call as JSON. If it prints nothing and exits with 0, the command runs as it was. [`updatedInput` replaces the whole input](https://code.claude.com/docs/en/hooks#pretooluse-decision-control), which is why the script adds the new command to the old fields and doesn't send it alone. You can try it without a session:
+
+```console
+$ echo '{"tool_name":"Bash","tool_input":{"command":"git log","description":"Show history"}}' | .claude/hooks/short-log.sh
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "updatedInput": {
+      "command": "git log --oneline",
+      "description": "Show history"
+    }
+  }
+}
+```
+
+With `git log | grep fix` it prints nothing, so that command stays as it was. When both cases work, start a session and ask for the log once.
+
+Keep it to one hook that rewrites. If two of them change the same command, Claude Code [doesn't say which one wins](https://code.claude.com/docs/en/hooks-guide#limitations).
+
+## The same idea for many commands
+
+A script like this covers one command. An agent runs many, and it reads all of their output: logs, test runs, builds, linters. [skim](https://github.com/dean0x/skim) is a command-line tool that makes code and command output shorter for coding agents, and it brings a hook of this kind. Your agent types `git log`, and the command that runs is `skim git log`. The agent doesn't have to know that skim exists.
+
+Here are two commits from skim's own history, first from git and then through skim:
+
+```console title="skim 3.14.0, December 2026"
+$ git log -n 2 1a090e27
+commit 1a090e274ce40cd84bcb336d72c80bef0dc7b1fd
+Author: Dean Sharon <…>
+Date:   Tue Feb 24 23:11:01 2026 +0200
+
+    chore: add CODEOWNERS and LICENSE to plugin directory
+    
+    These must live inside plugins/skimmer/ so the subtree sync
+    includes them in the standalone dean0x/skimmer repo.
+
+commit 37edf09f192fa1d880e1be4b291c020dbc1ba7e7
+Author: Dean Sharon <…>
+Date:   Tue Feb 24 23:09:44 2026 +0200
+
+    fix(ci): add workflow_dispatch trigger and self-path to sync workflow
+
+$ skim git log -n 2 1a090e27
+1a090e27 chore: add CODEOWNERS and LICENSE to plugin directory (10 months ago) <Dean Sharon>
+37edf09f fix(ci): add workflow_dispatch trigger and self-path to sync workflow (10 months ago) <Dean Sharon>
+```
+
+The `…` stands for an email address. With more commits, the difference grows. The last 60 before version 3.12.0 are about 180 KB in git's form, because my commit messages there are long. Claude Code puts a result into the conversation if it has [up to about 30,000 characters](https://code.claude.com/docs/en/tools-reference#output-limits). If it's longer, the agent gets a short preview and the path of a file. skim's list of the same 60 commits is about 5.5 KB, so the agent sees all of them.
+
+## The way back to the full text
+
+The first commit says why those two files must stay where they are. The short version leaves that out, and tells the agent so on stderr:
+
+```text wrap
+[skim] git log: commit bodies are hidden (1 of 2 commits have one) — SKIM_PASSTHROUGH=1 for full output
+```
+
+An agent that wants to tidy up that folder would need the sentence. `skim git show 1a090e27` prints it, and so does the original command with `SKIM_PASSTHROUGH=1` in front.
+
+For code, the hook is more careful. An agent that runs `cat` on a code file gets the exact file. `head` on one becomes a skim read of the same length, and its last line says how many lines are missing and names the same variable. `git diff` keeps the changed lines: skim shows its own view if it's shorter, and git's own diff if it isn't. Mostly it isn't, so the savings come from logs and tests, not from diffs.
+
+## What it swaps, and what it leaves
+
+`skim init` writes a small shell script and registers it in the agent's settings, like the one above. If skim has a rule for a command, the script answers with a new one. If not, it prints nothing.
+
+`skim rewrite` shows the answer without running anything:
+
+```console title="skim 3.14.0"
+$ skim rewrite "git log -n 2"
+skim git log -n 2
+$ skim rewrite "cargo test && git log -n 2"
+skim cargo test && skim git log -n 2
+$ skim rewrite "git log | grep fix"
+$ echo $?
+1
+```
+
+The last one has no answer on purpose. `grep` should search what git wrote, so a command with a pipe stays as it is. The one exception is `| cat`. If you write a hook of your own, copy that rule: a shorter text in front of a `grep` changes what it finds.
+
+## Permissions and auto mode
+
+This part holds for any hook that rewrites, also for the one at the top. The new command is what your permission rules see. Claude Code [checks the rules against the command that the hook returns](https://code.claude.com/docs/en/hooks#pretooluse-decision-control), and skim's answer there never includes an approval. Since 3.14.0, it also looks at your own ask and deny rules first: if one matches the command as it was typed, skim doesn't change it, so the rule still counts. It can't see rules that come from a command-line flag or a server. If you allow `git log`, you may need a second rule for `skim git log`.
+
+In auto mode, a changed command can cost an extra model turn, and in some setups Claude Code [can deny it](https://code.claude.com/docs/en/hooks#pretooluse-decision-control). So skim's hook leaves nearly every command alone there. A second hook shortens the output after the run instead, for `cargo test`, `pytest` and some linters, if the run succeeded. `git log` stays long in auto mode.
+
+## In, out, and once without
+
+What you'd save depends on what your agent runs. `skim discover` looks at that before you install the hook. It reads the stored sessions of your agents and marks the commands that skim has a rule for. For file reads and for some test and lint commands, it also measures what skim would've saved.
+
+```console
+$ npm install -g rskim
+$ skim discover --since 7d
+$ skim init --agent claude-code
+$ SKIM_PASSTHROUGH=1 git log -n 2
+$ skim init --uninstall
+```
+
+Without `--agent`, `skim init` sets up every supported agent it finds. Today the hook changes commands only in Claude Code. The other agents get the written guide.
+
+The line with `SKIM_PASSTHROUGH=1` is for a single command that you want in full. The last one takes the hook out again.

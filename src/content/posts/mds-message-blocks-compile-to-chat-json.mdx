@@ -1,0 +1,161 @@
+---
+title: "Write a chat prompt as plain text, and compile it to the JSON list of messages"
+date: 2026-06-28
+written: 2026-12-23
+theme: prompts-as-code
+related: [prompt-template-with-variables, mds-fmt-refuses-to-change-what-a-prompt-compiles-to]
+description: "Write a chat prompt without quotes and brackets. @message blocks in a template become the JSON list with roles, examples come from a loop, and pasted code stays text."
+kind: feature
+project: mds
+version: "0.3.0"
+tags: [mdscript, prompts, json]
+draft: false
+---
+
+A code review prompt with two examples in it is six messages: the instructions, two made-up questions, two model answers, and the code you want reviewed. An API takes them as a JSON list, with a role on each one.
+
+Written in JSON, the instructions are one long string with `\n` and `\"` in it. Written in code, they're pieces of string between brackets. Either way, you edit prose through quotes and brackets.
+
+Here's the same prompt as a template for [mdscript](https://github.com/dean0x/markdown-script), my compiler for Markdown templates. Its command is `mds`.
+
+```md title="review.mds"
+---
+language: Go
+strict: true
+shots:
+  - ask: "x := getUser(); return x.Name"
+    reply: "getUser can return nil. Check it before you read Name."
+  - ask: "for i := range items { go work(i) }"
+    reply: "OK."
+---
+@message system:
+You review {{language}} code. Answer in one or two sentences.
+@if strict:
+
+If the code is fine, answer "OK." and nothing else.
+@end
+@end
+
+@for shot in shots:
+@message user:
+{{shot.ask}}
+@end
+@message assistant:
+{{shot.reply}}
+@end
+@end
+
+@message user:
+{{code}}
+@end
+```
+
+Each `@message` block has a role and a body, and it compiles to one entry in the list:
+
+```console title="mds 0.11.0"
+$ mds build review.mds --set-string code='defer f.Close()' -o -
+[
+  {
+    "role": "system",
+    "content": "You review Go code. Answer in one or two sentences.\n\nIf the code is fine, answer \"OK.\" and nothing else."
+  },
+  {
+    "role": "user",
+    "content": "x := getUser(); return x.Name"
+  },
+  {
+    "role": "assistant",
+    "content": "getUser can return nil. Check it before you read Name."
+  },
+  {
+    "role": "user",
+    "content": "for i := range items { go work(i) }"
+  },
+  {
+    "role": "assistant",
+    "content": "OK."
+  },
+  {
+    "role": "user",
+    "content": "defer f.Close()"
+  }
+]
+```
+
+A third example is two more lines in the front matter. With `--set strict=false`, the first message loses its last sentence. And if you forget `code`, the build stops with `undefined variable 'code'` and exits with 1.
+
+## The template decides the format
+
+There's no option for JSON. One `@message` block outside a function makes it a messages template, and without `-o` the output lands in `review.json`, next to the source. Without a block you get Markdown, in a `.md` file. The values don't matter for that: a template whose only `@message` sits in an `@if` that's false still gives JSON, an empty list `[]`.
+
+Text between the blocks has no role, so the build stops and shows you the line. Here's the template with a line of text above the loop:
+
+```console
+$ mds build mixed.mds --set code=x -o -
+mds::mixed_content
+
+  × mixed content: non-message content found outside @message blocks
+    ╭─[mixed.mds:18:1]
+ 17 │ 
+ 18 │ Here are two examples.
+    · ───────────┬──────────
+    ·            ╰── non-message content here
+ 19 │ 
+    ╰────
+  help: move all text and interpolations inside @message blocks, or remove the
+        @message blocks to use plain markdown mode
+```
+
+## The code you paste stays text
+
+The last message is the one you don't control. This file has quotes, a tab, a pair of double braces, and a last line that looks like the end of a block:
+
+```go title="get.go"
+func label(id int) string {
+	return "user: " + find(id).Name // {{language}}
+}
+@end
+```
+
+```console
+$ mds build review.mds --set-string code="$(cat get.go)" -o - | jq '.[-1]'
+{
+  "role": "user",
+  "content": "func label(id int) string {\n\treturn \"user: \" + find(id).Name // {{language}}\n}\n@end"
+}
+```
+
+mds reads directives from the template only. A value goes in as it is, so `{{language}}` isn't replaced and `@end` closes nothing. The model still reads it, so an instruction inside that code can reach it.
+
+Use `--set-string` for text like this. `--set` guesses a type first: with `--set code='[1]'`, the message says `1`.
+
+## Three things to look at in the list
+
+These three build without an error, so check them once in the output:
+
+- **The role.** mds takes any word as a role. `@message sytem:` gives you `"role": "sytem"`.
+- **A block inside a function.** Keep `@message` out of a `@define`. If you call one from there, the text arrives and the role doesn't: the template counts as Markdown, and the output is a `.md` file with only the text.
+- **An empty body.** A message with no text is left out. With `--set-string code=`, the list has five entries. The last one is the assistant's "OK.", and there's no question after it.
+
+## From the list to a request
+
+mds makes the list, and you send it with your own client. OpenAI's chat format takes the list as `messages`, with the system message in it (for its current reasoning models, that role is called `developer`). Anthropic wants the system text in a field of its own, and `jq` can move it:
+
+```console
+$ mds build review.mds --set-string code="$(cat get.go)" -o - \
+    | jq '{system: .[0].content, messages: .[1:]}'
+```
+
+In a Node program you don't need the command. `compileFile` from `@mdscript/mds` returns an object with a `kind`. If that's `'messages'`, the list is in `messages`, already parsed:
+
+```ts
+import { init, compileFile } from '@mdscript/mds';
+
+await init();
+const result = await compileFile('./review.mds', { vars: { code } });
+if (result.kind === 'messages') send(result.messages);
+```
+
+`send` is yours. The blocks also work together with a base template, so one team can replace the system message and keep the examples. How that works is in [the post on malleable software](/posts/agent-software-must-be-malleable/).
+
+The command comes with `cargo install mds-cli`, the package with `npm install @mdscript/mds`.

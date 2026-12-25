@@ -1,0 +1,111 @@
+---
+title: "What an agent needs to see from a test run"
+date: 2026-03-27
+written: 2026-12-24
+theme: context
+related: [claude-code-hooks-example, reduce-claude-code-token-usage, skim-token-budget-cap-what-a-read-costs]
+checkAgain: 2027-01-15
+description: "skim shortens the output of tests, builds and linters for coding agents. A passed test run becomes one line, and a failed one keeps the message, the values and the position."
+kind: feature
+project: skim
+version: "2.0.0"
+tags: [skim, testing, coding-agents]
+draft: false
+---
+
+Thirty tests pass, `cargo test` prints a line for each of them, and your agent reads them all. This is the same run through skim:
+
+```console title="skim 3.14.0, December 2026"
+$ skim cargo test
+pass: 30 fail: 0 skip: 0
+```
+
+[skim](https://github.com/dean0x/skim) is a command-line tool that makes code and command output shorter for coding agents. You put `skim` in front of a test, build or lint command. It runs the command, reads the result and prints a shorter one, with the same exit code.
+
+The names of thirty tests that passed don't help an agent with its next step. Two that failed do.
+
+## Two tests fail
+
+Here's a small Rust project with ten good tests and two bad ones:
+
+```console title="A failed run, without the lines from stderr"
+$ skim cargo test
+pass: 10 fail: 2 skip: 0
+ FAIL: tests::applies_discount
+  prices: [40, 60], discount: 10
+
+thread 'tests::applies_discount' (249720825) panicked at src/lib.rs:67:9:
+assertion `left == right` failed: discount must lower the total
+  left: 110
+ right: 90
+ FAIL: tests::parses_port
+  thread 'tests::parses_port' (249720826) panicked at src/lib.rs:6:18:
+called `Result::unwrap()` on an `Err` value: ParseIntError { kind: InvalidDigit }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+```
+
+The ten good tests are a number now. The message, both values and the position are all there, and so is `prices: [40, 60]`, a `println!` from the test itself. If you turn on the backtrace, it stays too, and what cargo wrote to stderr comes along. So a failed run stays longer than a passed one: it's the part that the agent has to work with. If the test code doesn't even compile, the agent gets the compiler's text with nothing taken out.
+
+What happens to compiler warnings depends on the result. If a test fails, you get them in full. If the run passes, they go, and one line on stderr says so:
+
+```text
+[skim] cargo: 2 warnings not shown — SKIM_PASSTHROUGH=1 for full output
+```
+
+## A failed build: one line per error
+
+This project has two type errors:
+
+```console title="A failed build"
+$ skim cargo build
+[skim] cargo: 2 diagnostics summarised (source snippets, help/note lines, explain hints dropped) — run 'cargo' directly for the full output
+FAILED warnings: 0 errors: 2
+ error[E0308]: mismatched types: expected `u16`, found `usize` in src/lib.rs:2
+ error[E0308]: mismatched types: expected `String`, found `&str` in src/lib.rs:7
+```
+
+After that come two more lines from cargo itself. What the compiler said about the first error starts like this:
+
+```text title="cargo build, the first error"
+error[E0308]: mismatched types
+ --> src/lib.rs:2:22
+  |
+2 |     let value: u16 = text.len();
+  |                ---   ^^^^^^^^^^ expected `u16`, found `usize`
+  |                |
+  |                expected due to this
+  |
+help: you can convert a `usize` to a `u16` and panic if the converted value doesn't fit
+```
+
+"Expected `u16`, found `usize`" is the sentence that explains the error, and it stays, with the file and the line. The code around it goes, and so does the help on how to convert the value. To fix line 2, the agent has to open the file, and there it sees the code.
+
+`ruff` gets the same treatment. From `ruff check .`, the agent sees the rule, the file and the line of each finding. The text "Undefined name `dta`" goes, so it has to know what `F821` means.
+
+## Getting the original
+
+For everything that skim took out, put one variable in front:
+
+```console
+$ SKIM_PASSTHROUGH=1 cargo build
+```
+
+This also works if skim's [hook](/posts/claude-code-hooks-example/) is installed, which otherwise turns `cargo build` into `skim cargo build` for your agent. The hook leaves a command with this variable alone, and also one with a pipe, such as `cargo test | tail -5`. Put the variable in front of `cargo`, not in front of `skim`: `SKIM_PASSTHROUGH=1 skim cargo build` still gives an agent the short text.
+
+Sometimes the original comes without the variable. skim compares sizes before it prints, and if its own version isn't smaller, you get the tool's. A very short result, such as a single finding from ruff, can still come out a little longer, because of the line that says it's compressed.
+
+## The commands it knows
+
+- **Tests:** cargo test and nextest, go test, pytest, vitest, jest, playwright, cypress, swift, dotnet
+- **Builds:** cargo (build, check, clippy), tsc, make, gradle, mvn
+- **Linters and formatters:** eslint, ruff, mypy, golangci-lint, biome, oxlint, rubocop, swiftlint, prettier, black, dprint, gofmt, rustfmt
+
+In Claude Code's auto mode, the list is shorter. skim doesn't change the command there, and shortens the result afterwards, if the run succeeded. That covers `cargo test`, pytest and most of the linters, as long as the command is plain, without `2>&1`, a pipe or a variable in front. Builds, `cargo nextest`, vitest, jest, go test and the default format of `ruff check` stay as they are.
+
+## Try it on your last 24 hours
+
+```console
+$ npx rskim discover
+```
+
+`discover` reads the stored sessions of your agents from the last day and shows which kinds of commands skim could have shortened. `--since` sets another time. It changes nothing, so it's a good first look before you [install the hook](/posts/claude-code-hooks-example/), which puts `skim` in front of the commands for you.

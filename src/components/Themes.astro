@@ -1,0 +1,59 @@
+---
+import type { ThemePage } from '@/lib/themes';
+import { path, themePath } from '@/lib/urls';
+
+interface Props {
+  pages: readonly ThemePage[];
+}
+const { pages } = Astro.props;
+---
+
+{pages.length > 0 && (
+  <section aria-labelledby="themes-heading">
+    <h2 id="themes-heading">Themes</h2>
+    <ul>
+      {pages.map(({ theme }) => (
+        <li><a href={path(themePath(theme.id))}>{theme.data.name}</a> <span>{theme.data.question}</span></li>
+      ))}
+    </ul>
+  </section>
+)}
+
+<style>
+  section {
+    margin: 56px 16px 0;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  h2 {
+    margin-bottom: 12px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  li + li {
+    margin-top: 8px;
+  }
+
+  a {
+    margin-inline-end: 8px;
+    text-decoration: underline 1px color-mix(in oklch, currentColor 35%, transparent);
+    text-underline-offset: 4px;
+  }
+
+  a:is(:hover, :focus-visible) {
+    color: var(--text);
+  }
+
+  @media (max-width: 640px) {
+    span {
+      display: block;
+    }
+
+    li + li {
+      margin-top: 16px;
+    }
+  }
+</style>

@@ -1,0 +1,349 @@
+---
+/**
+ * <Chart kind="bars" label="By month" unit="releases" data={[["Jan", 3], ["Feb", 5], ["Mar", 2]]} />
+ * For two series, use series={['skim', 'mds']} and rows like ['Jan', 3, 2].
+ */
+type Props = {
+  kind: 'bars' | 'line';
+  label: string;
+  unit: string;
+  caption?: string;
+} & (
+  | { series?: never; data: readonly [string, number][] }
+  | { series: [string, string]; data: readonly [string, number, number][] }
+);
+
+const { label, unit, kind, series, data, caption } = Astro.props;
+const names = series ?? [unit];
+const rows = data.map(([name, ...values]) => ({ name, values }));
+const count = rows.length;
+const peak = Math.max(...rows.flatMap(({ values }) => values));
+const best = rows.findIndex(({ values }) => values.includes(peak));
+// Choose the smallest round step that gives at most five intervals.
+const target = peak ? peak / 5 : 1;
+const scale = 10 ** Math.floor(Math.log10(target));
+const step = ([1, 2, 5].find((n) => n * scale >= target) ?? 10) * scale;
+const intervals = Math.max(1, Math.ceil(peak / step));
+const ceiling = intervals * step;
+const ticks = Array.from({ length: intervals + 1 }, (_, i) => Number((step * i).toPrecision(12)));
+const x = (i: number) => (i + 0.5) * 100 / count;
+const y = (n: number) => 100 - n / ceiling * 100;
+const bar = (series ? 32 : 60) / count;
+const center = (i: number, j: number) => x(i) + (series && kind === 'bars' ? (j - 0.5) * 1.2 * bar : 0);
+const peakX = center(best, rows[best]?.values.indexOf(peak) ?? 0);
+const radius = count > 24 ? 2 : 3.5;
+// Even steps that end at the last label.
+const labels = (limit: number) => {
+  const stride = Math.ceil(count / limit);
+  return new Set(rows.keys().filter((i) => (count - 1 - i) % stride === 0));
+};
+const [small, medium, large] = [labels(4), labels(7), labels(13)] as const;
+---
+
+<figure class="chart">
+  <div class="card" role="group" aria-label={label}>
+    <div class="bar pixel">{label}<span>{unit}</span></div>
+    {series && <div class="legend">{series.map((name) => <span>{name}</span>)}</div>}
+    <div class="graph pixel">
+      <div class="axis" aria-hidden="true">
+        {ticks.map((tick) => <span style={`top: ${y(tick)}%`}>{tick}</span>)}
+      </div>
+      <div class="plot">
+        <svg width="100%" height="100%" aria-hidden="true" class={kind}>
+          {ticks.map((tick) => <line y1={`${y(tick)}%`} y2={`${y(tick)}%`} x2="100%" />)}
+          {names.map((_, j) => (
+            <g class:list={{ second: j === 1 }}>
+              {kind === 'line' && (
+                <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <polyline points={rows.map(({ values }, i) => `${x(i)},${y(values[j] ?? 0)}`).join(' ')} vector-effect="non-scaling-stroke" />
+                </svg>
+              )}
+              {rows.map(({ values }, i) => {
+                const top = y(values[j] ?? 0);
+                if (kind === 'bars') {
+                  const left = center(i, j) - bar / 2;
+                  return <rect x={`${left}%`} y={`${top}%`} width={`${bar}%`} height={`${100 - top}%`} rx="2" />;
+                }
+                return j === 0 ? <circle cx={`${x(i)}%`} cy={`${top}%`} r={radius} />
+                  : <rect x={`${x(i)}%`} y={`${top}%`} width={2 * radius} height={2 * radius} transform={`translate(-${radius} -${radius})`} />;
+              })}
+            </g>
+          ))}
+        </svg>
+        {rows.map(({ name }, i) => (
+          <span aria-hidden="true" class:list={['tick', { small: small.has(i), medium: medium.has(i), large: large.has(i) }]}
+            style={`left: ${x(i)}%`}>{name.length > 4 ? name.slice(0, 3) : name}</span>
+        ))}
+        <span class="peak" style={`left: ${peakX}%; top: ${y(peak)}%`}>{peak}</span>
+        <div class="cursor" aria-hidden="true"></div>
+        <output aria-live="polite"></output>
+        <input class="needs-js" type="range" aria-label={`${label} in ${unit}`} min="0" max={count - 1} value={best}
+          style={`--column-width: ${100 / count}%`} />
+      </div>
+    </div>
+    <details>
+      <summary>Data table</summary>
+      <table aria-label={`${label} in ${unit}`}>
+        <thead><tr><th scope="col">Label</th>{names.map((name) => <th scope="col">{name}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(({ name, values }) => (
+            <tr><th scope="row">{name}</th>{values.map((value) => <td>{value}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<script>
+  document.querySelectorAll('.chart').forEach((chart) => {
+    const range = chart.querySelector('input');
+    const output = chart.querySelector('output');
+    const rows = chart.querySelectorAll('tbody tr');
+    const names = [...chart.querySelectorAll('thead th')].map((th) => th.textContent);
+    if (!range || !output) return;
+    const show = (index: number) => {
+      const row = rows[index];
+      if (!row) return;
+      const text = [...row.children].map((cell, i) => i ? `${cell.textContent} ${names[i]}` : cell.textContent).join(' · ');
+      range.value = String(index);
+      range.ariaValueText = text;
+      output.textContent = text;
+      output.parentElement?.style.setProperty('--x', `${(index + 0.5) * 100 / rows.length}%`);
+    };
+    show(range.valueAsNumber);
+    range.oninput = () => show(range.valueAsNumber);
+    range.onpointermove = (event) => {
+      if (event.buttons || event.pointerType !== 'mouse') return;
+      const index = Math.floor(event.offsetX * rows.length / range.clientWidth);
+      if (index !== range.valueAsNumber) show(index);
+    };
+  });
+</script>
+
+<style>
+  .card {
+    container-type: inline-size;
+    padding: 16px 18px 4px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .pixel {
+    font-size: 13px;
+    letter-spacing: -0.35px;
+  }
+
+  .bar,
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .bar {
+    justify-content: space-between;
+    color: var(--text);
+  }
+
+  .bar span,
+  .graph {
+    color: var(--quiet);
+  }
+
+  .legend {
+    margin-top: 8px;
+  }
+
+  .legend span::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .legend span + span::before {
+    border: 2px solid var(--soft);
+    border-radius: 0;
+    background: none;
+  }
+
+  .graph {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    margin: 42px 4px 44px 0;
+  }
+
+  .axis {
+    display: grid;
+    text-align: right;
+  }
+
+  .axis span {
+    position: relative;
+    grid-area: 1 / 1;
+    height: 0;
+    line-height: 0;
+  }
+
+  .plot {
+    position: relative;
+    height: 184px;
+  }
+
+  svg {
+    overflow: visible;
+  }
+
+  line {
+    stroke: var(--line);
+  }
+
+  g {
+    color: var(--accent);
+    fill: currentColor;
+  }
+
+  .second {
+    color: var(--soft);
+    fill: var(--card);
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  .bars .second {
+    stroke-width: 1;
+  }
+
+  polyline {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+
+  .second polyline {
+    stroke-dasharray: 5 4;
+  }
+
+  .peak,
+  .tick {
+    position: absolute;
+    translate: -50% -125%;
+  }
+
+  .peak {
+    color: var(--bright);
+    padding-inline: 2px;
+    background: var(--card);
+  }
+
+  /* A bar has no marker to keep clear of, and the lower label stays off the grid line. */
+  .bars ~ .peak {
+    translate: -50% -105%;
+  }
+
+  .tick {
+    display: none;
+    top: 100%;
+    translate: -50% 8px;
+    white-space: nowrap;
+  }
+
+  @container (width < 350px) {
+    .tick.small { display: block; }
+  }
+
+  @container (350px <= width < 540px) {
+    .tick.medium { display: block; }
+  }
+
+  @container (width >= 540px) {
+    .tick.large { display: block; }
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: crosshair;
+    appearance: none;
+  }
+
+  input::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--column-width);
+    height: 100%;
+  }
+
+  input::-moz-range-thumb {
+    width: var(--column-width);
+    height: 100%;
+  }
+
+  .plot:has(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  .cursor,
+  output {
+    visibility: hidden;
+    position: absolute;
+  }
+
+  .cursor {
+    inset: 0 auto 0 var(--x);
+    border-left: 1px dashed var(--text);
+  }
+
+  output {
+    bottom: calc(100% + 9px);
+    right: 0;
+    width: max-content;
+    max-width: 100%;
+    text-align: right;
+    background: var(--card);
+    overflow-wrap: anywhere;
+    color: var(--bright);
+  }
+
+  .plot:has(input:is(:hover, :focus)) :is(output, .cursor) {
+    visibility: visible;
+  }
+
+  .plot:has(input:is(:hover, :focus)) .peak {
+    visibility: hidden;
+  }
+
+  details {
+    border-top: 1px solid var(--line);
+  }
+
+  summary {
+    padding-block: 10px;
+    cursor: pointer;
+  }
+
+  .chart :is(th, td) {
+    padding: 7px 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .chart th:first-child {
+    text-align: left;
+  }
+</style>

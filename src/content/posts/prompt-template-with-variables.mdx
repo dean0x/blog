@@ -1,0 +1,170 @@
+---
+title: "Prompt templates with variables in plain Markdown files"
+date: 2026-05-31
+written: 2026-12-23
+theme: prompts-as-code
+related: [prompt-linting, mds-message-blocks-compile-to-chat-json, mds-fmt-refuses-to-change-what-a-prompt-compiles-to]
+seoTitle: "Prompt template with variables, in plain Markdown"
+description: "Keep a prompt template with variables as a Markdown file in Git. A missing value stops the build, and one template can hold a list, a condition and shared text."
+kind: feature
+project: mds
+version: "0.1.0"
+tags: [mdscript, prompts, coding-agents]
+draft: false
+---
+
+import Aside from '@post/Aside.astro';
+
+A prompt template is a prompt with named gaps that get filled before the model reads it. You can keep it as a plain Markdown file in Git and fill it with a command. Before you pick the command, look at what it does when a value is missing.
+
+`envsubst`, from GNU gettext, fills the gaps from environment variables:
+
+```console
+$ cat prompt.md
+Review the $LANGUAGE code. Sort by $ORDER.
+$ LANGUAGE=Go envsubst < prompt.md
+Review the Go code. Sort by .
+```
+
+There's no value for `ORDER`, and no error either. The model gets half a sentence. Jinja, the usual template engine in Python, [also prints nothing for a missing name](https://jinja.palletsprojects.com/en/stable/api/#undefined-types), until you set `StrictUndefined`. For two gaps and a prompt that you read before you send it, that's fine.
+
+[mdscript](https://github.com/dean0x/markdown-script), a compiler of mine for Markdown templates, stops with an error and shows the line. It's made for prompts that also need a list, a condition, or a paragraph that several files share.
+
+## A template that stays a .md file
+
+```md title="src/reviewer.md" {2}
+---
+type: mds
+name: reviewer
+description: Reviews a diff before the pull request
+tools: [Read, Grep, Bash]
+strict: true
+---
+@import "./_shared.mds" as shared
+
+You are the {{name}}. You read code and change nothing.
+
+Your tools:
+@for tool in tools:
+- {{tool}}
+@end
+
+{{shared.report("severity")}}
+@if strict:
+
+Block the merge if a finding is critical.
+@end
+```
+
+This is an agent definition with an import, a loop and a condition in it. The file is still called `reviewer.md`. Line 2 is the switch for mdscript. The command is `mds`, and its own file extension is `.mds`. But agent definitions, skills and rules are `.md` files, so it also takes a `.md` file that says `type: mds`.
+
+The reason to want a template at all is the shared paragraph. A plain Markdown file can't include another one. If three agents have to report findings in the same way, you paste the paragraph three times, and a change means three edits.
+
+## What comes out
+
+Here the paragraph lives in one place, as a function:
+
+```md title="src/_shared.mds"
+@define report(order):
+Report each finding with its file and line. Sort by {{order}}.
+@end
+```
+
+The build writes a normal Markdown file:
+
+```console title="mds 0.11.0"
+$ mds build src/reviewer.md --out-dir agents
+Compiled to agents/reviewer.md
+$ cat agents/reviewer.md
+---
+name: reviewer
+description: Reviews a diff before the pull request
+tools: [Read, Grep, Bash]
+strict: true
+---
+
+You are the reviewer. You read code and change nothing.
+
+Your tools:
+- Read
+- Grep
+- Bash
+
+Report each finding with its file and line. Sort by severity.
+
+Block the merge if a finding is critical.
+```
+
+`name` and `tools` do two jobs here. The program that loads the agent reads them as front matter, and the body reads them as variables. If you add a tool to the list, the text about the tools follows.
+
+The file name stays as well, only the folder is new. For a skill that matters, because its file has to be called `SKILL.md`. The template can have that name, and so does the output.
+
+The `type: mds` line is gone from the output. The compiled file isn't a template, and `mds build agents/reviewer.md` stops with `not an MDS file`.
+
+A typo in a variable is an error, with the place in the source:
+
+```console title="The same file, with {{tol}} in the loop"
+$ mds build src/reviewer.md --out-dir agents
+mds::undefined_var
+
+  × undefined variable 'tol'
+    ╭─[src/reviewer.md:14:3]
+ 13 │ @for tool in tools:
+ 14 │ - {{tol}}
+    ·   ─┬─
+    ·    ╰── not defined
+ 15 │ @end
+    ╰────
+  help: define 'tol' in frontmatter or imports
+```
+
+<Aside kind="warning" title="One brace or two">
+A variable has two braces. A single brace is plain text, so `{name}` compiles with no error and ends up in your prompt. `mds lint` [finds it](/posts/prompt-linting/).
+</Aside>
+
+Two more things help once a template gets longer. Outside a code block, a line that starts with `@#` is a note to yourself, and it doesn't reach the prompt. And a code block is left as it is, unless you write `+mds` after its language. Then an `@if` works inside it too, so you can switch an example command on or off. A `{{name}}` in there stays as it is. For `@#` you need mds 0.12.0.
+
+## Give the output its own folder
+
+Without `-o`, `--out-dir` or an output folder in `mds.json`, `mds build` writes next to the source and gives the file the extension `.md`. For `chat.mds` that's `chat.md`. For `reviewer.md` it would be the template itself, and mds doesn't write over that:
+
+```console
+$ mds build src/reviewer.md
+mds::io
+
+  × output would overwrite the entry file: "src/reviewer.md"; write it
+  │ elsewhere with -o <file> or --out-dir <dir>
+```
+
+Versions before 0.5.0 did replace the template with its output. If you still have one of those, upgrade before you build a `.md` source.
+
+The folder for the output should be the one that your program reads, and the templates should be somewhere else. A source with the name `reviewer.md` looks like an agent definition to any program that loads agents from a folder.
+
+## `.md` or `.mds`
+
+For a new template, take `.mds`. The output is `.md` in both cases, and a build, `mds fmt` or `mds lint` on a folder finds every `.mds` file in it.
+
+The marker in a `.md` file is for a template that already exists, has links to it, or has to open as Markdown in an editor that doesn't know `.mds`. It works for `mds build`, `mds check`, imports, and `mds watch` on one file. You name each file yourself, because `mds build src` leaves it out without a message, and `mds fmt` and `mds lint` don't take it by its path. From inside `src`, `mds lint - < reviewer.md` does work.
+
+## A value only for this build
+
+`mds build src/reviewer.md --set strict=false -o -` drops the last paragraph, but the output still says `strict: true` at the top, because `--set` doesn't touch the front matter. If a value is only for the build, leave it out of the front matter and pass it each time. Then the build stops with an error when you forget it.
+
+## Try it on one file
+
+The CLI is a Rust program, so you need cargo:
+
+```console
+$ cargo install mds-cli
+$ mkdir -p src agents
+$ cp path/to/your/agent.md src/
+```
+
+Add `type: mds` as the first line of the front matter in the copy, then:
+
+```console
+$ mds check src/agent.md
+$ mds build src/agent.md --out-dir agents
+```
+
+If `mds check` stops with `unknown directive`, the text has a line that starts with a word like `@param`. With the marker on, mds reads that as its own syntax.

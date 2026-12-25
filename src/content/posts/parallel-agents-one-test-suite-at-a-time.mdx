@@ -1,0 +1,102 @@
+---
+title: "Four agents, one laptop: let the test suites take turns"
+date: 2026-12-17
+written: 2026-12-25
+theme: agents-together
+related: [run-several-claude-code-sessions, skim-command-output-tests-builds-lint, claude-code-context-usage-all-sessions]
+checkAgain: 2027-03-25
+seoTitle: "Parallel Claude Code agents: run heavy tests one at a time"
+description: "Put factory lock run in front of your test command, and agents in different terminals run their heavy test suites one after the other, across all your projects."
+kind: feature
+project: factory
+version: "0.2.0"
+tags: [factory, claude-code, ai-agents, testing]
+draft: false
+---
+
+A test runs into its time limit, and one of your agents goes off to repair code that was fine. The real cause was the other three: if your test runner starts one process per core, four agents that test at the same time put 32 of them on an eight-core laptop. Every suite crawls.
+
+The way out is a queue: one suite runs, the others wait. `factory lock run` does that with a few words in front of the command you already use. It's part of [factory](https://github.com/dean0x/factory), my command-line tool for [running several Claude Code sessions from one place](/posts/run-several-claude-code-sessions/). You don't need the rest of it for this. Two terminal windows are enough.
+
+## Try it in two terminals
+
+Install it once, on macOS, Linux or WSL, with Node 22 or later. There's nothing to set up in your projects:
+
+```bash
+npm install --global @dean0x/factory
+```
+
+Then start the tests in both windows like this:
+
+```bash
+factory lock run -- npm test
+```
+
+The first one runs as always, with its normal output. The second one prints a line and waits:
+
+```text title="The second window"
+warning: factory lock run: WAITING. Another run holds the lock, or goes first. This run waits up to 90 minutes.
+```
+
+It looks again every five seconds, and when the first suite has ended, its own tests start.
+
+The two windows can be in different projects, and the commands don't have to match. A `cargo build --release` in one repo waits for the `npm test` in another. There's one lock for everything that you run as the same user on that computer.
+
+It works only for commands that you start this way. A plain `npm test` in a third window doesn't ask anybody. So the agents have to know about it.
+
+## Tell Claude to stand in line
+
+Put this in `~/.claude/CLAUDE.md`, and it counts in all your projects. Change `npm test` to what you use:
+
+```markdown title="~/.claude/CLAUDE.md"
+Run a full test suite only as a background command, like this:
+`factory lock run -- npm test`
+If it prints WAITING, another run goes first. Wait for the result,
+and don't start the command a second time.
+WAIT ENDED means that the tests didn't run.
+Run a single test file directly, without the lock.
+```
+
+The words "background command" matter. Claude Code gives a normal command [two minutes, and ten at most](https://code.claude.com/docs/en/tools-reference#timeout-and-output-limits), and the time in the queue counts. In a session that you work in yourself, a background command has no such limit, and Claude can do something else until its turn comes.
+
+`claude -p "<prompt>"` is stricter: there, [a background command gets 10 minutes](https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands), and the queue can use those up. Add "with a timeout of two hours" to the rule. That's the most that Claude can ask for.
+
+Claude Code may also ask for permission again, because this is a new command to it. Allow the whole line, `Bash(factory lock run -- npm test)`. Don't shorten that to `Bash(factory lock run *)`: any command can stand after the two dashes, so that rule would allow all of them.
+
+Claude Code's sandbox is off unless you turned it on. If it's on, factory can't write its lock file, and the run ends with `NOT STARTED`. You can add the same line, `factory lock run -- npm test`, to [`sandbox.excludedCommands`](https://code.claude.com/docs/en/sandbox-setup#run-a-program-outside-the-sandbox) in `~/.claude/settings.json`. Your test suite then runs without the limits of the sandbox, so do that only where you'd run the tests by hand too.
+
+You can also put the lock into a script, so that the line is short for you too:
+
+```json title="package.json, one line of the scripts"
+"test:all": "factory lock run -- npm test"
+```
+
+Then write `npm run test:all` in the rule and in the permission. The agents still need the rule, because a plain `npm test` goes past the lock. Everybody who uses the script needs factory, so let your CI go on with `npm test`.
+
+## When a run dies
+
+The exit code of your tests comes back unchanged. `factory lock run -- npm test && git push` still pushes only after a green run. If the tests crash, that's an end like any other, and the next one starts.
+
+If you close the window, factory passes the signal on to the tests, and the lock is free once they've stopped. A run that got killed the hard way, or by a restart of the computer, can't block the queue either: whoever waits checks whether the owner of the lock is still alive. After a `kill -9` of factory itself, though, its tests may still be running, so stop those too.
+
+After 90 minutes in the queue, a run gives up. It exits with code 3, and the tests haven't started:
+
+```text title="After 90 minutes (example data)"
+error: factory lock run: WAIT ENDED. This run waited 90 minutes and did not get the lock. The command did not start.
+```
+
+A command that has its turn can keep it for three hours, and then factory stops it. That's plenty for a test suite, but don't put a dev server or a watch mode behind the lock. The command gets no keyboard input there either.
+
+## What belongs in the queue
+
+Full test suites, big builds, and anything that fails when two of it run at once, for example because both want the same port or the same test database. A single test file is done before the wait would be worth it. A suite that keeps only one core busy can run next to the others too.
+
+With three or more in the queue, it isn't always first come, first served. The one that asks first after the lock is free gets it. If you're in a hurry yourself, go to the front:
+
+```bash
+factory lock run --priority -- npm test
+```
+
+That doesn't interrupt the suite that's running. Yours is the next one.
+
+Start with your slowest suite, in two windows. When the second one has printed its line, add the rule to `CLAUDE.md`.

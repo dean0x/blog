@@ -1,0 +1,45 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-italic.woff2') format('woff2');
+  font-weight: 400 600;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Departure Mono';
+  src: url('../assets/fonts/departure-mono.woff2') format('woff2');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fira Code';
+  src: url('../assets/fonts/fira-code.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* System fonts with the measures of the web fonts, so that nothing moves when those arrive. */
+@font-face {
+  font-family: 'Inter fallback';
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  size-adjust: 107.8%;
+  ascent-override: 89.9%;
+  descent-override: 22.4%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Departure fallback';
+  src: local('Courier New'), local('Liberation Mono');
+  size-adjust: 106%;
+  ascent-override: 94.3%;
+  descent-override: 25.7%;
+  line-gap-override: 0%;
+}

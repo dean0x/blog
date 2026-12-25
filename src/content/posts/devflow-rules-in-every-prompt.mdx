@@ -1,0 +1,82 @@
+---
+title: "Claude Code rules: five for every session, the rest only when they fit"
+date: 2026-08-23
+written: 2026-12-24
+theme: context
+related: [devflow-keep-your-own-version-of-a-skill, reduce-claude-code-token-usage, claude-code-hooks-example]
+checkAgain: 2027-03-24
+seoTitle: "Claude Code rules: when each one loads, and for whom"
+description: "Claude Code rules with and without a paths line: when each one loads, which agents start without them, and when a skill or a hook is the better place for a line."
+kind: feature
+project: devflow
+version: "2.0.0"
+tags: [devflow, claude-code, context]
+draft: false
+---
+
+This file is a Claude Code rule. It's one of the 13 that come with the plugins of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code:
+
+```markdown title="go.md, devflow 3.31.2"
+---
+paths: ["**/*.go"]
+---
+# Go
+
+**Errors are values — never ignore them.**
+
+- Small interfaces defined at the consumer, not the producer
+- Channels for communication, mutexes for state — never both
+- No bare goroutines — always handle lifecycle and cancellation
+- Accept interfaces, return structs
+- No `**T` (pointer-to-pointer) — single indirection only; prefer value receivers
+- Quiet form: `go test` without `-v`; re-run only a failing test verbosely
+```
+
+You don't need devflow to have one. Put a Markdown file into `.claude/rules/` in your project, or into `~/.claude/rules/` for all your projects, and the next session reads it. The `paths` line decides when.
+
+## With paths, and without
+
+A rule that has patterns in `paths` waits. [Claude Code loads it](https://code.claude.com/docs/en/memory) when Claude reads, writes or edits a file that matches, or looks at one with `cat` or `head`. In a project without Go, `go.md` never gets loaded.
+
+A rule without `paths` is there from the start, like your `CLAUDE.md`. devflow writes `paths: []` in those. A default install has five:
+
+| Rule | Characters | What it's about |
+| --- | ---: | --- |
+| `security` | 379 | queries, secrets, checks at the edges |
+| `context-economy` | 428 | read parts of a file, count before you print |
+| `reliability` | 469 | a limit on every loop and retry |
+| `engineering` | 630 | errors as values, no hidden side effects |
+| `quality` | 1,261 | existing patterns, dead code, tests, docs |
+
+The eight for languages and UI, Go among them, come with optional plugins. Two more, `behavior` and `compliance`, are switches that are off until you turn them on.
+
+## Which lines earn a place
+
+Together the five are around 770 tokens, so the cost isn't the reason to keep a rule short. The [docs of Claude Code](https://code.claude.com/docs/en/memory) name a better one: in long instruction files, the single line gets followed less. They advise staying under 200 lines per `CLAUDE.md`. Nine of devflow's 13 rules have eight lines of text or fewer, and the longest has 13.
+
+For your own rules, start with what your reviews keep finding. In a sample of ours, about a fifth of the findings were about docs that no longer matched the code. A tenth were about something built a second time. Both are now one line in `quality`: update the docs that state the old fact, and look for the existing owner before you build.
+
+## If an agent ignores your rule
+
+Check first if that agent got the rule at all. Subagents start with their own context, and most of them load your `CLAUDE.md` and the rules again. The built-in Explore and Plan agents don't. An agent file can opt out as well, with `omitClaudeMd: true`. Rules with `paths` still load there when the agent opens a matching file.
+
+14 of devflow's 23 agents opt out, which saves them the whole `CLAUDE.md` at each start. The one that runs your tests doesn't need to know how you like your interfaces, so it has a few lines of its own in place of the rules. Those that write or review code keep them.
+
+## A rule or a skill
+
+devflow has both for security. The rule is the 379 characters from the table, five bullets. The skill has 3,493, and four more files with examples to look things up in. Of the skill, a session only holds the description. The text comes in when an agent asks for it, for example the reviewer whose job is security.
+
+That's how I'd split your own. If a line has to hold in every change and fits in one sentence, it's a rule. If it needs examples, or only matters for one kind of work, make it a skill. For one kind of file, use `paths`.
+
+If something must never happen, neither will do. A rule is text, and the docs say that Claude "tries to follow it, but there's no guarantee of strict compliance". [A hook](/posts/claude-code-skip-permissions/) can refuse the command.
+
+## Change devflow's five
+
+The five come with a normal devflow install. To change one, put [your own version](/posts/devflow-keep-your-own-version-of-a-skill/) in its place. An empty file doesn't count as one, so write at least the line you want to keep.
+
+```bash
+npx devflow-kit rules --list       # which ones are installed
+npx devflow-kit rules --disable    # remove all of them
+```
+
+The Go rule at the top isn't in the default install. It comes with the plugin for Go, or you copy the block from here.

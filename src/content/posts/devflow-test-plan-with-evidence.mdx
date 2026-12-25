@@ -1,0 +1,84 @@
+---
+title: "A test plan where a script sets the ticks, not the model"
+date: 2026-09-27
+written: 2026-12-24
+theme: review-and-quality
+related: [devflow-commands-from-plan-to-release, ai-code-review-bottleneck, devflow-code-review-many-angles]
+checkAgain: 2027-03-24
+seoTitle: "A test plan for AI-written code, with proof for each line"
+description: "An agent can write that all tests pass, true or not. In a devflow test plan, a script checks each line against the commit and the CI run, and only then sets the tick."
+kind: feature
+project: devflow
+version: "2.5.0"
+tags: [devflow, claude-code, testing, compliance]
+draft: false
+---
+
+An agent that writes code can also write "all tests pass" under it, and in a normal pull request you can't tell if that's true. So I took the tick away from the model. In [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, the model writes the lines of the test plan. A script looks at the commit and the CI runs, and only the script sets a tick. When the code under a line changes, the tick goes away again.
+
+You read the lines without a tick, and you know what's left to check before you merge. Here are two lines from [a real pull request](https://github.com/dean0x/devflow/pull/672):
+
+```markdown title="Pull request 672 in dean0x/devflow, from the description"
+- [x] TP-8 (AC-3) Phase 8 Requires lists BASE_REF and GATE_LEVEL in both builds; a probe that drops either is reported — method:ci [files: tests/guards/validate-lint-pack.test.ts, tests/evidence/implement-flow.test.ts]
+- [ ] TP-15 (AC-5) A lean run whose QA fix leaves the pack unable to run shows UNVERIFIED in the final report and in the PR body Testing part — method:manual
+```
+
+The first one ran in CI and passed. The second one is open, and the description says why: that line needs a live run, and "a live run needs a sandbox login".
+
+## What a line has to say
+
+`TP-15` is the number of the line, `AC-5` the acceptance criterion that it checks. `/devflow:plan` writes at least one line for each criterion, before there's any code. If you start without a plan, `/devflow:implement` derives them from the criteria in the issue.
+
+The end of the line says how it gets checked. `ci` means a run on GitHub Actions, `local` a command on your machine, `manual` anything else. `files` names the code that the line depends on, and that's what makes it go stale later.
+
+## From a claim to a tick
+
+After the code is written, a test agent works through the plan. For each line it reports `PASS`, `FAIL` or `SKIP`, together with the commit. That's only a claim. The script then looks at the commit and at the runs on GitHub, and picks one of six states:
+
+| State | When |
+| --- | --- |
+| `VERIFIED-CI` ✓ | a `ci` line, claimed as passed, and every Actions run on that commit is green |
+| `ATTESTED-LOCAL` ✓ | claimed as passed, with the expected exit code of the local command, or checked by hand, or on a commit without any Actions run |
+| `STALE` | the claim is for an older commit, and one of the line's files has changed since |
+| `FAILED` | claimed as failed, a wrong exit code of the local command, or for a `ci` line a red run on that commit |
+| `UNVERIFIED` | no claim, a skip, or the text of the line was changed after the claim |
+| `INDETERMINATE` | something is missing, for example a run that hasn't finished |
+
+Only the first two get a tick. So if the review leads to another commit, only the lines that name a changed file lose their tick. A line that names no files goes stale with every commit. `/devflow:resolve`, the command that fixes the findings of a review, runs the stale ones again.
+
+The script does say no. In devflow's own repo, it left 249 of 2,510 lines without a tick. Most of them had no result to check. 21 had one, and then a later commit changed a file under them.
+
+## Which tick to trust how far
+
+For `VERIFIED-CI`, GitHub has to agree. For `ATTESTED-LOCAL` you have the word of the agent, and the script doesn't run the command a second time. That's why the comment on a pull request counts them separately: 672 has `VERIFIED-CI 16, ATTESTED-LOCAL 1, UNVERIFIED 2`.
+
+A tick is also only as good as its line. The script knows that all runs on the commit were green, not that one of them tests what the line says. So when you approve the plan, look for lines like "the page works", and ask for the name of the test.
+
+## Put it in the pull request
+
+In the default setup, all of this stays on your machine. The plan and the claims are in `.devflow/docs/evidence-<branch>.md`, the states in a file next to it.
+
+To have the lines in the pull request, where your reviewers see them, you turn on compliance:
+
+```bash
+npx devflow-kit compliance --enable
+```
+
+It's called that because it started as a review for rules like GDPR and HIPAA. You can name the frameworks you work under, GDPR, HIPAA, PCI DSS, SOC 2, ISO 27001 or SOX, with `--set`, or none. The switch gives you a record and a reviewer that knows what to look for, not a certificate. This is what changes:
+
+- The test plan goes into the description, and the states into one comment that's updated in place. In a public repo, everybody can read the lines.
+- If a change has no issue or no test plan, devflow asks you for a reason and writes it into the description, or it stops.
+- The code review gets one more reviewer when the diff touches things like personal data, logins, payments or logs.
+- Before a release, every commit since the last one is matched to an issue. For a commit without one, devflow asks you for a reason, or it stops.
+
+A team can ask for the stricter rules with one line in `.devflow/project.json`, `{"version":1,"evidence":"required"}`. It counts from the main branch, so a feature branch can't lower it. But it doesn't switch on the posts. For those, each person needs the command above.
+
+If a person ticks a box by hand, the next update by the script sets it back.
+
+## Let GitHub block the merge
+
+The checks run inside the devflow commands, so a pull request that somebody opens without devflow skips them. To block a merge for everybody, turn on [required status checks](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) in GitHub, and an approval by somebody else. The two fit together: GitHub stops a red build, and the test plan shows the lines that no build covers, like TP-15 above.
+
+## Start with the plan
+
+Install devflow with `npx devflow-kit init`, and give `/devflow:plan` your next feature. The test lines are in the plan before there's any code, and that's the cheapest moment to change one.

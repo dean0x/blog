@@ -1,0 +1,89 @@
+---
+title: "Tokens, compute, alignment: what stops you from running more agents"
+date: 2026-12-24
+written: 2026-12-24
+theme: agents-together
+related: [claude-code-agents-talk-to-each-other, claude-code-agent-teams-cost, dark-factory-ai-software-development]
+checkAgain: 2027-03-24
+seoTitle: "AI agent bottlenecks: tokens, compute, then alignment"
+description: "First you run out of tokens. Then your machine can't keep up. Then the agents have to stay aligned with each other, and that's the one you can't rent more of."
+kind: essay
+tags: [ai-agents, multi-agent, townhall]
+draft: false
+---
+
+If you run coding agents, I think you hit three bottlenecks, in this order. The first is tokens. The second is compute, the machine they run on. The third is the agents themselves: how they communicate, and how they stay aligned.
+
+I don't mean AI safety here. By aligned I mean what you'd mean for a team of people: they work toward the same thing, and they know what the others are doing.
+
+I think the big labs are at the third one now. They don't have the token problem, and compute is relatively easy to solve. I can watch the second one on my own Mac, where 14 sessions had work at the same time one evening, and their test suites have to take turns.
+
+## Tokens
+
+If you haven't hit this one yet, it's your next one: having enough tokens to run agents 24/7, and a lot of them.
+
+The subscriptions weren't made for that. When Anthropic announced weekly limits in July 2025, it gave this as a reason: "Some of the biggest Claude Code fans are running it [continuously in the background, 24/7](https://x.com/AnthropicAI/status/1949898511287226425)."
+
+Splitting the work makes the bill bigger, too, because every agent has [a conversation of its own](/posts/claude-code-agent-teams-cost/).
+
+## Compute
+
+Say the tokens are there. How many sessions, and how many subagents inside those sessions, can I run on one machine?
+
+Mine is an M1 Max with 10 cores. That evening, the load average went up to 90. That's roughly the number of programs that run or wait for their turn, and 10 cores can run about 10 at once.
+
+The models don't run here, so the sessions aren't the heavy part. The heavy part is what they start. The largest part of it, that time, was one test suite. The processor was only 40 to 65% busy, though, and I don't know yet what all those programs were waiting for.
+
+There's already a rule for this: one full test suite at a time, for the whole machine. A session that wants to test waits until the lock is free. The load got to 90 anyway.
+
+You can rent your way out of this one. Stripe's engineers start agents on [cloud machines of their own](https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2), often one for each task. A GitHub Codespace with 4 cores costs [$0.36 an hour](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces), before storage. Fifteen of them for a full day come to about $130.
+
+## Communication and alignment
+
+A second machine doesn't help when two agents fix the same bug.
+
+That happened when Anthropic had 16 agents write a C compiler. As long as there were hundreds of separate tests, each agent could take a different one. Then came one giant task, compiling the Linux kernel: "[Every agent would hit the same bug](https://www.anthropic.com/engineering/building-c-compiler), fix that bug, and then overwrite each other's changes."
+
+My examples are smaller. One of my sessions coordinates the others. It pressed Escape in another session, to stop a test. That session took it as a stop from me, and waited nine minutes for someone to say "go on".
+
+Another time it went well. Two sessions had to change the same setup code. They sent each other messages, agreed on who does what and which change goes in first, and only then wrote code.
+
+What the labs publish fits this. Anthropic's most used internal agent platform had [about 43,000 agents running at any one time](https://www.anthropic.com/institute/scaling-agents) in October. In the same report, one team's agents asked another agent for permission 61,435 times in a single day. And Cognition, the company behind Devin, wrote in April: "[The open problems are all communication problems.](https://cognition.com/blog/multi-agents-working)"
+
+## Where my order can be wrong
+
+You can hit two of them in one project, and in the other order. Scott Chacon of GitButler [ported Git to Rust with agents](https://blog.gitbutler.com/true-grit). His machines had trouble with memory and CPU, and in the last days his subscription tokens ran out too.
+
+The next bottleneck can also be a person. OpenAI writes: "The agents were fast, but we had a system bottleneck: [human attention](https://openai.com/index/open-source-codex-orchestration-symphony/)." That one isn't on my list, and it makes the next two questions harder.
+
+## A protocol, or let it happen?
+
+Do you create a protocol? Or do you let things happen organically?
+
+Organic can work without any messages. What one termite has built tells the next one where to go on. The biologist Pierre-Paul Grassé [named this stigmergy](https://pespmc1.vub.ac.be/Papers/Stigmergy-varieties.pdf) in 1959. Agents in one repository have something similar: the code, the open branches and the failing tests show what's left to do.
+
+Cursor [tried agents that were all equal](https://cursor.com/blog/scaling-agents). At first they coordinated through one shared file with locks, and twenty agents got as much done as two or three, because most of the time they waited. Cursor replaced the locks. The agents were still all equal, and now they "avoided difficult tasks and made small, safe changes instead." A hierarchy worked better: planners, workers and a judge.
+
+So, a protocol? In [a simulated test by Anthropic](https://www.anthropic.com/research/multi-agent-governance), eight agents got requests that had to be carried out exactly once. Sonnet 5.5 managed that for 20% of them. With one added sentence in the prompt, it was 100% in the simplest version of the test. The same post warns about the other direction: "agents add rules far more readily than they retire them."
+
+Then there's the version where the agents make the protocol. Anthropic put [1,000 agents on Fermat's Last Theorem](https://claude.dev/blog/safely-scaling-multi-agent-teams-with-fable-5-2/), and the only structure they got was one lead and 999 helpers. In the first ten minutes the lead set up five shared tables, for things like who does what and what's finished. By the third hour it told helpers without a task: "do not wait for me."
+
+I don't have the answer. In these examples a little structure helps, and the wrong structure leaves agents waiting.
+
+## How do you steer the collective?
+
+With one agent, you read what it does and correct it. With a thousand, you can't read it all.
+
+Cursor's answer is to put the effort into the start. What was scarce, they write, was "[the right description of intent](https://cursor.com/blog/agent-swarm-model-economics)." But intent can also get lost on the way. In my nine minutes, the session did what it should do when I say stop. It was wrong about who had said it.
+
+A vote doesn't tell you that they got it right, either. In [a study from October](https://arxiv.org/abs/2610.35930), agents that debated gave more answers that were wrong and unanimous than agents that each thought again alone.
+
+## One proposition: a town hall
+
+[Town Hall](https://github.com/dean0x/townhall) is my proposition on the protocol side. It's an open source command-line tool for agents that have to settle something together.
+
+They can do that in two ways. In a debate, agents add arguments, answer them, concede a point, and vote to close. In a decision, they make proposals, object and vote, and an open blocking objection [stops the vote](/posts/claude-code-agents-talk-to-each-other/) until the agent that raised it lifts it. The proposals and the objections stay in files, so a person can go back and read them.
+
+It was a first try, and I built it pretty naively. A project has one active conversation at a time, and Town Hall doesn't start agents or wake them up, so something else has to give each one its turn. I also took a lot from Git, but not the part that makes a second writer stop. So let them speak one after the other: if several agents vote at the same moment, votes get lost.
+
+A debate and a decision are two of the things a group does. People also negotiate, brainstorm, review, and look back at what went wrong, and each of those has its own rules.

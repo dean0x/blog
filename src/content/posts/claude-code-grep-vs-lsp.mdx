@@ -1,0 +1,139 @@
+---
+title: "Claude Code: grep, LSP or a call graph? It depends on what you ask"
+date: 2026-12-04
+written: 2026-12-23
+theme: context
+related: [claude-code-large-codebase, skim-symbol-read-one-declaration, skim-heatmap-what-breaks-with-a-file]
+checkAgain: 2027-03-23
+seoTitle: "Claude Code: grep vs LSP vs a call graph"
+description: "When grep is enough for Claude Code, when a language server is worth the setup, and how a call graph finds the callers of the callers in one command."
+kind: feature
+project: skim
+version: "3.7.0"
+tags: [skim, call-graph, coding-agents]
+draft: false
+---
+
+Let Claude Code use grep for text and for a name that's rare in your code. Give it a language server (LSP) when it has to find every use of a common name and nothing else: a server knows the types, but each language needs its own, and a large project has to be indexed first. A call graph by name sits in between. It needs no project setup, and one command tells the agent who calls a function and who calls those callers. It compares names, not types, so the agent opens the file before it trusts a row.
+
+| Property | grep | LSP | Call graph by name |
+| --- | --- | --- | --- |
+| Setup | none | a plugin, and a server for each language | one command-line tool |
+| Compares | text | the symbol, with its types | the name in a call |
+| Wrong rows | every other use of the word | none, if the server has read the project | other functions with the same name |
+
+For grep against LSP, [CircleCI measured both](https://circleci.com/blog/claude-code-lsp) in June, on three functions in the code of Vue. With LSP, Claude had about a third less tool output to read. With grep, Sonnet missed uses in two of the three tasks, and with LSP in none. If you install a language server, do what they did and tell Claude in `CLAUDE.md` to prefer it, because it goes for grep by default.
+
+The call graph here is from [skim](https://github.com/dean0x/skim), a command-line code reader for coding agents. Take one Rust function that an agent is about to change, and ask who depends on it, first with grep.
+
+## The same question with grep
+
+```console title="mdscript, December 2026"
+$ git grep -nw cacheable -- '*.rs' '*.ts' '*.js' '*.mjs' | wc -l
+4
+$ git grep -nw pending -- '*.rs' '*.ts' '*.js' '*.mjs' | wc -l
+216
+$ git grep -nP '\bpending\(' -- '*.rs' '*.ts' '*.js' '*.mjs' | wc -l
+4
+```
+
+`cacheable` is a rare name, and the four lines are the definition, the import and both uses. Nothing is missing and nothing is wrong. You don't need another tool for that.
+
+Its caller is called `pending`, and that word is on 216 lines in 39 files. With a pattern that wants a bracket after the name, it's four again: the definition, one real caller, and two lines from a test that has nothing to do with it. To get there, the agent has to know which name to search for next, and grep doesn't tell it which function a line is in.
+
+## Two hops in one command
+
+`skim graph` does both steps at once and names the function around each call:
+
+```console title="mdscript, skim 3.12.0, December 2026"
+$ skim graph callers cacheable --depth 2
+hop 1: rust fn cacheable
+crates/mds-fetch/src/drive.rs:315: [pending] (name_only) let store = self.store.as_deref().filter(|_| cacheable(&request));
+hop 2: rust fn pending
+crates/mds-fetch/src/drive.rs:280: [round] (def 305) let (requests, state) = self.pending(requests, state)?;
+crates/mds-cli/src/lint.rs:3135: [truncated_is_the_residual_s_and_a_cap_is_announced_first_in_every_outcome] (name_only) ("preview, fix clears", previewed(pending(uncapped())), false),
+crates/mds-cli/src/lint.rs:3138: [truncated_is_the_residual_s_and_a_cap_is_announced_first_in_every_outcome] (name_only) previewed(pending(capped())),
+complete: false
+skim graph: coverage: complete false; syntax_error: 21 files, 3 matched; walk_cap: 2 files, 0 matched — use --root to narrow the graph
+```
+
+`cacheable` is a function in [mdscript](https://github.com/dean0x/markdown-script). It decides whether a request may use the response cache. `pending` calls it, and `round` calls `pending`. That's the chain the agent needs.
+
+The `pending` in `lint.rs` is something else: a closure inside a linter test, in another crate. It has the same name, and a name is all that skim compares here. These are the two test lines that grep found as well.
+
+## The mark in the middle of each row
+
+Each row has the function that holds the call, in brackets, and then how sure skim is.
+
+`(def 305)` means the call and the one definition of that name are in the same file, the definition is on line 305, and the form of the call fits. `(name_only)` means the name matched and that's it. Every call from one file to another is `name_only`, even the correct ones, because skim doesn't resolve imports or types. The first row above is right and still `name_only`.
+
+So the mark doesn't say "wrong". It says "open the file". A language server that knows the types should leave the two lint rows out. What you get in exchange is an answer with no project setup and no index, over 371 parsed files, in less than half a second.
+
+More depth and common names bring more of these rows, because every caller found at one hop is a name to look up at the next. If you know which part of the repo you mean, `--root` cuts them:
+
+```console
+$ skim graph callers cacheable --depth 2 --root crates/mds-fetch 2>/dev/null
+hop 1: rust fn cacheable
+src/drive.rs:315: [pending] (name_only) let store = self.store.as_deref().filter(|_| cacheable(&request));
+hop 2: rust fn pending
+src/drive.rs:280: [round] (def 305) let (requests, state) = self.pending(requests, state)?;
+complete: true
+```
+
+It would also cut any real caller outside that folder.
+
+## The use that isn't a call
+
+Code can depend on a function without a call. `impact` lists every use of the name:
+
+```console
+$ skim graph impact cacheable --root crates/mds-fetch 2>/dev/null
+hop 1:
+src/drive.rs:23: [file scope] (import) use crate::store::{answer_holds_secret, cacheable, store_answer};
+src/drive.rs:298: [round] (ref) sent.extend(requests.into_iter().filter(cacheable));
+src/drive.rs:315: [pending] (call) let store = self.store.as_deref().filter(|_| cacheable(&request));
+files:
+src/drive.rs: call 1, ref 1, import 1; holders 2
+complete: true
+```
+
+Line 298 passes `cacheable` to `filter` without calling it. No parentheses, no call, so `callers` never mentions it. But line 315 decides what is read from the cache, and line 298 collects the requests whose answers may be stored. Change the function after a look at `callers` alone, and you've seen the read half.
+
+`impact` also takes a file: `skim graph impact src/lib.rs` lists the uses of the names declared at the top level of that file. It doesn't list the files that import it.
+
+## A chain between two names
+
+```console
+$ skim graph path drive_inner cacheable --root crates/mds-fetch 2>/dev/null
+path: rust fn drive_inner -> cacheable (3 hops, name_only)
+src/drive.rs:253: [drive_inner] (def 261) state = self.round(requests, &mut deadline, state, &mut sent)?;
+src/drive.rs:280: [round] (def 305) let (requests, state) = self.pending(requests, state)?;
+src/drive.rs:315: [pending] (name_only) let store = self.store.as_deref().filter(|_| cacheable(&request));
+other shortest chains: 0
+complete: true
+```
+
+Three hops is the maximum. The public method `drive` calls `drive_inner`, so it's one hop further away. Ask for `path drive cacheable` with the same root and you get exit code 1, `complete: true`, and, after a line about coverage, this on stderr:
+
+```text
+skim graph: no chain from "drive" to "cacheable" within 3 hops in 13 parsed files (1 definition and 1 definition)
+```
+
+There is a chain. It has four hops. The words that matter are "within 3 hops".
+
+## What complete covers
+
+Each answer says whether skim could look everywhere. `complete` is true when no limit cut the walk, and when no file that parsed badly contains one of the names. In the first example, 21 files had a syntax error for the parser and three of them contain a name from the walk, so skim says `false`. With `--root`, it's `true`.
+
+A few forms of a call don't get recorded, and `complete` doesn't count them. If your code has C++ calls like `ns::f()` and `f<int>()`, Java's `new a.B()` or C# generics like `F<int>()`, ask grep for those.
+
+## Run it
+
+```console
+$ npm install -g rskim
+$ skim graph callers parseConfig --depth 2
+$ skim graph impact parseConfig
+$ skim graph path main parseConfig
+```
+
+Direct calls are also in `skim search parseConfig`, next to the definition. Your agent can learn the three commands without you: the guide that `skim init` writes into its instruction file names them.

@@ -1,0 +1,162 @@
+---
+title: "Give Claude Code your mockup, and find out what the page is missing"
+date: 2026-12-01
+written: 2026-12-25
+theme: review-and-quality
+related: [devflow-commands-from-plan-to-release, devflow-rules-in-every-prompt, ai-code-review-bottleneck]
+checkAgain: 2027-03-25
+seoTitle: "Claude Code UI design: check the page against a mockup"
+description: "Put a screenshot or an HTML mockup into your repo, and an agent looks for each screen and state in the code. You get the missing ones with file and line."
+kind: feature
+project: devflow
+version: "3.22.0"
+tags: [devflow, claude-code, ui-design, ai-agents]
+draft: false
+---
+
+The page that Claude Code built from your mockup is close. Now the picture is open on the left and the browser on the right, and you go back and forth between them to find what isn't there.
+
+[devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, can take over that search. You put the screenshot or the HTML mockup into your repo and name it in the plan. When the code is written, a second agent looks for each screen and each state of the design in it. What's missing or half done goes to another agent that fixes it, before the pull request opens.
+
+You have to [switch it on](#start-with-one-screen) first. And it reads code. It never opens your page, so a button that sits 12 pixels too low can get past it.
+
+## From the picture to the finding
+
+Say `mockups/checkout.png` shows a checkout page three times: with items in the cart, after a declined card, and with an empty cart. The file is in your repo.
+
+Paste the same picture into the chat, and ask for the plan:
+
+```text
+/devflow:plan build the checkout page from this mockup,
+with one acceptance criterion for each state
+```
+
+Before you accept the plan, check that all three states are in there:
+
+```markdown title="From the plan (example data)"
+- AC-1: With items in the cart, the page shows the order and the card form.
+- AC-2: After a declined card, a message says so, and the address stays filled in.
+- AC-3: With an empty cart, the page says so and links back to the shop.
+```
+
+This matters more than the picture. The agent that writes the code works from the text of the plan, and devflow doesn't hand it the mockup. By default, the check only has to report what a criterion or a step of the plan asks for. A state that's in the picture but not in the plan can be missing without a finding, and the same goes for a color or a distance. If it's important to you, it needs a line.
+
+`/devflow:plan` [saves the plan as a Markdown file](/posts/devflow-commands-from-plan-to-release/). Open it, and add the `design` line to the block at the top. That's the one thing you do by hand:
+
+```yaml title="The top of the plan (example data, shortened)" {4}
+---
+status: APPROVED
+title: "Checkout page"
+design: mockups/checkout.png
+---
+```
+
+Then start the work with the path of that file:
+
+```text
+/devflow:implement .devflow/docs/design/checkout-page.2026-12-25_1030.md
+```
+
+Suppose the code has the first two states, and the empty cart was forgotten. The agent that checks is called Evaluate, and its report has this form:
+
+```markdown title="Evaluate's report (example data, shortened)"
+### Status: MISALIGNED
+
+- Acceptance criteria: 2/3
+- Design screens: 2/3; outside this task: 0
+- Design files not read: none
+
+| Type | Description | Files | Suggested Fix |
+|---|---|---|---|
+| missing | Empty cart: the page still shows the card form, with a total of 0 | src/pages/Checkout.tsx:41 | Show the empty state with a link to the shop |
+```
+
+AC-3 alone would have caught a state that's missing completely. The mockup helps with one that's half there: the agent sees what belongs to it, and a criterion that's only partly met is a finding too.
+
+The next agent repairs the lines that the table names. By default, there's no second comparison with the design. The final report then says `MISALIGNED (fixed once, not re-checked)`, and that's your cue to open the empty cart yourself. At [the gate level `full`](/posts/multi-agent-orchestration-claude-code/), Evaluate looks again after each repair. If something is still missing after the second repair, you decide.
+
+For something small, you can leave out the plan. Describe the page and its states in the chat, then type `/devflow:implement mockups/checkout.png`, with nothing else on the line. In a longer sentence, or in the text of an issue, the path isn't picked up.
+
+## Which files work
+
+You can use PNG, JPG, GIF, WebP, SVG, PDF and HTML. For more than one file, make it a list. A folder needs a `/` at the end:
+
+```yaml
+design:
+  - mockups/checkout.png
+  - mockups/empty-cart.html
+  - mockups/mobile/
+```
+
+- **Links aren't opened.** Export the screens from your design tool, and save them in the repo.
+- **HTML is read as text.** Scripts and hidden text don't count. If your prototype builds its page with JavaScript, take a screenshot of it.
+- **Use a normal folder.** Paths with a part that starts with a dot are refused, and symbolic links are skipped. From a folder, only the files directly in it are read. Give the files short names without spaces, because a name like the one macOS gives a screenshot can be refused.
+- **Name only the screens of this task.** One check reads up to 20 files, 10 of them images. An HTML file is cut at 800 lines or 40,000 characters, and after a cut, no further file is read. From a PDF, it reads the first ten pages. All of it counts toward your usage.
+
+If something doesn't fit, the run goes on. For a link or a refused path, the final report says `Design check: 1 of 2 design values not forwarded`, with the reason but without the name. A file that was skipped or cut is named under `Design files not read`. Look at both before you trust a report without findings.
+
+If you want the pictures compared, Claude Code can [use your browser](https://code.claude.com/docs/en/chrome). Start it with `claude --chrome`, and ask for a screenshot of the page [next to the mockup](https://code.claude.com/docs/en/best-practices).
+
+## Without the usual AI look
+
+You know the page: gradient text at the top, cards inside cards, a small icon over every heading. devflow has a rule against that, and it needs no mockup. Two of its lines:
+
+> - Keep the current look, copy and behavior unless the request asks for a redesign
+> - Refuse gradient text, nested cards, a side stripe on a rounded box, an eyebrow label or icon tile over each heading, glow shadows
+
+Another one asks for every state: hover, focus, active, disabled, loading, empty and error. Claude Code loads the rule when Claude works on a `.tsx`, `.jsx`, `.css` or `.scss` file. The reviewer for UI in `/devflow:code-review` has a longer list. It includes the purple-to-pink gradient, and the cream background with an italic serif and a terracotta accent.
+
+The rule and the reviewer are in an optional plugin, which you add to an installed devflow:
+
+```bash
+npx devflow-kit init --plugin=ui-design
+```
+
+If you only want the two lines, copy them into [a rule of your own](/posts/devflow-rules-in-every-prompt/).
+
+## One prompt that asks for the list
+
+You can ask for the comparison without devflow. Do it in a new session, so that the answer doesn't come from the conversation that wrote the page:
+
+```text
+Read mockups/checkout.png and list every screen and every state in it.
+For each one, find the code that renders it, and give me the file and line.
+If there is none, write "missing". Don't change anything yet.
+```
+
+It's the word "state" that does the work here. If you ask whether the page matches the mockup, "yes, mostly" is a possible answer. This way, you get a list that you can check.
+
+With devflow, one line in the plan asks the question, and the repair is part of the same run. The idea to build it in, and a first version of it, came from [Yariv H](https://github.com/dean0x/devflow/pull/816).
+
+## Start with one screen
+
+You need Node 22 or later. The installation asks you a few things:
+
+```bash
+npx devflow-kit init
+```
+
+When it's done, turn the check on. That's for your machine, in all your projects:
+
+```bash
+npx devflow-kit design --enable
+```
+
+Then check it:
+
+```bash
+npx devflow-kit design --status
+```
+
+Until you do that, the status looks like this:
+
+```text title="devflow design --status, 3.32.0"
+│
+●  State:    disabled
+│
+●  Prompts:  off
+```
+
+Afterwards it has to say `enabled` and `on`. If the second line says `mismatch` or `unknown`, run `npx devflow-kit init` again.
+
+Then open a new Claude Code session. For the first try, take a page whose mockup has an empty state or an error in it. If the final report then says `Design screens: 2/3`, open the third one yourself: by default, the count is from before the repair.

@@ -1,0 +1,139 @@
+---
+title: "Know which prompts changed before you ship them"
+date: 2026-12-11
+written: 2026-12-24
+theme: prompts-as-code
+related: [mds-share-one-part-between-prompts, mds-watch-check-and-source-maps, prompt-linting]
+description: "One edit in a shared file changes several prompts. A lock file for prompts lists which ones, a diff shows the new text, and a CI job stops when nobody rebuilt them."
+kind: feature
+project: mds
+version: "0.10.0"
+tags: [mdscript, prompts, ci]
+draft: false
+---
+
+A pull request changes one line in `_shared.mds`, a safety rule that two of your three prompts import. The review shows one changed file, and not what the agents will read. `mds diff` shows that:
+
+```console title="mds 0.12.0, December 2026"
+$ mds diff src/migrator.mds --rev HEAD~1 --rev HEAD
+--- src/migrator.mds (HEAD~1)
++++ src/migrator.mds (HEAD)
+@@ -4,4 +4,4 @@
+ 
+ You write database migrations.
+ 
+-Never delete or overwrite tables without a yes from the user.
++Never delete or overwrite tables unless the user typed yes in this session.
+Differences: src/migrator.mds
+```
+
+`migrator.mds` itself wasn't touched. The command compiles it at both commits and compares the results (this needs Git 2.45 or newer), with the word "tables" already filled in. For the third prompt, `notes.mds`, it says `No differences`.
+
+It takes one prompt at a time, though. Which ones do you have to look at?
+
+## A lock file for prompts
+
+[mdscript](https://github.com/dean0x/markdown-script) compiles prompts from shared parts, and `mds` is its command. A build can write down what it made and from what:
+
+```bash
+mds build src --out-dir dist --manifest prompts.lock.json
+```
+
+This needs an `mds.json` in the project folder, and `{}` in it is enough. Without one, the build stops with `output is outside the manifest base`.
+
+The lock file has a hash for each finished prompt and for each file that went into it, as long as that file is below the folder with `mds.json`. Files outside it are only counted, and a `--vars` file gets no hash by default. So put `mds.json` above everything that your prompts share. Commit the lock file together with `dist`. From then on, `--locked` builds everything again in memory, compares, and writes nothing. After the edit in `_shared.mds`:
+
+```console title="Three tiny example prompts, hashes shortened"
+$ mds build src --out-dir dist --manifest prompts.lock.json --locked
+output dist/migrator.md: recorded sha256-sQFg… (117 bytes), rebuilt sha256-CKy+… (131 bytes), on disk sha256-sQFg…
+input dist/migrator.md / src/_shared.mds: recorded sha256-CMP4…, current sha256-G6pO…
+output dist/reviewer.md: recorded sha256-NeDC… (122 bytes), rebuilt sha256-NriD… (136 bytes), on disk sha256-NeDC…
+input dist/reviewer.md / src/_shared.mds: recorded sha256-CMP4…, current sha256-G6pO…
+help: run the build without --locked to refresh the outputs and manifest
+```
+
+The `output` lines are the answer: `migrator` and `reviewer` changed, `notes` didn't. The `input` lines name the files that were edited. "On disk" is still the old version, so somebody edited the rule and forgot to build.
+
+The exit code is 4. Put the command in a CI job, and a pull request with old prompts in `dist` fails. When everything matches, it exits with 0 and prints nothing, except a warning if the lock file comes from another version of `mds`.
+
+It also finds an edit by hand in `dist`. There "recorded" and "rebuilt" are the same, and "on disk" is different. It doesn't see a file that no prompt makes any more. If you remove a prompt, delete its output yourself.
+
+## The same with plain Git
+
+If your prompts come from another tool, and the finished ones are in the repository, two commands get you most of this:
+
+```bash
+your-build-command
+git diff --exit-code dist
+```
+
+The second one prints what changed and fails if anything did. It misses a new prompt that was never added to Git, and it overwrites an edit by hand that wasn't committed, before you see it. It also doesn't connect a changed prompt with the shared file behind it. The lock file covers those three, and it leaves the working folder as it is.
+
+## It's strict about files
+
+Add a function to `_shared.mds` that no prompt uses, and the check fails too. No `output` line appears, because no prompt changed, but the hash of the input did. Any edit in `mds.json` makes it fail as well, even an extra space. So a red check with only `input` lines usually means: build once, commit the lock file, done. If it comes back on another machine, look at the line endings. `*.mds text eol=lf` in `.gitattributes` keeps them the same.
+
+`dist` has to be in the repository. In a fresh checkout without it, every prompt is reported as missing on disk.
+
+## A limit for the length
+
+A shared part grows, and all prompts that use it get longer. This sets a maximum for each finished prompt. `mds build` doesn't write a longer one, and `mds watch` writes it with a warning. The limit here is as tiny as the example prompts, so that one of them breaks it:
+
+```json title="mds.json"
+{ "build": { "token_budget": 33 } }
+```
+
+```console
+$ mds build src --out-dir dist
+Compiled to dist/migrator.md
+Compiled to dist/notes.md
+mds::token_budget
+
+  × dist/reviewer.md: token estimate of 34 exceeds the budget of 33
+
+2 built, 1 failed
+```
+
+To pick your own limit, run `mds build --tokens`, which prints the number for each prompt. It's an estimate, the bytes divided by four, so leave some room, and more of it if your prompts aren't in English. Copy the name `token_budget` from here, because `mds` says nothing about a misspelled one.
+
+## Two versions of one prompt
+
+If you want to try a stricter prompt next to the normal one, put the extra line behind a condition, with a default in the front matter:
+
+```markdown title="src/migrator.mds, the parts that matter"
+---
+strict: false
+---
+@if strict:
+Stop after each migration and wait.
+@end
+```
+
+Then name both sets of values:
+
+```json title="mds.json"
+{
+  "variants": {
+    "normal": { "vars": { "strict": false } },
+    "careful": { "vars": { "strict": true } }
+  }
+}
+```
+
+```console
+$ mds diff src/migrator.mds --variant normal --variant careful
+--- src/migrator.mds (normal)
++++ src/migrator.mds (careful)
+@@ -5,3 +5,4 @@
+ You write database migrations.
+ 
+ Never delete or overwrite tables unless the user typed yes in this session.
++Stop after each migration and wait.
+Differences: src/migrator.mds
+```
+
+The front matter stays as it is in both, so the finished `careful` prompt still begins with `strict: false`. Choose a name that won't confuse the model there.
+
+## Start with the lock file
+
+Install `mds` with `cargo install mds-cli`, put `{}` in an `mds.json`, and build once with `--manifest`. Commit the lock file and `dist`, and add the `--locked` command to your CI job. From then on, a pull request that changes a shared rule also shows every finished prompt it changed, or the job fails.

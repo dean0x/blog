@@ -1,0 +1,269 @@
+---
+import '@/styles/prose.css';
+import '@/styles/code.css';
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import { render } from 'astro:content';
+import Early from '@/components/Early.astro';
+import Base from '@/layouts/Base.astro';
+import Line from '@/components/Line.astro';
+import PostList from '@/components/PostList.astro';
+import { isoDate, longDate } from '@/lib/dates';
+import { lastChange, listPosts } from '@/lib/posts';
+import { PROJECTS, projects } from '@/lib/projects';
+import { listReleases, postOf, releaseAnchor } from '@/lib/releases';
+import { projectSchema } from '@/lib/schema';
+import { path, postPath, projectPath } from '@/lib/urls';
+
+export const getStaticPaths = (async () => {
+  const [posts, releases] = await Promise.all([listPosts(), listReleases()]);
+  return PROJECTS.map((key) => ({
+    params: { name: key },
+    props: {
+      project: projects[key],
+      posts: posts.filter(({ data }) => data.project === key),
+      releases: releases.filter(({ data }) => data.project === key),
+    },
+  }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { project, posts, releases } = Astro.props;
+const { key, name, summary, repository } = project;
+const latest = releases[0]?.data;
+const entries = await Promise.all(
+  releases.map(async (release) => ({ ...release.data, post: postOf(release, posts), Content: release.body?.trim() ? (await render(release)).Content : undefined })),
+);
+const years = [...Map.groupBy(entries, ({ date }) => date.getUTCFullYear())];
+const updated = [...posts.map(lastChange), ...(latest ? [latest.date] : [])].toSorted((a, b) => b.getTime() - a.getTime())[0];
+---
+
+<Base
+  title={repository ? `${name}: what it is, its releases and articles` : `${name}: what it is, before its first release`}
+  description={`${name} ${summary}`}
+  to={projectPath(key)}
+  schema={projectSchema(project, latest)}
+  updated={updated}
+>
+  <div class="grid">
+    <div class="project">
+      <header>
+        <h1>{name}</h1>
+        <p><strong>{name}</strong> {summary}</p>
+        {repository ? (
+          <p class="links">
+            <a class="out" href={repository}>Source on GitHub</a>
+            {latest
+              ? <a href={`#${releaseAnchor(latest.version)}`}>Newest release: {latest.version}</a>
+              : <a class="out" href={`${repository}/releases`}>Releases on GitHub</a>}
+          </p>
+        ) : (
+          <p><Early /></p>
+        )}
+        {releases.length + posts.length > 0 && (
+          <p class="facts pixel">
+            {releases.length > 0 && <span>{releases.length} {releases.length === 1 ? 'release' : 'releases'}</span>}
+            {posts.length > 0 && <span>{posts.length} {posts.length === 1 ? 'article' : 'articles'}</span>}
+            {latest && <span>Updated <time datetime={isoDate(latest.date)}>{longDate(latest.date)}</time></span>}
+          </p>
+        )}
+      </header>
+      {posts.length > 0 && (
+        <section aria-labelledby="articles">
+          <h2 id="articles">Articles</h2>
+          <div class="articles"><PostList posts={posts} marks={false} level={3} /></div>
+        </section>
+      )}
+      {entries.length > 0 && (
+        <section aria-labelledby="releases">
+          <h2 id="releases">Releases</h2>
+          <a class="pass" href="#after-releases">Skip the list of releases</a>
+          {years.map(([year, entries]) => (
+            <>
+              <h3 class="pixel year">{year}</h3>
+              <ol>
+                {entries.map(({ version, date, title, highlights, url, post, Content }) => (
+                  <li id={releaseAnchor(version)}>
+                    <p class="when pixel">
+                      <a href={`#${releaseAnchor(version)}`}>{version}</a>
+                      <time datetime={isoDate(date)}>{longDate(date)}</time>
+                    </p>
+                    <h4><Line text={title} /></h4>
+                    {highlights.length > 0 && <ul>{highlights.map((text) => <li><Line text={text} /></li>)}</ul>}
+                    {Content && <div class="prose"><Content /></div>}
+                    <p class="more">
+                      {post && <a href={path(postPath(post.id))}>Read the article<span class="sr"> about {version}</span></a>}
+                      <a class="out" href={url}>Release on GitHub<span class="sr">, {version}</span></a>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ))}
+          <p class="pass" id="after-releases" tabindex="-1">End of the list of releases</p>
+        </section>
+      )}
+    </div>
+  </div>
+</Base>
+
+<style>
+  .project {
+    padding: clamp(112px, 16dvh, 160px) 0 160px;
+  }
+
+  /* The pixel font is sharp at steps of 11px. */
+  h1 {
+    margin-left: -3px;
+    font: 400 44px/1 var(--pixel);
+    letter-spacing: -2px;
+  }
+
+  @media (min-width: 800px) {
+    h1 {
+      font-size: 66px;
+      letter-spacing: -3px;
+    }
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  header p {
+    margin-top: 24px;
+    color: var(--soft);
+    letter-spacing: 0.15px;
+  }
+
+  header strong {
+    color: var(--text);
+    font-weight: 560;
+  }
+
+  .links,
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+  }
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-top: 80px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  h2::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .articles {
+    margin-inline: -16px;
+  }
+
+  .year {
+    margin-top: 40px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  ol {
+    margin-left: 4px;
+    border-left: 1px solid var(--line);
+  }
+
+  ol > li {
+    position: relative;
+    padding: 28px 0 0 28px;
+    scroll-margin-top: 72px;
+  }
+
+  ol > li::before {
+    content: '';
+    position: absolute;
+    top: 39px;
+    left: -4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 9px;
+    background: var(--field);
+    box-shadow: 0 0 0 4px var(--page);
+  }
+
+  ol > li:target::before {
+    background: var(--bright);
+    box-shadow: 0 0 0 4px var(--page), 0 0 9px 6px var(--accent);
+  }
+
+  .when {
+    display: flex;
+    gap: 16px;
+    color: var(--quiet);
+    font-size: 14px;
+  }
+
+  .when a {
+    color: var(--text);
+  }
+
+  h4 {
+    margin-top: 2px;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+
+  ul {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+    color: var(--soft);
+    font-size: 14px;
+    line-height: 1.65;
+    letter-spacing: 0.15px;
+  }
+
+  ul > li {
+    position: relative;
+    padding-left: 18px;
+  }
+
+  ul > li::before {
+    content: '';
+    position: absolute;
+    top: 11px;
+    left: 2px;
+    width: 6px;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  ol :global(code) {
+    color: var(--bright);
+    font: 400 0.92em/1.5 var(--mono);
+  }
+
+  .prose {
+    padding-block: 12px 0;
+    font-size: 14px;
+  }
+
+  .more {
+    margin-top: 8px;
+  }
+</style>

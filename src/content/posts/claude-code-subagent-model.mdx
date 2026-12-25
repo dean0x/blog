@@ -1,0 +1,138 @@
+---
+title: "Which model for which Claude Code subagent: the choice for 21 agents"
+date: 2026-08-23
+written: 2026-12-23
+theme: agents-together
+related: [claude-code-opus-vs-sonnet, run-a-claude-code-subagent-on-an-openai-model, multi-agent-orchestration-claude-code]
+checkAgain: 2027-02-23
+seoTitle: "Claude Code subagent model: the choice for 21 agents"
+description: "The model and the effort for each of 21 Claude Code subagents, the rule behind the choice, its exceptions, and which setting wins when two disagree."
+kind: feature
+project: devflow
+version: "2.0.0"
+tags: [devflow, claude-code, models]
+draft: false
+---
+
+import Aside from '@post/Aside.astro';
+
+A Claude Code subagent runs on the model that its file names in `model:`. If the file names none, it normally runs on the model of your conversation. Which one to put there depends on the job. The 21 agents that [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, installs by default follow one rule: Opus for analysis, Sonnet for execution, Haiku for running things and reporting back.
+
+That's mostly a question of money. A token costs [half as much on Sonnet as on Opus](/posts/claude-code-pricing-what-a-task-costs/), and far less on Haiku. So you pay for Opus where an agent has to judge something, and not where it runs the tests. Here are all 21:
+
+| Model | Effort | Agents | What they do |
+| --- | --- | --- | --- |
+| Opus | `high` | Architect, Design, Plan, Review, Triage | plan a change, look for gaps, review code, sort the findings |
+| Opus | `medium` | Debug, Harden, Research | search a diff for bugs, check finished code, look things up |
+| Sonnet | `high` | Code, Explore, Fix | write and change code, search the codebase |
+| Sonnet | `medium` | Evaluate, Knowledge, Polish, Test | compare the code with the request, write notes, clean up, test |
+| Sonnet | none set | Setup | learns the rules of your issue tracker |
+| Haiku | `medium` | Git, Skim, Synthesize, Track, Validate | branches and pull requests, finding files, summaries, tickets, build and tests |
+
+Each agent is a Markdown file, and the choice is two lines at the top of it:
+
+```yaml title="Two lines of ~/.claude/agents/devflow/test.md, devflow 3.31.2"
+model: sonnet
+effort: medium
+```
+
+For an agent that you wrote yourself, an editor is all you need. Don't leave the line out, or write `model: inherit`, unless you mean it: then a small helper runs on Opus whenever your conversation does.
+
+## Where the rule bends
+
+Evaluate compares the code with the request. That's analysis, and it still runs on Sonnet. Opus made up most of what our subagents cost, so this one moved to Sonnet.
+
+The effort is the second dial. Planning, review and writing code get `high`, and nearly everything else gets `medium`. If your reviews need more, raise that one agent and leave the rest alone.
+
+## Which setting wins
+
+Claude Code has [four places for the model](https://code.claude.com/docs/en/sub-agents), and it takes the first one that's set:
+
+1. the model that Claude passes when it starts the agent
+2. `model:` in the agent's file
+3. the variable `CLAUDE_CODE_SUBAGENT_MODEL`
+4. the model of the conversation that starts it
+
+So the variable is only a default for agents without a line of their own. If you also set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` to `1`, Claude Code ignores the `model:` lines, and with them every choice in the table above.
+
+`model: opus` doesn't pin a version. If your conversation runs on an older Opus, the agent runs on that one too. For the effort, `effort:` in the file wins over the level of your session, but not over an effort that Claude passes when it starts the agent, and not over the variable `CLAUDE_CODE_EFFORT_LEVEL`.
+
+`/tasks` names the model on the row of each subagent, so you can check what you got.
+
+## Change one, and keep it
+
+If you edit one of devflow's files by hand, the next install copies a fresh file over it, and the change is gone. `devflow agents` changes the two lines for you and remembers what you picked:
+
+```console
+$ devflow agents --set test --model opus
+$ devflow agents --set review --effort xhigh
+$ devflow agents --set validate --model sonnet --effort inherit
+```
+
+Each one answers `Updated 1 agent, 20 unchanged.` The word `inherit` removes the effort line. An agent without one follows the level of your session, but only if it runs on the same model as your conversation. `default` gives you back what devflow ships.
+
+Without arguments, `devflow agents` opens a picker in the terminal for the provider, the model and the effort.
+
+A running session [picks up a changed file](https://code.claude.com/docs/en/sub-agents) within a few seconds.
+
+## What the next install does
+
+Your choices aren't only in the agent files. They're in one small JSON file that holds what differs from the default:
+
+```json title="~/.devflow/agent-models.json, after the three commands"
+{
+  "version": 1,
+  "agents": {
+    "test": {
+      "model": "opus"
+    },
+    "review": {
+      "effort": "xhigh"
+    },
+    "validate": {
+      "model": "sonnet",
+      "effort": "inherit"
+    }
+  }
+}
+```
+
+`devflow init` copies the new agent files, reads this one, and writes your lines back in. So a value that you set stays through every update. An agent that you never touched gets the new default when I change it.
+
+Two things to know when you clean up. `devflow uninstall` deletes this file, so copy it first if you want to come back. And `devflow init --reset` leaves your choices in place. To clear them, use `devflow agents --reset`.
+
+## A GPT model in one of the seats
+
+When Claude writes the code, a model from another company can be the one that reviews it. For that there's `devflow proxy`, which is off until you turn it on. It starts a local relay, [subswitch](https://github.com/dean0x/subswitch), another project of mine. Claude Code sends its requests there. The relay passes Claude models on to Anthropic, and sends GPT models to OpenAI with your Codex sign-in.
+
+```console
+$ codex login
+$ npx devflow-kit proxy --enable
+$ npx devflow-kit agents --set review --provider codex --model sol
+```
+
+`sol` is a family name, so it moves when a new generation comes out. Kimi, Gemini and Cursor work the same way, [each with its own sign-in](/posts/devflow-agents-on-several-providers/).
+
+<Aside kind="warning" title="Who gets your code">
+An agent on another provider sends its conversation there, with the results of its tools. For Codex, that's OpenAI.
+</Aside>
+
+If the relay is off, your choice waits and the agent stays on its Claude model, here on Opus. `--list` shows you which ones are waiting:
+
+```console title="With the relay off"
+$ devflow agents --list
+AGENT                 DEFAULT            PROVIDER  MODEL             EFFORT            STATE
+...
+review                opus               Codex     sol               xhigh             saved-inactive (proxy off)
+...
+```
+
+## Look at your own agents first
+
+You don't need devflow for the first step. This lists the model of every agent file you have, for you and for the project:
+
+```bash
+grep -rn '^model:' ~/.claude/agents .claude/agents
+```
+
+A file that doesn't show up has no model of its own, and it runs on whatever your conversation runs on.

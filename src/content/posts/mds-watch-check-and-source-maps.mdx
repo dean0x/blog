@@ -1,0 +1,133 @@
+---
+title: "From a line in the finished prompt back to the file it came from"
+date: 2026-09-02
+written: 2026-12-24
+theme: prompts-as-code
+related: [mds-share-one-part-between-prompts, mds-compile-prompts-from-javascript-and-python, prompt-linting]
+description: "A prompt built from parts has a bad sentence. A source map and a script of 13 lines say which file it's in. Plus the check before a build and the rebuild on save."
+kind: feature
+project: mds
+version: "0.4.0"
+tags: [mdscript, prompts, source-maps]
+draft: false
+---
+
+An agent does something odd, and you find the sentence that caused it in its prompt. The prompt is compiled, though. If you repair it there, the next build puts the old sentence back. You need the file that the sentence came from:
+
+```console title="mds 0.12.0, December 2026"
+$ mds build prompts/support.mds --source-map -o out/support.md
+Compiled to out/support.md
+Source map written to out/support.md.map
+$ node where.mjs out/support.md 15
+../prompts/_rules.mds:6  Never delete data without a yes from the user.
+```
+
+Line 15 of the output is line 6 of `_rules.mds`. The path starts at the folder of the output, as long as that's in the same project. The project is the nearest folder above with `.git` or an empty file `.mdsroot`.
+
+`mds` is the command of [mdscript](https://github.com/dean0x/markdown-script), my compiler that builds prompts from Markdown files with variables, loops and imports. It writes the source map, in the same format that browsers use to show your TypeScript when the JavaScript fails. `where.mjs` is a short script that reads it. You can copy it from below.
+
+## The two files
+
+```markdown title="prompts/_rules.mds"
+@define tone(reader):
+Write for {{reader}}. Use short sentences.
+@end
+
+@define safety():
+Never delete data without a yes from the user.
+@end
+```
+
+```markdown title="prompts/support.mds"
+---
+product: Tidemark
+plans:
+  - Free
+  - Team
+---
+@import "./_rules.mds" as rules
+
+# Support agent for {{product}}
+
+{{rules.tone("customers")}}
+
+@for plan in plans:
+- Know the limits of the {{plan}} plan.
+@end
+
+{{rules.safety()}}
+```
+
+You can search for the safety rule, because the sentence is in a file as it is. "Know the limits of the Team plan" isn't written anywhere, so a search finds nothing. The map leads to line 14 of `support.mds`, inside the loop.
+
+## A script to read the map
+
+Node can read source maps without a package:
+
+```js title="where.mjs"
+import { readFileSync } from 'node:fs';
+import { SourceMap } from 'node:module';
+
+const [file, line] = process.argv.slice(2);
+const text = readFileSync(file, 'utf8').split('\n')[line - 1];
+const map = new SourceMap(JSON.parse(readFileSync(`${file}.map`, 'utf8')));
+let last = '';
+for (let column = 0; column < text.length; column++) {
+  const { originalSource, originalLine, generatedLine } = map.findEntry(line - 1, column);
+  const place = `${originalSource}:${originalLine + (line - generatedLine)}`;
+  if (originalSource && place !== last) console.log(`${place}  ${text.slice(column)}`);
+  last = place;
+}
+```
+
+The map has one entry for a run of text, and not one for each line. So the script takes the line where the run starts and counts on from there. Without that, the second line of a longer rule gets the number of the first.
+
+If a line has parts from two files, it prints both places. For an empty line or a line of the front matter it prints nothing.
+
+The map holds paths and positions, and not your text. `--embed-sources` puts the full source files into it. Leave that off if the output goes to other people. `--inline` writes the map into the prompt itself, as a comment in the last line, and then the model reads it too.
+
+## Before the build: `mds check`
+
+`mds check` reads the file and everything it imports, and writes nothing. Here `reader` is misspelled in the shared file, and the check runs on the one that imports it:
+
+```console
+$ mds check prompts/support.mds
+mds::undefined_var
+
+  × undefined variable 'raeder'
+   ╭─[prompts/_rules.mds:2:11]
+ 1 │ @define tone(reader):
+ 2 │ Write for {{raeder}}. Use short sentences.
+   ·           ───┬──
+   ·              ╰── not defined
+ 3 │ @end
+   ╰────
+  help: define 'raeder' in frontmatter or imports
+```
+
+The exit code is 1, so it can stop a commit or a CI job. It also looks into an `@if` that's false right now, as the build does.
+
+It uses the values that it has. If your program passes `plans` as one string and the loop needs a list, the check passes until you give it that value: `mds check prompts/support.mds --set plans=Free` says `expected array for @for loop, got string`.
+
+## While you write: `mds watch`
+
+```console title="After one save of _rules.mds"
+$ mds watch prompts --out-dir dist
+Watching directory prompts
+Compiled to dist/support.md
+Recompiled dist/support.md (1 deps) in 0ms
+```
+
+The save was in the shared file, and the prompt that imports it was built again. If a save has an error, you get the message from above, and `dist` keeps the last good version. Repair it, and there may be no message at all: when the output is the same as before, `watch` prints nothing.
+
+## A map with every build
+
+You want the map before the agent does something odd, and not after. Install `mds` with `cargo install mds-cli`, and put this next to your prompts:
+
+```json title="mds.json"
+{ "build": { "source_map": true } }
+```
+
+From then on, `mds build` writes a map for each Markdown prompt. `mds watch` doesn't, so run a build when you need one. A template with [`@message` blocks](/posts/mds-message-blocks-compile-to-chat-json/) becomes JSON and has no map.
+
+If your program compiles the prompt, there's no file for the map to sit next to. In JavaScript, `compile(text, { sourceMap: true })` returns it with the result, and you can log it together with the prompt that was sent.

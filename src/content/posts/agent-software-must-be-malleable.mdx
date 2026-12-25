@@ -1,0 +1,159 @@
+---
+title: "Software for agents must be malleable, and still take updates"
+date: 2026-12-23
+written: 2026-12-23
+theme: prompts-as-code
+related: [devflow-keep-your-own-version-of-a-skill, agent-tools-need-a-packet-apply-command]
+description: "Users will change the agent software you ship. The hard part is that they still want your next release. Three ways to let them, and what each one costs."
+kind: essay
+tags: [ai-agents, product, devflow, mdscript]
+draft: false
+---
+
+import CodeGroup from '@post/CodeGroup.astro';
+
+In October I shipped devflow 3.10.0 with this line in the upgrade notes:
+
+> A testing skill that you keep at `~/.devflow/skills/testing/` replaces the shipped one, so you do not get its new Quality Gates item or its cuts. Add the item to your copy.
+
+Read it as a user. I gave you a way to change my software. You used it. Now I'm telling you that my improvements stop at your door, and that you can carry them in by hand.
+
+I think software for agents has to be malleable. The person who uses it should be able to shape it to their own needs, and still get the updates. Software now is like clay: you get it, and you adjust it to you. This post is about the updates.
+
+## Agent software is soft already
+
+[devflow](https://github.com/dean0x/devflow) is a set of commands, agents, skills and rules for Claude Code. Nearly all of what a user sees of it is Markdown. The testing skill is a text file that says how to test. If your team runs its tests against a real Postgres and my skill says something else, you don't need a feature request. You open the file and change the sentence.
+
+So people will change it, whether I plan for that or not. If I don't plan for it, they edit the installed file, and the next install writes over it. Their change is gone.
+
+## Way one: take a copy
+
+In devflow you can ask for your own copy of a skill, and the installer uses that one from then on:
+
+```console
+$ npx devflow-kit skills shadow testing
+$ vim ~/.devflow/skills/testing/SKILL.md
+$ npx devflow-kit init
+```
+
+It's simple, and you can change anything. It's also a fork. The testing skill is six files, about 1,100 lines. If you change one line, you own all of them, and my fixes to the rest don't reach you.
+
+Since that release note I've changed the skill three more times. Each time, a user with a copy got nothing unless they did the merge themselves.
+
+## Way two: give them a setting
+
+The opposite is a switch. If your team works under HIPAA, you don't edit my compliance skill. You tell devflow, and the installer puts the skill together from the parts for HIPAA:
+
+```console
+$ npx devflow-kit compliance --enable
+$ npx devflow-kit compliance --set hipaa
+```
+
+The next release brings new text for HIPAA, the installer runs again, and you get it. Your change is one word, and it's stored apart from my text. That's why it survives.
+
+A setting only covers what I built a switch for. I have one for compliance frameworks, one for the model of each agent, one for how many checks run. I don't have one for "we use a real Postgres".
+
+## Way three: let them replace one part
+
+Between a full copy and a switch there's a third way: the base says which parts can be replaced, and the user's file holds only the part they changed.
+
+[mdscript](https://github.com/dean0x/markdown-script), my template language for prompts, works like that. Here's a small reviewer prompt as an example, and a version of it for a team that tests against a real Postgres:
+
+<CodeGroup label="A base prompt, the team's change, and the result">
+
+```md title="base.mds"
+You are a code reviewer.
+
+@block checks:
+Check types, tests and error handling.
+@end
+
+@block tests:
+Mock external services in tests.
+@end
+
+@block verdict:
+Block the merge on any failed check.
+@end
+```
+
+```md title="mine.mds"
+@extends "./base.mds"
+
+@block tests:
+Run the tests against a real Postgres. Never mock it.
+@end
+```
+
+```md title="Output"
+You are a code reviewer.
+
+Check types, tests and error handling.
+
+Run the tests against a real Postgres. Never mock it.
+
+Block the merge on any failed check.
+```
+
+</CodeGroup>
+
+Now the base gets a new release. The first block gets better:
+
+```diff title="base.mds, next release"
+ @block checks:
+-Check types, tests and error handling.
++Check types, tests, error handling and secrets in logs.
+ @end
+```
+
+The team changes nothing and builds again:
+
+```md title="Output"
+You are a code reviewer.
+
+Check types, tests, error handling and secrets in logs.
+
+Run the tests against a real Postgres. Never mock it.
+
+Block the merge on any failed check.
+```
+
+Their line is still there, and the new one arrived.
+
+It has a price too. The names of the blocks are now a promise. Rename `tests` to `testing` in the base, and the team's file stops compiling:
+
+```console
+$ mds build mine.mds -o -
+mds::extends
+
+  × extends error: only the root template may declare @block placeholders
+   ╭─[mine.mds:3:1]
+ 2 │ 
+ 3 │ @block tests:
+   · ──┬──
+   ·   ╰── template inheritance error
+ 4 │ Run the tests against a real Postgres. Never mock it.
+   ╰────
+```
+
+The build stops, so their change isn't dropped without a word. The message points at the team's file, though the name changed in the base. So check the block names there first.
+
+devflow's own prompts are written in mdscript, but devflow doesn't offer block overrides to its users today. They get way one and way two.
+
+## Put side by side
+
+| | What the user can change | What an update does |
+| --- | --- | --- |
+| Copy | anything | nothing, they merge by hand |
+| Setting | what I thought of | arrives, their choice stays |
+| Block | the parts I named | arrives, except in their own block |
+
+None of the three covers the last case, where the user and I both changed the same sentence. That one needs [a packet](/posts/agent-tools-need-a-packet-apply-command/).
+
+## This is a product question
+
+Once a user has changed something, the version on their machine isn't the one I released. It's mine plus what they did to it.
+
+Product managers should understand that, know it and think about it: how the program changes in the hands of the user.
+
+In devflow, that's a few lines in the release notes today. If you have your own copy of a skill or a rule, look for "Upgrade notes" in the [changelog](https://github.com/dean0x/devflow/blob/main/CHANGELOG.md) before you run `devflow init`. For some changes, they say what to add to your copy, and which command brings you back to mine.

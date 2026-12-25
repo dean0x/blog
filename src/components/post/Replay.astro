@@ -1,0 +1,239 @@
+---
+/**
+ * MDX: <Replay label="Find a file"> around one console fence. Start each command with `$ `.
+ * The copy button always copies the full set of commands.
+ */
+interface Props {
+  label: string;
+}
+---
+
+<div class="replay" role="group" aria-label={Astro.props.label}>
+  <slot />
+  <div class="controls needs-js">
+    <button type="button" class="play">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <path d="M3 2 14 8 3 14Z" />
+        <rect x="3" y="3" width="10" height="10" rx="1" />
+      </svg>
+      <span>Replay</span>
+    </button>
+    <button type="button" aria-label="Previous command">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <path d="M16 9H2m6-6L2 9l6 6" stroke="currentColor" fill="none" stroke-width="1.6" />
+      </svg>
+    </button>
+    <span class="pixel" aria-hidden="true"></span>
+    <button type="button" aria-label="Next command">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+        <path d="M2 9h14m-6-6 6 6-6 6" stroke="currentColor" fill="none" stroke-width="1.6" />
+      </svg>
+    </button>
+    <span class="sr" aria-live="polite" aria-atomic="true"></span>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.replay').forEach((card) => {
+    const pre = card.querySelector('pre');
+    const commands = [...card.querySelectorAll<HTMLElement>('.term .cmd')];
+    const [play, prev, next] = card.querySelectorAll<HTMLButtonElement>('.controls button');
+    if (!pre || !commands.length || !play || !prev || !next) {
+      card.querySelector('.controls')?.remove();
+      return;
+    }
+    const count = card.querySelector('.pixel')!;
+    const status = card.querySelector('[aria-live]')!;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const last = commands.length - 1;
+    let current = last;
+    let timer: number | undefined;
+
+    const update = () => {
+      count.textContent = `${current + 1} / ${commands.length}`;
+      prev.ariaDisabled = String(current === 0);
+      next.ariaDisabled = String(current === last);
+    };
+    update();
+
+    const finish = () => {
+      const line = commands[current]!;
+      if (line.firstElementChild) line.textContent = line.textContent;
+      status.textContent = `Command ${current + 1} of ${commands.length}. ${line.textContent}`;
+    };
+    const stop = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+      finish();
+      play.removeAttribute('data-playing');
+      play.querySelector('span')!.textContent = 'Replay';
+      document.removeEventListener('keydown', interrupt);
+    };
+    const interrupt = (event: KeyboardEvent) => {
+      if (event.target === play && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+      stop();
+    };
+
+    const show = (index: number, replay = false) => {
+      const line = commands[index];
+      if (!line) return;
+      commands[current]!.classList.remove('mark');
+      current = index;
+      line.classList.add('mark');
+      update();
+      pre.scrollTop += line.getBoundingClientRect().top - pre.getBoundingClientRect().top - 12;
+      pre.scrollLeft = 0;
+      if (!replay || motion.matches) {
+        finish();
+        return;
+      }
+
+      play.toggleAttribute('data-playing', true);
+      play.querySelector('span')!.textContent = 'Stop';
+      document.addEventListener('keydown', interrupt);
+      // Keep the untyped suffix in the line for copy and for stable line breaks.
+      const chars = [...line.textContent];
+      const tail = document.createElement('span');
+      const typed = document.createTextNode('');
+      line.replaceChildren(typed, tail);
+      const frames = Math.min(chars.length, 42);
+      const type = (frame: number) => {
+        if (frame === frames) {
+          tail.textContent = '';
+          typed.data = chars.join('');
+          if (current === last) return stop();
+          finish();
+          timer = window.setTimeout(() => show(current + 1, true), 1100);
+          return;
+        }
+        const end = Math.floor(frame * chars.length / frames);
+        typed.data = chars.slice(0, end).join('');
+        tail.textContent = chars.slice(end).join('');
+        timer = window.setTimeout(() => type(frame + 1), 28);
+      };
+      type(0);
+    };
+
+    play.onclick = () => timer === undefined ? show(0, true) : stop();
+    prev.onclick = () => show(current - 1);
+    next.onclick = () => show(current + 1);
+    card.addEventListener('click', (event) => {
+      if (timer !== undefined && event.target instanceof Node && !play.contains(event.target)) stop();
+    }, true);
+    motion.onchange = () => {
+      if (timer !== undefined) stop();
+    };
+  });
+</script>
+
+<style>
+  .replay :global(pre) {
+    max-height: 420px;
+  }
+
+  .replay :global(.copy) {
+    width: 36px;
+    height: 36px;
+  }
+
+  :global(html.js) .replay {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  :global(html.js) .replay :global(.term) {
+    border: 0;
+  }
+
+  .replay :global(.term code) {
+    width: 100%;
+  }
+
+  .replay :global(.l) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-right: 16px;
+  }
+
+  .replay :global(.cmd) {
+    padding-left: calc(13px + 2ch);
+    text-indent: -2ch;
+  }
+
+  .replay :global(.mark)::before {
+    color: var(--bright);
+  }
+
+  .replay :global(.out) {
+    transition: opacity 0.18s;
+  }
+
+  .replay :global(.mark ~ .cmd),
+  .replay :global(.mark ~ .cmd ~ .l),
+  .replay :global(.cmd:has(span) ~ .l) {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  .replay :global(.cmd span) {
+    color: transparent;
+    box-shadow: -2px 0 var(--accent);
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .pixel {
+    min-width: 5ch;
+    text-align: center;
+    font-size: 13px;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    transition: background 0.15s, color 0.15s, scale 0.3s var(--spring);
+  }
+
+  .play {
+    width: 94px;
+    margin-right: auto;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--bright);
+  }
+
+  .play:not([data-playing]) rect,
+  .play[data-playing] path {
+    display: none;
+  }
+
+  button[aria-disabled='true'] {
+    color: var(--field);
+    cursor: default;
+  }
+
+  button:not([aria-disabled='true']):hover {
+    background: var(--hover);
+  }
+
+  button:not([aria-disabled='true']):active {
+    scale: 0.95;
+  }
+</style>

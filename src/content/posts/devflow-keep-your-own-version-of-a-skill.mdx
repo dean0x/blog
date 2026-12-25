@@ -1,0 +1,101 @@
+---
+title: "Edit a devflow skill and keep your version through the next install"
+date: 2026-03-08
+written: 2026-12-23
+theme: prompts-as-code
+related: [agent-software-must-be-malleable, claude-code-subagent-model]
+description: "One command gives you your own copy of a devflow skill, and each later install uses it in place of the original. How to make it, check it and undo it."
+kind: feature
+project: devflow
+version: "1.3.0"
+tags: [devflow, claude-code, skills]
+draft: false
+---
+
+You edit a skill so it fits your team, and after the next upgrade your edit is gone. In [devflow](https://github.com/dean0x/devflow) one command prevents that: it gives you a copy of the skill that every later install uses in place of mine.
+
+devflow adds commands, agents and skills to Claude Code. A skill is a folder of Markdown that tells the agent how to do one kind of work. The one for software design says that in a new project, every operation that can fail "must return a Result type". If your team uses exceptions, you want to change that line.
+
+Don't do it in `~/.claude/skills/devflow:software-design/`, the folder that Claude Code loads. You run `devflow init` again after each upgrade, and it writes my files over the ones in there. The output doesn't mention it. Ask for your own copy first:
+
+```console title="The path is shortened to ~"
+$ npx devflow-kit skills shadow software-design
+Shadowed software-design
+Edit ~/.devflow/skills/software-design/SKILL.md then run devflow init to apply.
+```
+
+Edit the file it names, run `devflow init`, and your version is the installed one.
+
+## The copy is the whole folder
+
+For `software-design` that's `SKILL.md` and six reference files, about 1,600 lines. They come from the skill as it's installed on your machine. So if you've already edited the installed one, run `shadow` before the next `init`, and your edits come along. An old install also gives you an old copy.
+
+If the skill isn't installed, because you didn't select its plugin, the copy comes from the devflow package. It then stays inactive until you select a plugin that has the skill, and the command names them.
+
+If you run `shadow` a second time, it says `software-design is already shadowed` and leaves your copy alone.
+
+## Init reads your folder first
+
+For every skill it installs, `devflow init` looks in `~/.devflow/skills/<name>/`. If there's a usable copy, that folder gets installed in place of mine, and the summary has this line:
+
+```text wrap
+Applied 1 shadow override(s): skill:software-design
+```
+
+A normal install empties the target folder before it copies. So the installed skill has the files that your folder has, and no others. (Three skills have an exception, see below.) That matters if you make the folder by hand. With only a `SKILL.md` in it, you get a skill with one file, and the six references are gone.
+
+If you've put an extra file of your own in the installed folder, you still have it: `init` moves it to `~/.devflow/install-backups/` and prints the new path. To keep using it, put it in your copy. An edit in one of my files gets no such backup, so it belongs there too.
+
+## What counts as a copy
+
+The check is small: there has to be a `SKILL.md`, it has to be a file, and it can't be empty. devflow doesn't look at what's in it. If you break the front matter, it installs the broken file.
+
+`devflow skills list` shows what it made of your folders. Here one copy is fine, one has no `SKILL.md`, and one has a name that devflow doesn't know:
+
+```console title="No plugins installed, the other 40 skills left out"
+$ devflow skills list
+Skills (42 known, 0 installed, 2 shadowed)
+  ...
+  software-design              shadowed             not installed — provided by: devflow-core-skills or devflow-self-review
+  ...
+  dependency-research          shadowed — invalid: no SKILL.md not installed — provided by: devflow-core-skills
+  ...
+  core-patterns                unknown skill
+```
+
+For the second one, `init` installs my version, keeps your folder and warns you:
+
+```text wrap
+Shadow for skill:dependency-research skipped (shadow directory has no valid SKILL.md) — Devflow's version was installed
+```
+
+For the third one, `init` says nothing, so `unknown skill` in the list is your only hint. `core-patterns` is the old name of `software-design`. Rename the folder, and the copy works again.
+
+If your copy is from devflow 1.x, there's one more step. That version had you edit the installed file, so your text is in `~/.claude/skills/<name>/`. Copy it over the one in `~/.devflow/skills/` before you upgrade.
+
+## Three skills with an exception
+
+`compliance` has placeholders in its `SKILL.md` that `init` fills in with your frameworks. Keep them in your copy, and `devflow compliance --set` still works on it. The reference files of this skill are always mine, and `shadow` copies it from the package, not from your installed one.
+
+`git` has a few reference files that the build generates, and those are always mine too.
+
+With compliance off, which is the default, `init` also leaves two files out of your copy of `git` and one out of `agent-references`. Those are only used when compliance is on.
+
+## The same for rules
+
+A rule is one file, and `devflow rules shadow <name>` gives you yours at `~/.devflow/rules/<name>.md`. If that file is empty, `init` installs my rule and warns you.
+
+## After an upgrade
+
+Your copy stays as it is, so new things in my version don't reach it. `skills list` says `shadowed` and not how old the copy is. Read the upgrade notes of a release: for some changes they say what to add by hand. There are [other ways to let people change software and still get updates](/posts/agent-software-must-be-malleable/), and each one has its price.
+
+## Back to the original
+
+```console
+$ npx devflow-kit skills unshadow software-design
+$ npx devflow-kit init
+```
+
+The first command deletes your copy at once. It doesn't ask, and it doesn't make a backup, so save the folder somewhere else if you may want it again. Your version stays installed until the second command replaces it.
+
+`devflow uninstall` is more careful with your copies. It asks before it removes `~/.devflow`, where they are, and the default answer is no.

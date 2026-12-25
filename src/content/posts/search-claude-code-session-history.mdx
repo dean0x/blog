@@ -1,0 +1,112 @@
+---
+title: "Search your old Claude Code sessions, or let Claude do it"
+date: 2026-12-18
+written: 2026-12-24
+theme: context
+related: [claude-code-compact-vs-clear, devflow-decisions-and-pitfalls, lessons-from-past-claude-code-sessions]
+checkAgain: 2027-03-24
+seoTitle: "Search your Claude Code session history"
+description: "archive keeps a searchable copy of your Claude Code sessions on your own machine, with the secrets it finds taken out. You can search it, and so can Claude."
+kind: feature
+project: archive
+version: "0.1.0"
+tags: [archive, claude-code, sessions, mcp]
+draft: false
+---
+
+import Aside from '@post/Aside.astro';
+
+Claude Code [deletes old transcripts](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) after 30 days, unless you change the setting. The reason for last month's build fix goes with them, and so do the two things that didn't work.
+
+I built [archive](https://github.com/dean0x/archive) to keep those sessions and search them. Set it up once in a project:
+
+```bash
+npm install --global @dean0x/archive
+cd ~/work/web
+archive init
+```
+
+From then on, every session in that project goes into a store on your own disk. At the next start of Claude Code there, archive also begins to pick up the earlier sessions that are still around. What Claude Code has already deleted is gone, so don't wait too long with `init`.
+
+`init` also starts a small background job that takes notes from your sessions. It sends parts of them to the model, and [that counts toward your usage](#the-part-that-uses-tokens).
+
+## Ask for it in plain words
+
+You don't have to learn a search syntax, because Claude gets the search as well. At the start of each session it's told that an archive exists and how to look something up. So you can ask:
+
+```text
+We had this timeout in the integration tests before.
+Look in the old sessions: what was the cause?
+```
+
+Claude has two read-only tools for that. `search` finds the place, and `show` reads what was said around it. You don't have to tell the whole story again, and Claude doesn't have to try again what failed last time.
+
+## Or look yourself
+
+In a terminal, you search for the words themselves. Take two that must have been in the text:
+
+```bash
+archive recall search integration timeout --since 2026-11-01
+```
+
+```text wrap title="Real output for a made-up session, without its first line"
+[2026-11-02 | 0b7c2f1e#7 | 34c10a5 | main | assistant | main]
+<recalled-text>
+The timeout in the integration tests has nothing to do with speed. The pool has one connection, and the test opens a second transaction before the first one ends, so it waits for itself. A pool size of 2 in test/setup.ts fixes it.
+</recalled-text>
+```
+
+The line above the text tells you where it comes from: the date, the address, the commit, the branch, and that Claude said it in the main conversation. `0b7c2f1e#7` is the address. With it you can read the five events before and the five after:
+
+```bash
+archive recall show '0b7c2f1e#7' --context 10
+```
+
+There you see what Claude had tried before that: a longer time limit, 30 seconds. The same test failed again.
+
+All your words have to be in the same message or output. An error code or a file name works best. If you get `No results.`, use fewer words.
+
+## What's in the store
+
+Your messages, Claude's answers, the tool calls and their results, and the summaries from `/compact`. Long texts are cut: a message at 8,000 characters, a tool result at 2,000. Claude's thinking and images aren't kept.
+
+In a Git project, the store is in the `.git` folder. It can't end up in a commit there, and all worktrees share it. If you delete the clone, the store goes with it. Sessions stay for as long as you want, or for the number of days that you set as `retention_days`.
+
+Before anything is written, archive looks for secrets, with about 220 rules from [gitleaks](https://github.com/gitleaks/gitleaks) and a few of its own. A key becomes `[REDACTED:<rule>]`. When Claude reads an `.env` file, the result of that read is dropped as a whole, but if Claude repeats a value in its answer, only the rules can catch it. No such list finds every secret. If one got through, `archive forget` can take the whole session out. First find the session:
+
+```bash
+read -rs PART; archive forget --match "$PART"
+```
+
+The line waits for a piece of the secret and doesn't show it, so the piece stays out of your shell history. About ten letters and digits from the middle are enough. You get a list of the sessions that contain it, without the text itself. A line with `item` is a note that was made from a session.
+
+The next command deletes the session with that ID from the store, and the notes that archive made from it. There's no undo, so copy out what you still need. Put in the ID from your list:
+
+```bash
+archive forget 5d2e9a47-6b1c-4f08-9a3e-2c4d6e8f0a1b
+```
+
+Claude Code's own transcript still has the secret until that one is deleted. [The post on pasted keys](/posts/secrets-in-claude-code-session-files/) shows how to find it there.
+
+## The part that uses tokens
+
+Saving and searching happen on your machine, without a model and without a network. When Claude searches, the hits go into its conversation like any other text that it reads.
+
+The background job is different. It's called curation, and it goes through your sessions, earlier ones too, and writes down what's worth knowing next time. [What that gives you](/posts/lessons-from-past-claude-code-sessions/) has its own post.
+
+<Aside title="What curation sends">
+archive sends selected parts of your sessions, with the secrets it found removed, to the model through your own Claude Code. That happens at most 10 times a day for each project, and it counts toward your usage. You can't turn it off on its own: only `archive uninstall` stops it, and that also stops saving. `archive doctor` shows the calls and the tokens for each day.
+</Aside>
+
+You can choose the model for it with `archive init --curator-model <id>`.
+
+## Start before you need it
+
+You need macOS or Linux, Git, and Node 22.22 or later. `archive init` works per project, so begin with the one where you spend most of your week. `archive uninstall` removes the hooks and keeps the store. With `--purge` it deletes the store too, without asking.
+
+After your next session, check that everything is in place, and search for something that you did today. Put your own word in the place of `timeout`:
+
+```bash
+archive doctor
+archive recall search timeout
+```

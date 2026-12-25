@@ -1,0 +1,123 @@
+---
+title: "Compile a prompt inside your program, or when you build it"
+date: 2026-05-31
+written: 2026-12-24
+theme: prompts-as-code
+related: [prompt-template-with-variables, mds-message-blocks-compile-to-chat-json, mds-share-one-part-between-prompts]
+description: "Keep a prompt in a Markdown file and compile it from JavaScript, Python or Rust, or with Vite and other bundlers. A typo in a variable stops the call."
+kind: feature
+project: mds
+version: "0.1.0"
+tags: [mdscript, prompts, javascript, python]
+draft: false
+---
+
+import CodeGroup from '@post/CodeGroup.astro';
+
+A prompt in your code starts as one string. Then it gets a condition, a list and a rule that three other prompts need too, and you edit all of it between quotes. With [mdscript](https://github.com/dean0x/markdown-script), my template language for prompts, it's a Markdown file. Your program passes the values, and a typo in a variable is an error before the model sees anything.
+
+There are two moments to compile that file. If the prompt needs something from the request, like the name of a customer, your program does it while it runs. If everything in it is known before you ship, the bundler can do it, and your program only gets a string.
+
+## While the program runs
+
+<CodeGroup label="Compile a template file">
+
+```js title="JavaScript"
+import { init, compileFile } from '@mdscript/mds';
+
+await init();
+const result = await compileFile('src/prompts/summary.mds', {
+  vars: { reader: 'a support lead', urgent: true },
+});
+console.log(result.output);
+```
+
+```python title="Python"
+import markdown_script as mds
+
+r = mds.compile_file("src/prompts/summary.mds", vars={"reader": "a support lead", "urgent": True})
+print(r.output)
+```
+
+</CodeGroup>
+
+In JavaScript you call `init()` once before the first compile. `compileFile` takes a path and returns a promise. `compile` takes the text itself and returns the result directly. Python has no `init`. `compile` and `compile_file` both return directly.
+
+Next to `output`, the result has `warnings` and `dependencies`, the list of files that were imported. If the template has [message blocks](/posts/mds-message-blocks-compile-to-chat-json/), you get `messages` in place of `output`.
+
+A typo in a variable stops the call:
+
+```js title="The fields of the error for 'Hello {{name}}'"
+code: 'mds::undefined_var',
+message: "undefined variable 'name'",
+help: "define 'name' in frontmatter or imports",
+span: { offset: 6, length: 4, line: 1, column: 7 }
+```
+
+In Python it's an `MdsError` with the same fields. If the typo is in an imported file, the line is the one in that file. To see which file it is, run [`mds check`](/posts/mds-watch-check-and-source-maps/) on the template with the same values. That command comes with `cargo install mds-cli`.
+
+## When you build
+
+```js title="vite.config.js"
+import { defineConfig } from 'vite';
+import mds from '@mdscript/vite-plugin';
+
+export default defineConfig({
+  plugins: [mds({ vars: { max: 5 } })],
+});
+```
+
+After that, a template is an import:
+
+```js
+import prompt from './prompts/build.mds';
+```
+
+`prompt` is the finished text. The module that Vite makes from it has the text and a small object with the warnings and the dependencies. It imports nothing from mdscript, so the program you ship doesn't need the package. Save a file that the template imports, and the dev server reloads the page with the new text.
+
+The values come from the config, and all templates of that plugin share them. The program can't pass one later. If you need that, write `\{{question}}` with a backslash: the text then has a literal `{{question}}`, and replacing it is your job. A variable that's missing at build time is an error with its line and column. Go by the message: Vite's own error window points at the compiled module.
+
+In TypeScript, add `"types": ["@mdscript/bundler-utils/mds"]`. The type is `string | MdsMessage[]` for every template, so check which one you have before you use it as a string.
+
+## Empty values and front matter
+
+A missing variable is an error, but an empty one isn't. If you pass `undefined` or `null` in JavaScript, or `None` in Python, the template prints nothing in that place:
+
+```text title="Dear {{name}}, hello.  with name: undefined"
+Dear , hello.
+```
+
+So check a value that comes from a database before you pass it.
+
+Look at the front matter too. In a template without message blocks, it stays in the output, and the model reads it. Here the file says `max: 5` and the program passes 9:
+
+```text title="The start of the output"
+---
+max: 5
+---
+
+Summarize the ticket in at most 9 lines.
+```
+
+The passed value wins in the text, and the header keeps the old number. If a program sets the value, leave it out of the front matter.
+
+## Names to get right
+
+| For | Install |
+| --- | --- |
+| Node 22.12 and later, browsers | `npm install @mdscript/mds` |
+| Python 3.11 and later | `pip install markdown-script` |
+| Rust | the crate `mds-core`, imported as `mds` |
+| Vite, Rollup | `@mdscript/vite-plugin`, `@mdscript/rollup-plugin` |
+| Webpack | `@mdscript/webpack-loader` |
+| Rspack | `@mdscript/rspack-loader` |
+
+The Python name matters. `pip install mdscript` gives you a different project from 2021. The plugins need `@mdscript/mds` next to them.
+
+On macOS, Linux and Windows on x64, Node uses a native build. Elsewhere it falls back to WebAssembly and prints a warning. The browser always gets WebAssembly. With WebAssembly, a string can't import other files, and the browser has no `compileFile` either.
+
+## Files and network
+
+A string has no folder of its own, so its imports start at the current one. Set `basePath` in JavaScript or `base_path` in Python to change that. An import that leaves the project is refused. Templates can also [load data](https://github.com/dean0x/markdown-script/blob/v0.12.0/CHANGELOG.md) from a web address, but the packages don't go to the network unless you pass the `network` option. In JavaScript, `compileFile` and `compileAsync` take it, and `compile` doesn't.
+
+The text of a variable is never read as a template. A user who types `{{secret}}` into your form gets exactly these characters back in the prompt.

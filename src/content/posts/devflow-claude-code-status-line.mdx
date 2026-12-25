@@ -1,0 +1,97 @@
+---
+title: "A Claude Code status line with your limits, context and cost in it"
+date: 2025-10-03
+written: 2026-12-24
+theme: limits-and-cost
+related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-compact-vs-clear, claude-code-pricing-what-a-task-costs]
+checkAgain: 2027-03-24
+seoTitle: "Claude Code status line: context, limits and cost"
+description: "A Claude Code status line in seven lines of bash to copy, and a ready one with your context, both limits, the branch and the cost. What each part of it tells you."
+kind: feature
+project: devflow
+version: "0.1.0"
+tags: [devflow, claude-code, limits]
+draft: false
+---
+
+A Claude Code status line is a command of your choice. Claude Code sends it a JSON text about the session, and whatever the command prints appears under the prompt. This one shows the folder, the branch, the model and how full the context is:
+
+```bash title="~/.claude/statusline.sh (needs jq)"
+#!/bin/bash
+input=$(cat)
+dir=$(jq -r '.workspace.current_dir' <<< "$input")
+model=$(jq -r '.model.display_name' <<< "$input")
+pct=$(jq -r '.context_window.used_percentage // 0 | floor' <<< "$input")
+branch=$(git -C "$dir" branch --show-current 2>/dev/null)
+echo "${dir##*/}${branch:+ ($branch)} | $model | ${pct}% context"
+```
+
+Make it executable with `chmod +x`, and name it in `~/.claude/settings.json`:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "~/.claude/statusline.sh" }
+}
+```
+
+With the sample JSON from [the docs](https://code.claude.com/docs/en/statusline) and a test repo as the folder, it prints this:
+
+```text
+my-project (feat/status-line) | Opus | 8% context
+```
+
+You don't have to write it yourself, either. `/statusline` followed by a description of what you want makes Claude Code write the script and change the setting.
+
+## What devflow puts there
+
+[devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, comes with a bigger one, the HUD. It answers what you'd otherwise look up in `/usage`, `/context` and `git status`: how much is left, when it resets, and what's different on this branch. You can install it without the rest of devflow.
+
+```text title="devflow 3.32.0, colors removed, folder name shortened"
+skim · fix/git-exit-code* · 1↑ 1↓ · v3.14.0 +6 · 5 worktrees · 9 files · +88 -58
+Context █░░░░░░░ 116k / 1M · 7d ██████░░ 80% (4d 8h) · Codex 7d ██████░░ 80% (2d 9h)
+Opus 5.6 [1M] · 2 CLAUDE.md · 8 rules · 8 hooks · 1 skills · $0.88 · $9335.69/wk · $28815.06/mo
+Curation: 11 decisions, 40 pitfalls
+```
+
+The first line is from a second folder of the same project.
+
+The top line is Git. The star means that there are new files or changes you haven't staged. Staged ones get a `+`. The branch is one commit ahead of its base and one behind, and six commits have landed since the tag `v3.14.0`. The files and line counts are the whole branch against its base, with your uncommitted edits to tracked files.
+
+In the second line, `7d` is the weekly Claude limit, with the time until it resets. Claude Code hands it over in the JSON, but only on a subscription and only after the first answer of a session. The five-hour limit is missing because Claude Code doesn't report one for my plan at the moment. If it does for yours, `5h` stands in front of `7d`, with its own bar and its own reset. The bars turn yellow at 50% and red at 80%. If you use Codex as well, its limit stands next to them.
+
+The third line has the model, the files and settings that shape the session, and the cost: this session, the last 7 days, the last 30. The dollars are Claude Code's estimate at list prices and not my bill, because I'm on a subscription. The HUD can also count MCP servers, but only the servers in the two `settings.json` files, yours and the project's. One that you added with `claude mcp add`, or one from `.mcp.json`, isn't in that number.
+
+The `Curation` line counts what devflow has recorded about the project so far: 11 decisions and 40 pitfalls.
+
+A part with nothing to say stays away. Outside a Git repo, the first line is only the folder name. There can be more lines, too: one for the limits of Gemini or Kimi if you turn that check on, and one when a new version of devflow is out.
+
+## 116k, and a percentage that disagrees
+
+The script at the top and the HUD can tell you different things about the same session. `used_percentage`, the number that Claude Code calculates, is a share of the auto-compact window. That's the point where Claude Code would compact the conversation, and it can be far below what the model can hold. The HUD adds up the tokens itself and shows them against the full window of the model.
+
+If you want to know when a compact is coming, take the percentage. For [the price of an old conversation](/posts/reduce-claude-code-token-usage/), the token count is the one to look at.
+
+## What one update starts
+
+The status line uses no model tokens. It does start programs on your machine, though, and it does so whenever Claude Code asks for an update: after each new message, after a compact, after a change of the permission mode.
+
+For one update, the HUD is one Node process that starts up to 14 Git commands, and sometimes a second Node process for the Codex limits. An update that takes longer than two seconds prints nothing, and the next one tries again.
+
+By default, two parts can reach the network:
+
+- About once a day, `npm view devflow-kit version` asks the npm registry for the newest version. Nothing about your session goes with it.
+- If Codex is installed, a local tool, [tokenmeter](https://github.com/dean0x/tokenmeter), reads the limits from the Codex logs, and it can also start the app server of Codex at most about once a minute. Codex then asks OpenAI with its own sign-in. To keep only the logs, run `npx @dean0x/tokenmeter@0.9.0 config app_server off`.
+
+If you turn on the check for Gemini or Kimi, that's a third. It asks that service with the sign-in you have stored, at most about once every five minutes.
+
+The HUD also keeps a small file for each session in `~/.devflow/costs/`, with the cost, the time and the folder. The sums for 7 and 30 days come from there, so they start to fill on the day you switch it on, with the sessions on this machine.
+
+## On or off
+
+If you already have a status line of your own, devflow's `init` leaves it where it is, and `hud --enable` asks before it replaces it. You can also add a forecast for the week. It puts something like `→ 80% by reset` behind the 7-day bar, from about five hours into a new week.
+
+```bash
+npx devflow-kit init --hud-only    # the status line, without the commands and agents
+npx devflow-kit hud --forecast     # add the forecast
+npx devflow-kit hud --disable      # take it out again
+```

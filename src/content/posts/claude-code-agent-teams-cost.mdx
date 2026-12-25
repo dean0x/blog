@@ -1,0 +1,58 @@
+---
+title: "What many Claude Code agents cost, from 173 finished tasks"
+date: 2026-12-24
+written: 2026-12-24
+theme: agents-together
+related: [multi-agent-orchestration-claude-code, claude-code-subagent-model, claude-code-pricing-what-a-task-costs]
+checkAgain: 2027-02-24
+seoTitle: "What many Claude Code agents cost: 173 real tasks"
+description: "In a full task with 46 agents, the build costs almost four times as much as the review. Where the money of many agents goes, and when more of them are worth it."
+kind: essay
+tags: [claude-code, agents, pricing]
+draft: false
+---
+
+If your coding agents cost too much, the reviewers look like the place to cut, because there are so many of them. In our tasks, they were the cheap part:
+
+| Step of a full task | Share of the cost |
+| --- | ---: |
+| Build | 44% |
+| Plan | 21% |
+| Fixes | 17% |
+| Review | 12% |
+
+The last 6% couldn't be matched to a step. So start with the build. It costs almost four times as much as the review, and that's where [a cheaper model for one agent](/posts/claude-code-subagent-model/) has the most to save.
+
+## 46 agents, $84
+
+A full task goes through all four steps. In the middle case that's 46 agents, about 3,400 changed lines and $84 at API prices. A small task has 3 agents and about 310 lines, and costs about $8. The $84 isn't the same work done in a more expensive way: it's eleven times as many lines. [The pricing post](/posts/claude-code-pricing-what-a-task-costs/) has the full table, and what that means for a subscription.
+
+The agents here are subagents that [devflow](https://github.com/dean0x/devflow), my set of commands for Claude Code, starts for each step. Some of them run on OpenAI models, which make about a quarter of the cost. [Agent teams](https://code.claude.com/docs/en/agent-teams), the experimental feature of Claude Code, go one step further: the agents also write to each other, and those messages cost tokens too.
+
+Across all 173 tasks, 69% of the money goes to the agents and 31% to the main session that leads them. In a small task it's the other way round, and the agents get 35%.
+
+## Count dollars, not tokens
+
+A full task uses 198 million tokens. That sounds alarming until you look at what they are: 95% of all our tokens were read from the cache. Every request sends the whole conversation again, and nearly all of it comes from there, at a twentieth of the input price on Opus and Sonnet. Those 95% make up only 36% of the cost.
+
+That's worth knowing when you read that a team uses "approximately 7x more tokens than standard sessions when teammates run in plan mode", as [the docs](https://code.claude.com/docs/en/costs) put it. Seven times the tokens doesn't have to mean seven times the money.
+
+## When more agents are worth it
+
+**One session** is enough for a routine change. The docs say so too, and in our small tasks the main session is where most of the money goes.
+
+**Subagents** make sense when the main conversation shouldn't fill up with what they read, when several of them can look at the same diff with different questions, or when one part of the work can run on a cheaper model.
+
+**A team** is for work where the agents need something from each other: several theories about one bug, or a review where one reviewer's finding changes what another one looks for.
+
+If you do start a team, three things keep the price down:
+
+- **Fewer teammates.** Each one has its own context, and the docs call the token use "roughly proportional to team size".
+- **A cheaper model for them.** Without an instruction, they usually run on the model of your main session. Say "use Sonnet for each teammate" in the prompt.
+- **Switch it off afterwards.** Teams are off by default, and `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` turns them on. From then on, a subagent that Claude gives a name starts as a teammate, even if you never asked for a team. Set it to `0` to get plain subagents back.
+
+With `claude -p`, no team forms at all, so a script can't start one by accident.
+
+## Count your own
+
+`/usage` shows an estimate for the session you're in. To see what each agent costs, use the [telemetry of Claude Code](https://code.claude.com/docs/en/monitoring-usage): with `CLAUDE_CODE_ENABLE_TELEMETRY=1` and a log exporter, every request becomes an event with a `cost_usd`, and its `query_source` tells you if it came from the main session or from an agent. Group a feature by that field, and you have your own version of the 69 and 31 percent.

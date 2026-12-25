@@ -1,0 +1,54 @@
+---
+title: "Claude Code, Opus vs Sonnet: let Opus plan and review, and Sonnet write the code"
+date: 2026-12-23
+written: 2026-12-23
+theme: limits-and-cost
+related: [reduce-claude-code-token-usage, claude-code-subagent-model]
+checkAgain: 2027-02-23
+seoTitle: "Claude Code, Opus vs Sonnet: which one for which job"
+description: "Opus for the plan and the review, Sonnet for the code, at half the price per token. What the checks caught in 318 coding runs, and how to set up the split."
+kind: essay
+tags: [claude-code, opus, sonnet, devflow]
+draft: false
+---
+
+Opus or Sonnet for the coding itself? My agents split it by job: Opus plans and reviews, and Sonnet writes the code, for half the price per token. In Claude Code, one command gives you a simple form of it:
+
+```text title="In a Claude Code session"
+/model opusplan
+```
+
+That uses Opus while you plan and Sonnet when the plan is carried out. For a subagent, put `model: sonnet` or `model: opus` into its Markdown file.
+
+## What the checks caught
+
+I have 318 coding runs from [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. In each one, an agent wrote the code and other agents checked it: the build and the tests, a few test scenarios, and a comparison with the request. These are the real bugs that they caught:
+
+| Written by | Coding runs | Real bugs caught | Per 100 runs |
+| --- | ---: | ---: | ---: |
+| Opus, mostly 5.5 | 239 | 16 | 6.7 |
+| Sonnet, mostly 5.5 | 79 | 4 | 5.1 |
+
+The two models had different tasks, the checks changed in between, and it's 20 bugs in all, so this isn't a ranking. But the checks didn't catch more per run when Sonnet wrote the code, and with either model, other agents look at it before the merge.
+
+## Read a red test before you blame the model
+
+The first count looked bad for Sonnet. The build check had failed after its code 10 times out of 25, and after Opus only 10 times out of 155.
+
+Then every failure got read. Seven of Sonnet's ten weren't new bugs. The usual case was a full test suite that timed out on a busy machine, with tests that passed when they ran alone. Three were real. After Opus it was also three, in many more checks, but back then the check didn't run the full suite every time.
+
+If you compare two models by how often the tests go red, you may be measuring your machine.
+
+## What you save with Sonnet
+
+You save on the price, and hardly on the number of tokens. In a week when both worked on the same project, the middle run took about 28 million tokens with Sonnet and 32 million with Opus, most of it text that was read again from the cache. But Sonnet 5.6 [costs half as much](https://platform.claude.com/docs/en/about-claude/pricing) as Opus 5.6 for every kind of token, input, cache and output.
+
+## When to stay on Opus
+
+The Claude Code docs [recommend Opus](https://code.claude.com/docs/en/model-config) for "most coding and other complex, multi-step work", and Sonnet for "lighter, well-scoped tasks". So if there's no plan yet, or the task is hard to cut into small steps, leave it on Opus.
+
+devflow follows the same line. Its rule is "Opus for analysis, Sonnet for execution, Haiku for I/O": the agent that writes the code ships on Sonnet, and the one that reviews it ships on Opus. The number of checks doesn't depend on which model wrote the code. [All 21 agents and their models](/posts/claude-code-subagent-model/) are in a post of their own.
+
+## Try it on your own repo
+
+Take ten tasks that are already done, so you know what the right result is, and go back to the commit before each one. Give both models the same prompt, three times each. Those 60 runs will show you a large difference between the two, if there is one, though not a small one. Then run your tests, and read every failure before you count it.

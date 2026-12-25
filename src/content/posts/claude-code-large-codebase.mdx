@@ -1,0 +1,160 @@
+---
+title: "Claude Code in a large codebase: let it read what a file offers, not every line"
+date: 2025-10-15
+written: 2026-12-23
+theme: context
+related: [claude-code-grep-vs-lsp, skim-token-budget-cap-what-a-read-costs, skim-symbol-read-one-declaration]
+checkAgain: 2027-03-23
+seoTitle: "Claude Code in a large codebase: read less per file"
+description: "Claude Code in a large codebase: 94 files are about 760,000 tokens in full and 61,000 as signatures. How to get that view, with or without a tool, and when to read the whole file."
+kind: feature
+project: skim
+version: "0.1.0"
+tags: [skim, tree-sitter, coding-agents]
+draft: false
+---
+
+import Clip from '@post/Clip.astro';
+import clip from '../assets/skim/signatures.mp4?url';
+import poster from '../assets/skim/signatures-poster.webp?url';
+
+In a large codebase, let Claude Code look at what the files offer before it reads one of them in full. Here's the source folder of a compiler, 94 Rust files with 81,395 lines:
+
+| What the agent reads | Tokens | Smaller by |
+| --- | ---: | ---: |
+| every line | 760,396 | |
+| everything except the function bodies | 283,961 | 63% |
+| function signatures only | 60,820 | 92% |
+
+An agent that only wants to call a function needs the name, the parameters and the return type. It doesn't need every line that runs behind them. The signatures tell it what exists and where. Then it opens the one file that it needs, whole.
+
+The folder is `crates/mds-core/src` in [mdscript](https://github.com/dean0x/markdown-script). The view comes from [skim](https://github.com/dean0x/skim), a command-line code reader that I made for coding agents:
+
+```console
+$ skim crates/mds-core/src --mode=signatures --show-stats
+```
+
+skim counts with a tokenizer for GPT-4, and Claude's own numbers are higher, for the full files as well.
+
+## Without a tool
+
+`git grep` can do a rough version. This prints the first line of everything public in Rust and everything exported in TypeScript:
+
+```console
+$ git grep -nE '^ *(pub(\([a-z]+\))? |export )' -- crates/mds-core/src
+```
+
+For the same folder that's 1,398 lines with file name and line number. They're 4% of the size of the source. It leaves out private functions, and a signature that runs over several lines gets cut after the first.
+
+The [official guide for large codebases](https://code.claude.com/docs/en/large-codebases) covers the setup around this: where to start Claude, which `CLAUDE.md` files load, which folders it may not open, and a language server that finds definitions.
+
+## What a view can hide
+
+The comment says 500 bytes. The code reads 512.
+
+Both are in `frontmatter.ts`, a 64-line file in mdscript that decides which files are templates. Read the file through a view that cuts the function bodies, and you get the comment's number. So a view like this is for finding a function, and it's the wrong thing to read before you change one.
+
+## The default view
+
+Without a mode, skim keeps the comments and drops only the bodies. This is that file:
+
+```console title="mdscript, read with skim 3.12.0 in December 2026"
+$ skim packages/bundler-utils/src/frontmatter.ts --show-stats 2>&1 | grep -v 'view:'
+import { open } from 'node:fs/promises';
+
+/** Returns `true` if `id` has a `.mds` file extension. */
+export function isMdsExtension(id: string): boolean  {...}
+
+/** Strips query string and hash fragment from a module id, returning the bare file path. */
+export function cleanId(id: string): string  {...}
+
+/**
+ * Checks whether a file should be transformed by the MDS bundler plugin.
+ *
+ * - `.mds` files: always transform (synchronous true)
+ * - `.md` files with `type: mds` inside their frontmatter block: transform (async)
+ * - Everything else: skip (synchronous false or async false)
+ *
+ * Frontmatter detection reads only the first 500 bytes and looks for:
+ * 1. File starts with `---`
+ * 2. There is a closing `---` before byte 500
+ * 3. Between the opening and closing `---`, there is a `type: mds` key
+ */
+export function shouldTransform(id: string): boolean | Promise<boolean>  {...}
+
+[skim] 653 tokens → 229 tokens (64.9% reduction)
+```
+
+That's structure mode. Imports, comments, types and signatures stay, and each function body turns into `{...}`.
+
+`--mode=signatures` goes further and keeps nothing but the functions:
+
+```console
+$ skim packages/bundler-utils/src/frontmatter.ts --mode=signatures 2>/dev/null
+export function isMdsExtension(id: string): boolean
+export function cleanId(id: string): string
+export function shouldTransform(id: string): boolean | Promise<boolean>
+```
+
+## Six modes, from everything to types
+
+This is the same file in all six:
+
+| Mode | What's left | Tokens |
+| --- | --- | ---: |
+| `full` | everything | 653 |
+| `minimal` | everything except non-doc comments outside functions | 653 |
+| `pseudo` | like `minimal`, without some syntax such as semicolons | 653 |
+| `structure` | everything except function bodies | 229 |
+| `signatures` | functions and methods, first part only | 35 |
+| `types` | type declarations | 0 |
+
+The zero is correct: this file declares no types, so `types` prints nothing. `minimal` and `pseudo` keep the bodies, so use them when the agent has to follow the logic. In this file they change nothing.
+
+On a bigger file, the signatures look like this:
+
+<Clip
+  src={clip}
+  poster={poster}
+  width={1080}
+  height={1080}
+  label="A terminal runs skim cache.rs with mode signatures. The function bodies disappear and 97 of 1,402 lines stay. 11,853 tokens become 1,389, which is 88 percent fewer."
+  caption="cache.rs from mdscript, recorded with skim 3.7.0 in December 2026."
+/>
+
+skim doesn't count braces to find the bodies. It parses the file with [tree-sitter](https://tree-sitter.github.io/tree-sitter/), so it knows where each function starts and ends. It reads 18 languages, among them TypeScript, Python, Rust, Go and Java.
+
+## What goes with the bodies
+
+This is the start of `shouldTransform`, the function behind the third `{...}`:
+
+```ts title="frontmatter.ts, lines 32 to 41, then a cut"
+export function shouldTransform(id: string): boolean | Promise<boolean> {
+  // id is expected to be pre-cleaned by the caller (query/hash stripped).
+  // Callers (vite-plugin, rollup-plugin) call cleanId() before invoking this.
+  if (isMdsExtension(id)) return true;
+  if (!id.endsWith('.md')) return false;
+
+  // Async: read only the first 512 bytes and check for type: mds in frontmatter.
+  // Using open + read instead of readFile avoids loading the entire file into memory
+  // for large .md files.
+  const PEEK_BYTES = 512;
+  // …
+```
+
+There's the 512. The function also expects that the caller has already run `cleanId`, and it ends in `.catch(() => false)`, so a file that can't be read counts as "not a template". The signature tells you none of that, and neither does the comment above it.
+
+Python loses more. A docstring is inside the function, so it goes with the body, while a TypeScript doc comment sits above the function and stays.
+
+The more code sits inside the functions, the more you save. The 94 Rust files got 63% smaller without their bodies. A small TypeScript folder of the same project, with a lot of comments, got 34% smaller. If the comments are what fills a file, use `--mode=signatures`, which drops them too.
+
+## From the view back to the file
+
+```console
+$ npm install -g rskim
+$ skim src/app.ts
+$ skim src/app.ts --mode=signatures
+$ skim src/app.ts --mode=full
+```
+
+The last one prints the whole file, and it's the one to use before an edit. The package is called `rskim` on npm and crates.io, and the command is `skim`.

@@ -1,0 +1,173 @@
+---
+title: "Make two agents argue about a design before you choose it"
+date: 2026-12-24
+written: 2026-12-25
+theme: agents-together
+related: [claude-code-agents-talk-to-each-other, claude-code-debugging, run-several-claude-code-sessions]
+checkAgain: 2027-03-25
+seoTitle: "Let two AI agents debate each other before you choose"
+description: "Give each side of a design question to one agent and have them answer each other. You read the arguments and the replies in one place, and then you choose."
+kind: feature
+project: townhall
+version: "0.3.2"
+tags: [townhall, ai-agents, cli]
+draft: false
+---
+
+import Aside from '@post/Aside.astro';
+
+Ask two agents how to build something, and you can get two plans that both sound right. What you don't get is what the first agent would say about the second plan.
+
+So let them argue first. Each agent defends one side, and then it has to answer the other's case or give in. You read this, and choose:
+
+```text title="townhall log (example data, written from issue 16)"
+Debate: New discussion types: built in, or loaded as plugins? [active]
+Participants: 2 | Arguments: 4
+
+1. [3f9a1c2] ada (deductive) - 12/25/2026, 10:02:11 AM
+   "Build the types in: the compiler checks them, and nothing loads at runtime"
+
+2. [b70d4e8] ben (deductive) - 12/25/2026, 10:06:40 AM
+   "Load them as plugins, or users have to fork the repo to add a type"
+
+3. [91c5e0f] ada (deductive) - 12/25/2026, 10:11:03 AM
+   "A fork only hurts outside users, and there are none yet"
+
+4. [d24b7a6] ben (deductive) - 12/25/2026, 10:15:27 AM
+   "Agreed, if plugins can still be added later"
+```
+
+The tool is [townhall](https://github.com/dean0x/townhall), a command-line program of mine that stores a debate as files in your project. It works with any two agents that can run shell commands, for example Claude Code in one terminal and Codex in the other.
+
+You could also paste the answers from one window into the other. With townhall, a rebuttal can't just say "I disagree": it has to name the entry that it answers and give its reasons. And you read both sides in one log, not in two scrollbacks.
+
+The question is a real one from the townhall repo, [issue 16](https://github.com/dean0x/townhall/issues/16). The project [decided it](https://github.com/dean0x/townhall/blob/v0.3.2/docs/adr/ADR-001-simulation-type-registration.md) the way entry 4 says: built in, with room for plugins later.
+
+## A name and an ID for each side
+
+[Install townhall](#install-it-from-the-repo) first. It isn't on npm, so that's a clone and a build. Then go to the project that the question is about:
+
+```bash
+townhall init
+townhall debate "New discussion types: built in, or loaded as plugins?"
+```
+
+Each agent needs a small file. This one is ada's:
+
+```md title=".townhall/agents/ada.md"
+---
+id: f05482e4-324d-4b50-8be3-a49f870cd968
+name: ada
+type: llm
+capabilities: [debate]
+---
+Defends built-in types.
+```
+
+Make a second one for ben, with another ID. On a Mac, `uuidgen` prints one.
+
+## What you type to each agent
+
+townhall doesn't start the agents and doesn't tell them whose turn it is. You do that. Open two sessions in the folder where you ran `init`, because townhall looks for `.townhall/` only in the current folder. Two worktrees would be two separate debates.
+
+If the sessions use different models, give the side you like less to the stronger one. Let one agent finish before you start the other, because two commands at the same moment can overwrite each other's change to the debate. This goes to ada first. Then ben gets the same with the other name, ID and side:
+
+```text title="First turn"
+You are ada in a townhall debate. Your agent ID is
+f05482e4-324d-4b50-8be3-a49f870cd968.
+Your side: new discussion types are built in.
+
+Read the code first. Then make your case with one command:
+
+townhall argument --agent f05482e4-324d-4b50-8be3-a49f870cd968 \
+  --type deductive --premise "..." --premise "..." --conclusion "..."
+
+Each premise must be something I can check in the code or the issues.
+Don't vote. End with the short ID that the command printed.
+```
+
+## Now each one has to answer
+
+Ben's case has the ID `b70d4e8`, so ada gets this:
+
+```text title="Second turn"
+Run: townhall show b70d4e8
+That is ben's case. Answer it with one command:
+
+- townhall rebuttal, if you can show what's wrong with it
+- townhall concede, if ben is right
+
+Use --target b70d4e8, and --help for the other options.
+```
+
+Ada doesn't agree, and runs this:
+
+```bash
+townhall rebuttal --target b70d4e8 \
+  --agent f05482e4-324d-4b50-8be3-a49f870cd968 \
+  --type logical --argument-type deductive \
+  --summary "A fork only hurts outside users, and there are none yet" \
+  --premise "Only people outside the repo need a fork to add a type" \
+  --premise "Nobody outside the repo has asked for a type" \
+  --conclusion "Plugins solve a problem that we don't have"
+```
+
+Then ben gets the same prompt with ada's name and the ID of ada's case, `3f9a1c2`. Ben gives in, with a condition. townhall stores the reason `logic-superior` as a conditional concession:
+
+```bash
+townhall concede --target 3f9a1c2 \
+  --agent abf26ec4-e1aa-4ce0-97b4-819fa76874cd \
+  --reason logic-superior \
+  --acknowledgement "Agreed, if plugins can still be added later"
+```
+
+It's your prompt that makes an agent answer. townhall checks the form: a deductive argument needs two premises, and an agent can't concede to itself.
+
+## Check the premises, then close it
+
+`townhall log --graph` shows which entry each reply belongs to:
+
+```text title="townhall log --graph (the same example data)"
+Debate: New discussion types: built in, or loaded as plugins? [active]
+Participants: 2 | Arguments: 4
+
+3f9a1c2 (ada: deductive)
+  └── d24b7a6 (ben: deductive)
+b70d4e8 (ben: deductive)
+  └── 91c5e0f (ada: deductive)
+```
+
+The tree also shows what's still open. Nothing stands below `91c5e0f`, but ben has given in, so this debate is done. If ben hadn't, you'd send the second prompt again with that ID.
+
+The log has the first 100 characters of each entry. `townhall show 91c5e0f` has the premises too, and that's where to look before you choose. Can you find each premise in the code or the issues? A conclusion can sound good on top of one that's wrong.
+
+<Aside kind="warning" title="Vote last">
+The first vote ends the discussion: after it, townhall takes no more arguments, rebuttals or concessions. Each agent has one vote and can't change it, so a single `--no` means that this debate never closes.
+</Aside>
+
+When neither side has anything to add, give each agent its last turn, again one after the other. This one is for ada:
+
+```text title="Last turn"
+Run: townhall vote --yes --reason "Nothing to add" \
+  --agent f05482e4-324d-4b50-8be3-a49f870cd968
+```
+
+The debate closes when each agent that made a case of its own has voted yes. That vote only says "we're done". The choice is your part. If you want the agents to pick one by a vote, use [a townhall decision](/posts/claude-code-agents-talk-to-each-other/) instead.
+
+After the close, `townhall log` says that no debate is active, and shows no entries. `townhall list` shows the old ones with their IDs, and `townhall checkout` with one of those IDs brings it back to read. Keep `.townhall/`, and if somebody asks in March why there are no plugins, that's where the answer is.
+
+## Install it from the repo
+
+You need Node 24.22.3 or later on line 24, or Node 26.13.1 or later:
+
+```bash
+git clone https://github.com/dean0x/townhall.git
+cd townhall
+npm ci
+npm run build
+npm link
+```
+
+`npm link` makes `townhall` available in every folder. If you have a copy from before 0.3.2, pull and build it again, because the tree needs it.
+
+townhall itself calls no model, so a debate uses only the tokens of your two sessions. Pick a question where you could defend both sides yourself.

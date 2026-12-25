@@ -1,0 +1,53 @@
+---
+import '@/styles/prose.css';
+import Early from '@/components/Early.astro';
+import Base from '@/layouts/Base.astro';
+import { EARLY, projects, RELEASED, releasedNames } from '@/lib/projects';
+import { aboutSchema } from '@/lib/schema';
+import { path, projectPath } from '@/lib/urls';
+import { site } from '@/site.config';
+---
+
+<Base
+  title={`About ${site.author}`}
+  description={`Dean Sharon is a founder and CTO who ships open-source tools for coding agents: ${releasedNames}.`}
+  to="/about/"
+  schema={aboutSchema()}
+>
+  <div class="grid">
+    <div class="prose">
+      <h1 class="headline">About</h1>
+      <p>I’m Dean Sharon, a founder and CTO who still builds every day. I also ship my own open-source tools for coding agents.</p>
+      <p>This blog is the long form of that work. Three topics come back:</p>
+      <ul>
+        <li><strong>Running engineering with agents.</strong> How to give agents work, how to review it, and what happens with many sessions at once.</li>
+        <li><strong>Context and token cost.</strong> What agents read, and what it costs.</li>
+        <li><strong>Agent config as code.</strong> Prompts, rules and skills as source that somebody maintains.</li>
+      </ul>
+      <h2 id="tools">Open-source tools</h2>
+      <ul>
+        {RELEASED.map((key) => <li><a href={path(projectPath(key))}>{projects[key].name}</a> {projects[key].summary}</li>)}
+      </ul>
+      {EARLY.length > 0 && (
+        <>
+          <p>These are not released yet:</p>
+          <ul>
+            {EARLY.map((key) => <li><a href={path(projectPath(key))}>{projects[key].name}</a> <Early /> {projects[key].summary}</li>)}
+          </ul>
+        </>
+      )}
+      <h2 id="elsewhere">Elsewhere</h2>
+      <p>My code is on <a class="out" href={site.github}>GitHub</a>. On X, I am <a class="out" href={site.x.url}>{site.x.handle}</a>. New articles arrive by <a href={path('/rss.xml')}>RSS</a>.</p>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .prose {
+    padding-block: clamp(112px, 16dvh, 160px) 160px;
+  }
+
+  h1 {
+    color: var(--text);
+  }
+</style>

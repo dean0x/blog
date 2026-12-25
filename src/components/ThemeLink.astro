@@ -1,0 +1,28 @@
+---
+import type { Theme } from '@/lib/themes';
+import { path, themePath } from '@/lib/urls';
+
+interface Props {
+  theme?: Theme | undefined;
+}
+const { theme } = Astro.props;
+---
+
+{theme && <p><a href={path(themePath(theme.id))}>{theme.data.name}</a></p>}
+
+<style>
+  p {
+    color: var(--quiet);
+    font-size: 14px;
+    letter-spacing: 0.15px;
+  }
+
+  a {
+    text-decoration: underline 1px color-mix(in oklch, currentColor 35%, transparent);
+    text-underline-offset: 4px;
+  }
+
+  a:is(:hover, :focus-visible) {
+    color: var(--text);
+  }
+</style>

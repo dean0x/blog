@@ -1,0 +1,83 @@
+---
+title: "AI code review false positives: most of ours were true, just not worth a fix"
+date: 2026-12-23
+written: 2026-12-23
+theme: review-and-quality
+related: [ai-code-review-bottleneck, devflow-sort-review-findings-by-confidence, multi-agent-orchestration-claude-code]
+checkAgain: 2027-03-23
+seoTitle: "AI code review false positives, measured on 512 reviews"
+description: "Our AI reviewers were seldom wrong about the code. More often they were right about something we'd leave alone. How to tell the two apart, with a prompt that sorts them."
+kind: guide
+tags: [code-review, ai-agents, devflow, claude-code]
+draft: false
+---
+
+An AI reviewer once asked us for a named constant in place of a literal `2000`. The number was used once, and the comment above it already explained the 2,000 milliseconds. The finding was true, and we changed the code anyway.
+
+You could call that a false positive, but it isn't one: the reviewer was right. If you put it on the same pile as findings that are plain wrong, you'll tune the wrong thing. A reviewer that misreads code needs more context. One that asks for changes you'd never make needs other rules. So sort the two apart before you fix anything, and there's a prompt for that at the end.
+
+The numbers here come from 512 runs of [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code. `/devflow:code-review` sends several reviewers over a branch, each with one topic. `/devflow:resolve` then gives every finding a verdict and fixes the ones that hold, so you don't have to argue with each comment yourself.
+
+## Two labels for one word
+
+For a while, "false positive" in those reports covered three things: the problem was gone, the reviewer had misread the code, or the code was like that on purpose. That gave a rate of 9%. Now an agent called Triage does nothing but judge, and it has two labels:
+
+- **False positive:** the reviewer is wrong about the code. Triage has to cite a search result or a file and line.
+- **By design:** the reviewer is right, and a comment or a document says that the code is meant to be so.
+
+With these, 1.4% of the findings are false positives and 4.1% are by design. The reviewers and the models changed in those months too, but the label did a lot of it: when a model sorted 60 random reasons from the old pile, the reviewer had been wrong about the code in only 10.
+
+A [study of 31,073 developer replies](https://arxiv.org/html/2607.03316v2) to CodeRabbit reviews found the same two piles. Developers rejected 56% of the findings. Of those, about 43% were false positives and 24% were intentional trade-offs. So when a review tool gives you a false positive rate, ask what's in it.
+
+## True, and still not worth it
+
+A verdict from the tool that wrote the finding isn't much of a check. So 60 findings from public repositories went to other agents, 30 that had been fixed and 30 that had been called false. They got the finding and the code at that commit, without the score or the verdict:
+
+| Verdict of devflow | Claim is wrong | Would change the code | Would leave it |
+| --- | --- | --- | --- |
+| called false (30) | 2 | 4 | 26 |
+| fixed (30) | 0 | 18 | 12 |
+
+Look at the first row. In 26 cases the judges agreed that the code should stay as it is, but only two of the 30 claims were wrong. (Those two are in the last column as well.) The rest were true, or true enough, and not worth a change.
+
+The second row is the one that costs you time. None of the fixed findings was wrong, though seven were only partly right, and for 12 of them the judges wouldn't have touched the code. The literal `2000` was one of those. These are models judging models on our own repos, so take the direction from it and get the numbers from yours.
+
+## Does the confidence score help?
+
+Each finding in devflow carries a [confidence from 0 to 100%](/posts/devflow-sort-review-findings-by-confidence/). The model picks it from a scale in the prompt. Below 60 the reviewer drops the finding, from 60 to 79 it's a suggestion, and from 80 it can block a pull request.
+
+| Score | Old label: false | New label: false | By design | Fixed |
+| --- | --- | --- | --- | --- |
+| 60 to 69 | 33.6% of 289 | 3.2% of 996 | 12.0% | 45% |
+| 70 to 79 | 21.9% of 160 | 1.7% of 543 | 5.9% | 62% |
+| 80 to 84 | 11.2% of 1,281 | 0.8% of 629 | 1.9% | 85% |
+| 85 to 89 | 7.2% of 806 | 0.8% of 641 | 0.8% | 89% |
+| 90 to 100 | 2.8% of 527 | 1.0% of 515 | 1.2% | 89% |
+
+The old label is the wide one, from before the split. "By design" and "Fixed" are for the new one. The rest of those findings were put off. A script had to match the verdicts to the scores, and it found a match for false ones more often, so read the slope and not the exact shares.
+
+And the slope is clear. A finding in the sixties was thrown out far more often than one in the nineties. Triage sees the score, though, so part of that can be the score itself. With the new labels there's hardly a difference above 80, so a stricter limit wouldn't buy you much: at 90, we'd have lost about 1,100 findings that got fixed, to be rid of 27 that were false or by design.
+
+## Sort your own findings
+
+If you use devflow, this adds up the reports in a repository. It skips the ones with the old label:
+
+```bash
+find .devflow/docs/reviews -name resolution-summary.md \
+  -exec grep -qE '^\| *By Design *\|' {} \; -exec awk -F'|' '
+  /^\| *(Total Issues|Duplicates Collapsed|False Positive|By Design|Fixed) *\|/ {
+    gsub(/^ +| +$/, "", $2); n[$2] += $3 }
+  END { u = n["Total Issues"] - n["Duplicates Collapsed"]
+        if (u) printf "%d findings, %.1f%% false, %.1f%% by design, %.1f%% fixed\n", u,
+          100 * n["False Positive"] / u, 100 * n["By Design"] / u, 100 * n["Fixed"] / u }' {} +
+```
+
+With another reviewer, have a second agent sort the findings before anything gets fixed, and keep the counts apart: WRONG is about the reviewer, NOT WORTH IT is about your review rules. This prompt is my short form of the rules that Triage has. Try it first on a review that you've already gone through, and compare:
+
+```text title="Prompt for the second agent"
+Give each review finding one verdict. Read the code first. Fix nothing.
+WRONG: the claim is not true. Cite the file and line, or the search, that shows it.
+ON PURPOSE: the claim is true, and a comment or a document says why the code is so. Cite it.
+NOT WORTH IT: the claim is true, and the change would not prevent a wrong result. Say why.
+FIX: everything else.
+```

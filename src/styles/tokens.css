@@ -1,0 +1,58 @@
+/* Colors: light-dark(light, dark). Hue 262 to 266. tests/contrast.test.ts holds each text color at 7:1. */
+:root {
+  color-scheme: dark;
+
+  --page: light-dark(oklch(99.24% 0.004 266), oklch(14.68% 0.01 262));
+  --under: light-dark(oklch(97.6% 0.006 266), oklch(12.92% 0.005 262));
+  --card: light-dark(oklch(96.6% 0.008 266), oklch(16.75% 0.011 262));
+  --chip: light-dark(oklch(95% 0.01 266), oklch(17.8% 0.012 262));
+  --line: light-dark(oklch(88.5% 0.012 266), oklch(24.84% 0.018 262));
+  --field: light-dark(oklch(62% 0.04 266), oklch(56.78% 0.05 262));
+
+  --text: light-dark(oklch(19.83% 0.01 266), oklch(93.66% 0.027 262));
+  --soft: light-dark(oklch(38.5% 0.038 266), oklch(77.16% 0.028 262));
+  --quiet: light-dark(oklch(43% 0.045 266), oklch(70.5% 0.04 262));
+  --accent: light-dark(oklch(43.5% 0.21 264), oklch(71.6% 0.122 262));
+  --bright: light-dark(oklch(40% 0.2 264), oklch(81.53% 0.078 262));
+  --danger: light-dark(oklch(42% 0.165 24), oklch(74.5% 0.135 22));
+  --warning: light-dark(oklch(41.5% 0.1 60), oklch(78% 0.14 65));
+  --success: light-dark(oklch(41% 0.09 165), oklch(80% 0.15 168));
+
+  --code-text: light-dark(oklch(33% 0.09 264), oklch(82% 0.075 262));
+  --code-comment: light-dark(oklch(41.8% 0.04 266), oklch(73.4% 0.035 262));
+  --code-keyword: light-dark(oklch(42.5% 0.21 264), oklch(73.4% 0.125 262));
+  --code-string: light-dark(oklch(40% 0.085 165), oklch(83% 0.15 168));
+  --code-number: light-dark(oklch(41.5% 0.11 55), oklch(82% 0.125 62));
+  --code-function: light-dark(oklch(42.5% 0.18 352), oklch(76.5% 0.16 352));
+  --code-type: light-dark(oklch(42% 0.18 305), oklch(76.5% 0.12 305));
+  --code-mark: light-dark(oklch(94.2% 0.025 264), oklch(20.4% 0.03 262));
+  --code-ins: light-dark(oklch(94.6% 0.035 165), oklch(22.4% 0.028 170));
+  --code-del: light-dark(oklch(95% 0.02 22), oklch(22% 0.03 22));
+
+  /* Shows at an edge that there is more to scroll. */
+  --shade: light-dark(oklch(40% 0.03 266 / 5%), var(--under));
+
+  --glass: light-dark(oklch(97% 0.012 266 / 78%), oklch(32% 0.03 262 / 72%));
+  --glass-line: light-dark(oklch(40% 0.04 266 / 14%), oklch(77% 0.03 262 / 10%));
+  --shine: light-dark(oklch(100% 0 0 / 90%), oklch(94% 0.03 262 / 40%));
+  /* Glass darkens what is behind it in the dark theme, so that its text keeps 7:1. */
+  --behind: 0.45;
+  /* Pictures and clips are dark in both themes. In the light one they need a base to stand on. */
+  --lift: 0 16px 32px -20px light-dark(oklch(40% 0.04 266 / 35%), transparent);
+  --hover: light-dark(oklch(50% 0.12 264 / 11%), oklch(94% 0.03 262 / 5%));
+
+  --sans: 'Inter', 'Inter fallback', system-ui, sans-serif;
+  --pixel: 'Departure Mono', 'Departure fallback', ui-monospace, monospace;
+  --mono: 'Fira Code', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --column: 663px;
+  --spring: linear(0, 0.29 11%, 0.77 25%, 1.03 36%, 1.09 43%, 1.08 50%, 1.01 68%, 0.99 80%, 1);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* A spring with stiffness 250 and damping 27, for a highlight that follows the pointer. Use it with 0.45s. */
+  --glide: linear(0, 0.071 6%, 0.224 12%, 0.453 20%, 0.649 28%, 0.795 36%, 0.9 45%, 0.964 55%, 0.993 65%, 1.005 80%, 1);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --behind: 1;
+}

@@ -1,0 +1,53 @@
+---
+/** A note beside the main text. In MDX: <Aside kind="warning" title="Title">Text</Aside> */
+interface Props {
+  kind?: 'note' | 'tip' | 'warning';
+  title?: string;
+}
+const { kind = 'note', title } = Astro.props;
+const label = { note: 'Note', tip: 'Tip', warning: 'Watch out' }[kind];
+---
+
+<aside class:list={['aside', kind]} aria-label={title ?? label}>
+  <p class="pixel">{title ?? label}</p>
+  <slot />
+</aside>
+
+<style>
+  .aside {
+    --tone: var(--accent);
+    position: relative;
+    padding: 16px 20px 18px;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklch, var(--tone) 32%, var(--line));
+    border-radius: 12px;
+    background:
+      radial-gradient(ellipse 60% 90% at 0% 0%, color-mix(in oklch, var(--tone) 4%, transparent), transparent),
+      var(--card);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  .tip {
+    --tone: var(--success);
+  }
+
+  .warning {
+    --tone: var(--warning);
+  }
+
+  .pixel {
+    margin-bottom: 6px;
+    color: var(--tone);
+    font-size: 13px;
+    letter-spacing: -0.5px;
+  }
+
+  .aside > :global(* + *) {
+    margin-top: 12px;
+  }
+
+  .aside > .pixel + :global(*) {
+    margin-top: 0;
+  }
+</style>

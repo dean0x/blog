@@ -1,0 +1,50 @@
+---
+/** The mark of the site: a solid D with an S as the open slot in it. */
+import { markPaths, slotLine } from '@/lib/marks';
+
+interface Props {
+  size: number;
+  /** The S draws itself when the pointer or the focus is on the link around the mark. */
+  draw?: boolean;
+  /** The S opens while the reader scrolls to the mark. */
+  reveal?: boolean;
+}
+const { size, draw = false, reveal = false } = Astro.props;
+---
+
+<svg width={size} height={size} viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+  {markPaths.map((d) => <path d={d} />)}
+  {(draw || reveal) && <path class:list={['slot', { reveal }]} d={slotLine} pathLength="1" fill="none" stroke="currentColor" stroke-width="5.4" />}
+</svg>
+
+<style>
+  /* The slot starts closed: the reader sees the D, and then the S opens from right to left. */
+  .slot {
+    stroke-dasharray: 0 1 1 0;
+    visibility: hidden;
+  }
+
+  :global(a:is(:hover, :focus-visible)) > svg > .slot {
+    animation: open-slot 0.7s cubic-bezier(0.6, 0, 0.2, 1);
+  }
+
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: open-slot linear both;
+      animation-timeline: view();
+      animation-range: entry 100% cover 45%;
+    }
+  }
+
+  @keyframes open-slot {
+    from {
+      stroke-dasharray: 0 0 1 0;
+      visibility: visible;
+    }
+
+    to {
+      stroke-dasharray: 0 1 1 0;
+      visibility: visible;
+    }
+  }
+</style>

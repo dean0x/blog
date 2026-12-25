@@ -1,0 +1,146 @@
+---
+title: "Run one Claude Code subagent on an OpenAI model and leave the rest on Claude"
+date: 2026-07-24
+written: 2026-12-23
+theme: agents-together
+related: [claude-code-subagent-model, claude-code-and-codex-together, claude-code-subagent-on-kimi-cursor-or-together]
+seoTitle: "Run a Claude Code subagent on an OpenAI model"
+description: "Let Claude run the session and a GPT model do one job in it, on the Codex subscription that you're signed in to. It takes one line in the subagent's file and a small relay."
+kind: feature
+project: subswitch
+version: "0.1.0"
+tags: [subswitch, claude-code, codex, subagents]
+draft: false
+---
+
+import CodeGroup from '@post/CodeGroup.astro';
+import Aside from '@post/Aside.astro';
+
+Claude Code has one setting for where its requests go, `ANTHROPIC_BASE_URL`, and it covers all of them: the main session, every subagent, the small background calls. Point it at another provider and the whole session moves. That's too much if you only want a second opinion from GPT, or a cheaper worker for one kind of task, and Claude for everything else.
+
+But every request also carries the name of its model, and a subagent can have its own:
+
+```yaml title=".claude/agents/gpt-worker.md"
+---
+name: gpt-worker
+description: Worker agent for tasks that I hand to the GPT worker
+model: sol
+effort: low
+---
+```
+
+[subswitch](https://github.com/dean0x/subswitch) is a small proxy on your own machine that uses that name to split the traffic. This agent goes to OpenAI, on the Codex subscription you're signed in to. Everything with a Claude model still goes to Anthropic with your Claude sign-in. There's no API key in either direction.
+
+## It only reads one field
+
+The relay listens on `127.0.0.1:4141`. For each message request it parses the body, takes the `model` field and looks the name up. If it's a Codex model, the request gets translated. If the name is unknown, the body goes to Anthropic byte for byte, and a typo fails there.
+
+subswitch brings the list of names with it, so you don't maintain one. You can write an exact name, or a family like `sol`, which means the newest Sol that your version of subswitch knows. These are the first four rows:
+
+```console title="subswitch 0.15.1"
+$ subswitch models
+subswitch models
+  astra                →  gpt-6.3-astra                         codex     gen:6.3  enabled  (derived)
+  sol                  →  gpt-6.2-sol                           codex     gen:6.2  enabled  (derived)
+  terra                →  gpt-6.1-terra                         codex     gen:6.1  enabled  (derived)
+  luna                 →  gpt-6-luna                            codex     gen:6    enabled  (derived)
+[... 29 more rows: older Codex models, Together, Kimi, Gemini and Cursor ...]
+```
+
+The family name is the safer one to put in a file. An agent from July with `model: gpt-5.5` still gets routed to Codex, but Codex stopped serving that model on October 14.
+
+## The same turn in two formats
+
+Claude Code speaks Anthropic's Messages format. Codex expects OpenAI's Responses format. So the relay rewrites each request on the way out and each answer on the way back, while it streams.
+
+Here's the second turn of a small agent. It ran `ls`, and now it sends the result. The image and the web search tool don't survive the trip.
+
+<CodeGroup label="An example request, before and after the relay (subswitch 0.15.1)">
+
+```json title="From Claude Code"
+{
+  "model": "gpt-6.2-sol",
+  "max_tokens": 4096,
+  "stream": true,
+  "output_config": { "effort": "low" },
+  "system": "You are a focused worker agent.",
+  "tools": [
+    { "name": "Bash", "description": "Run a command", "input_schema": { "type": "object", "properties": { "command": { "type": "string" } } } },
+    { "name": "web_search", "type": "web_search_20250305" }
+  ],
+  "messages": [
+    { "role": "user", "content": "List the files here." },
+    { "role": "assistant", "content": [
+      { "type": "tool_use", "id": "call_abc", "name": "Bash", "input": { "command": "ls" } }
+    ] },
+    { "role": "user", "content": [
+      { "type": "tool_result", "tool_use_id": "call_abc", "content": [
+        { "type": "text", "text": "a.txt\nb.png" },
+        { "type": "image", "source": { "type": "base64", "media_type": "image/png", "data": "iVBORw0=" } }
+      ] }
+    ] }
+  ]
+}
+```
+
+```text title="To Codex, one field per line"
+model: "gpt-6.2-sol"
+input:
+  {"type":"message","role":"user","content":[{"type":"input_text","text":"List the files here."}]}
+  {"type":"reasoning","id":"rs_1","encrypted_content":"ENCRYPTED"}
+  {"type":"function_call","call_id":"call_abc","name":"Bash","arguments":"{\"command\":\"ls\"}"}
+  {"type":"function_call_output","call_id":"call_abc","output":"a.txt\nb.png"}
+stream: true
+store: false
+include: ["reasoning.encrypted_content"]
+parallel_tool_calls: true
+instructions: "You are a focused worker agent."
+tools:
+  {"type":"function","name":"Bash","description":"Run a command","parameters":{"type":"object","properties":{"command":{"type":"string"}}},"strict":false}
+reasoning: {"effort":"low"}
+warnings: ["image_dropped","unsupported_tool_skipped"]
+```
+
+</CodeGroup>
+
+The last line isn't sent. It's what the relay writes to its log.
+
+Look at the second line under `input`. There's no reasoning in the request from Claude Code, because its format has no place for OpenAI's. Codex returns its reasoning encrypted, and the relay keeps it in memory under the ID of the tool call that followed. On the next turn it puts the reasoning back, directly before that call. So the model can go on from its own earlier thinking. (`ENCRYPTED` stands for the encrypted text.)
+
+## Lost on the way
+
+The agent isn't told about any of this. The first three only show up as warnings in the relay's log.
+
+- **Images.** They're dropped, both from the task and from a tool result. An agent that has to look at a screenshot gets the text around it.
+- **Tools that run on Anthropic's servers.** `web_search` in the example has no schema that Codex could use, so it's left out. Tools that Claude Code runs itself, such as Bash, do have one.
+- **Reasoning, if you restart the relay.** It's only in memory. After a restart the next turn goes out without it, with the warning `reasoning_cache_miss`.
+- **The output limit.** `max_tokens` isn't passed on, because the Codex backend answers a limit with HTTP 400.
+- **Exact token counts.** When Claude Code asks how long a request is, the relay divides the bytes by four.
+
+An effort value that the model doesn't take is dropped too, and the model uses its own default. And if an agent that worked yesterday only returns errors today, look for a new version of subswitch first: OpenAI doesn't document the backend that Codex uses, so it can change without notice.
+
+## Set it up
+
+You need a Claude subscription in Claude Code, the Codex CLI, and Node: 22.15 or a later 22, or 24 and up.
+
+```console
+$ codex login
+$ npx subswitch init
+$ npx subswitch serve
+```
+
+`init` asks for a port and writes the address into `.claude/settings.local.json` of the project. Its own settings go into `subswitch.config.json` in the project folder. With `--dry-run` it only prints what it would write. `serve` stays in that terminal, so run the check in a second one:
+
+```console
+$ npx subswitch doctor
+```
+
+It also reads your agent files, and fails if a model name leads nowhere. Then add the agent from the top, with a few lines of instructions under the front matter, and give it a job where a second model helps: "Use the gpt-worker agent to find cases that our tests don't cover". In the relay's log, its requests have the route `codex:messages:gpt-6.2-sol`.
+
+<Aside kind="warning" title="Where the text goes">
+OpenAI gets everything that this subagent sees: its instructions, the task and the results of its tools.
+</Aside>
+
+While the relay is stopped, Claude Code in that project reaches no model at all, Claude included. To go back, delete `ANTHROPIC_BASE_URL` from `.claude/settings.local.json`.
+
+If you'd like Codex to step in only when your Claude limit is used up, [that's a different switch](/posts/claude-code-and-codex-together/). And one agent can also go to [Kimi, Cursor or Together AI](/posts/claude-code-subagent-on-kimi-cursor-or-together/).

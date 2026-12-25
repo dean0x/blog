@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
+import ThemeContent from '@/components/ThemeContent.astro';
+import Base from '@/layouts/Base.astro';
+import { themeSchema } from '@/lib/schema';
+import { listThemes } from '@/lib/themes';
+import { themePath } from '@/lib/urls';
+
+export const getStaticPaths = (async () => (await listThemes()).map((page) => ({
+  params: { slug: page.theme.id },
+  props: { ...page },
+}))) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const { theme, posts, updated } = Astro.props;
+---
+
+<Base
+  title={theme.data.seoTitle ?? theme.data.name}
+  description={theme.data.description}
+  to={themePath(theme.id)}
+  schema={themeSchema(Astro.props)}
+  updated={updated}
+  indexed={posts.some(({ data }) => !data.draft)}
+>
+  <ThemeContent {...Astro.props} />
+</Base>

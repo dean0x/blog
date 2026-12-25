@@ -1,0 +1,113 @@
+---
+title: "Kimi, Cursor or DeepSeek in one Claude Code subagent, with one line in its file"
+date: 2026-11-22
+written: 2026-12-24
+theme: agents-together
+related: [run-a-claude-code-subagent-on-an-openai-model, devflow-agents-on-several-providers, claude-code-subagent-model]
+checkAgain: 2027-02-24
+seoTitle: "Claude Code with Kimi, Cursor or DeepSeek, per subagent"
+description: "Get a second opinion from Kimi, Cursor or DeepSeek inside Claude Code. One line in an agent file moves that subagent, and the rest of your session stays on Claude."
+kind: feature
+project: subswitch
+version: "0.9.0"
+tags: [subswitch, claude-code, subagents, providers]
+draft: false
+---
+
+Pick one of these lines for the file of a Claude Code subagent, and that agent works on a model from another company. The rest of your session stays on Claude.
+
+```yaml title="One line in .claude/agents/<name>.md"
+model: kimi              # Kimi, on your Kimi plan
+model: composer          # Cursor, on your Cursor plan
+model: deepseek-v4-pro   # Together AI, billed per token
+```
+
+Why would you? A model from another company gives you a second opinion on what Claude wrote. Or you hand a simple job to a cheaper model, while Claude keeps the hard part and the conversation.
+
+Claude Code can't do this alone. It has one address for all its requests. [subswitch](https://github.com/dean0x/subswitch), a small relay of mine, sits at that address on your own machine, reads the model name in each request and sends it to the right place. The same works for [an agent on an OpenAI model](/posts/run-a-claude-code-subagent-on-an-openai-model/).
+
+## Kimi hardly needs translating
+
+Kimi's coding service accepts the same message format that Claude Code sends, so most of a request goes through as it is. You sign in once with `kimi login`, and the relay uses the file that the Kimi CLI writes. It never starts that CLI.
+
+`kimi` means `k3.1-pro`. There's also `kimi-highspeed`, for plans that include it. On other plans you get a 403.
+
+Two things can surprise you. Kimi knows the effort levels `low`, `high` and `max`, so a `medium` in your agent file is left out and Kimi uses its default, `high`. And a request that forces one particular tool is refused by the relay.
+
+## Cursor gets stopped at every tool call
+
+For Cursor, the relay sends no request itself. It starts the Cursor CLI on your machine, with the sign-in from `agent login`.
+
+That CLI is an agent itself, with its own way to read files and run commands. Here it isn't supposed to use them. The relay starts it in a separate folder, with a list of permissions that denies the built-in tools and allows only the tools of Claude Code. When the model asks for one of those, the relay stops the CLI. Claude Code runs the tool, under your normal permissions, and the next request resumes the Cursor chat with the result.
+
+You pay for that in time. Each start takes 2 to 3 seconds, and a new chat needs 6 to 9 seconds until the first word. It also uses 8,000 to 14,000 tokens before it gets to your task. So give a Cursor agent one larger job, and not ten tiny ones.
+
+`composer` is Composer 2.5 and `grok` is Grok 4.7. Images, documents and forced tools are refused. The CLI runs with your home folder, so your own Cursor hooks, rules and global MCP servers can still load. And use this one on a Mac: that's where it has run against the real service.
+
+## Together has the longest list
+
+Together AI hosts open models and bills each token to an API key. With `together:` in front, you can name any model that your account has. A few have short names, such as `deepseek-v4-pro` and `qwen3.8-flash`.
+
+This route is a full translation into another format. Documents, web search on the server and the thinking settings are dropped, with a warning in the relay's log. An effort level is dropped too, and that one without a warning. The route hasn't had its live check yet, so start with something small, and look at the bill at Together afterwards.
+
+## Who can send you a bill
+
+| | You pay with | When it's used up |
+| --- | --- | --- |
+| Kimi | your plan | the agent gets Kimi's refusal as an error |
+| Cursor | your plan, for `composer` and `grok` | Cursor may charge extra, and the relay can't see or stop it |
+| Together | your balance, per token | a 402, and no automatic retry |
+
+An agent spends nothing at Together until you've set a key and either switched the provider on or written a rule with `"metered": true` for it. After that, there's no budget that you could set, and subswitch doesn't count what you spend. The README's advice is a small prepaid balance with auto-recharge off. Even that can go below zero, since Together counts with a delay.
+
+Cursor also sells models outside the plan. They're off, unless you set `allowPaidModels` to `true` yourself. If your relay is older than 0.15.0, update it first, because some of those versions had them on, and all of them used Together as soon as there was a key.
+
+## When one of them fails
+
+The agent gets an error that names the provider. If you aren't signed in to Kimi or Cursor, it has the command to run, too. It doesn't move to Claude by itself. For Kimi and Together you can allow that for one case, a sign-in that the provider rejects with a 401. The setting is `authFallbacks`. Cursor has no such option.
+
+A typo ends somewhere else. `kimee` isn't a name that subswitch knows, so the request goes to Anthropic, and the error comes from there.
+
+## From nothing to one agent
+
+You need Node 22.15 or a later 22, or 24 and up, and a Claude subscription in Claude Code. If you have no Codex sign-in, `init` warns about it and goes on. Install the CLI of Kimi or Cursor first, if you want one of those two. For Kimi, versions 0.38.0 to 2.7.2 work.
+
+```bash
+npm install -g subswitch
+kimi login          # for Kimi
+agent login         # for Cursor
+subswitch init      # in your project folder
+subswitch serve     # stays in this terminal
+```
+
+`init` asks for a port and for the settings file that gets the relay's address. For Kimi's service in mainland China, the sign-in is `kimi login --region mainland-cn`, and the entry in the config below is `"kimi": { "region": "mainland-cn" }`.
+
+Together takes two more steps before `serve`. On a Mac, this command asks for the key and puts it in the Keychain:
+
+```bash
+security add-generic-password -s "Subswitch Together API key" -a subswitch -w
+```
+
+On Linux, set `TOGETHER_API_KEY` for the `serve` command. Then switch the provider on, in your own config and not in the one of the project:
+
+```json title="~/.config/subswitch/config.json"
+{ "providers": { "together": {}, "kimi": {}, "cursor": {} } }
+```
+
+Kimi and Cursor work without their entries. They're in there for `subswitch doctor`, which only checks a sign-in if the provider has one. Leave out what you don't use.
+
+Now the agent itself:
+
+```md title=".claude/agents/kimi-worker.md"
+---
+name: kimi-worker
+description: Worker agent for tasks that I hand to Kimi
+model: kimi
+---
+
+Do the task you are given and report the result.
+```
+
+Whatever the agent reads goes to the company behind its model: the instructions, the files, the output of its commands. With `deepseek-v4-pro` that's Together, and with `composer` it's Cursor.
+
+The relay has to keep running, because Claude's own requests from this project go through it too. So open a second terminal, start a new Claude Code session in the same project, and ask for that second opinion: let `kimi-worker` look over the diff of your last commit.

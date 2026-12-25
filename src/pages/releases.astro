@@ -1,0 +1,215 @@
+---
+import Base from '@/layouts/Base.astro';
+import Line from '@/components/Line.astro';
+import { dayMonth, isoDate, monthName } from '@/lib/dates';
+import { projects, RELEASED } from '@/lib/projects';
+import { groupByMonth, listReleases, releaseAnchor } from '@/lib/releases';
+import { releasesSchema } from '@/lib/schema';
+import { path, projectPath } from '@/lib/urls';
+
+const releases = await listReleases();
+const months = groupByMonth(releases);
+const years = [...Map.groupBy(months, ({ month }) => month.getUTCFullYear())];
+const filters = RELEASED.map((key) => ({ key, count: releases.filter(({ data }) => data.project === key).length }));
+const description = 'Every release of the open-source tools by Dean Sharon on one time line, with one line on what each version gives you.';
+
+// The filter is a plain link to a part of this page, so it works without JavaScript and has its own address.
+const rules = filters
+  .filter(({ count }) => count > 0)
+  .map(({ key }) => {
+    const on = `.releases:has(#${key}:target)`;
+    return `${on} [data-project]:not([data-project=${key}]),${on} section:not(:has([data-project=${key}])){display:none}`;
+  })
+  .join('');
+---
+
+<Base title="Releases of my open-source tools" description={description} to="/releases/" schema={releasesSchema(description)} updated={releases[0]?.data.date}>
+  <div class="grid">
+    <div class="releases">
+      <h1 class="headline">Releases</h1>
+      {releases.length === 0 ? (
+        <p>The first release note is on its way.</p>
+      ) : (
+        <p>Every release of my open-source tools, newest first. One line says what you get from it.</p>
+      )}
+      <nav aria-label="Filter by project">
+        <a id="all" href="#all">All <span class="pixel">{releases.length}</span></a>
+        {filters.map(({ key, count }) => (
+          count > 0
+            ? <a id={key} href={`#${key}`}>{projects[key].name} <span class="pixel">{count}</span></a>
+            : <a href={path(projectPath(key))}>{projects[key].name}</a>
+        ))}
+      </nav>
+      <a class="pass" href="#after-releases" data-pass>Skip the list of releases</a>
+      {years.map(([year, months]) => (
+        <section>
+          <h2 class="pixel">{year}</h2>
+          {months.map(({ month, releases }) => (
+            <section>
+              <h3 class="pixel">{monthName(month)}</h3>
+              <ul>
+                {releases.map(({ data }) => (
+                  <li data-project={data.project}>
+                    <a href={`${path(projectPath(data.project))}#${releaseAnchor(data.version)}`}>
+                      <span class="pixel"><span class="name">{projects[data.project].name}</span> {data.version}</span>
+                      <span class:list={['title', { main: data.version.endsWith('.0') }]}><Line text={data.title} /></span>
+                      <time class="pixel" datetime={isoDate(data.date)}>{dayMonth(data.date)}</time>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </section>
+      ))}
+      <p class="pass" id="after-releases" tabindex="-1">End of the list of releases</p>
+    </div>
+  </div>
+</Base>
+<style is:inline set:html={rules}></style>
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.releases nav a[id]')];
+  const mark = (): void => {
+    const current = links.find(({ hash }) => hash === location.hash) ?? links[0];
+    links.forEach((link) => (link === current ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current')));
+  };
+  // The address holds the filter, so this link moves the focus and leaves the address alone.
+  document.querySelector('[data-pass]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    document.getElementById('after-releases')?.focus();
+  });
+  addEventListener('hashchange', mark);
+  mark();
+</script>
+
+<style>
+  .releases {
+    padding: clamp(112px, 16dvh, 160px) 0 160px;
+  }
+
+  /* The text of the rows stands below the title, and the rows are 16px wider on both sides. */
+  .releases > section {
+    margin-inline: -16px;
+  }
+
+  p {
+    margin-top: 24px;
+    color: var(--soft);
+    letter-spacing: 0.15px;
+  }
+
+  .pass:focus {
+    display: block;
+    margin-top: 24px;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 32px;
+  }
+
+  nav a {
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0.3px;
+    /* The filter sits near the top of the page: a choice goes there and not to the edge of the window. */
+    scroll-margin-top: 100vh;
+    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+  }
+
+  nav .pixel {
+    margin-left: 4px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  nav a:is(:hover, :target, [aria-current]),
+  :global(html:not(.js)) nav:not(:has(:target)) a:first-child {
+    border-color: var(--field);
+    background: var(--chip);
+    color: var(--text);
+  }
+
+  h2,
+  h3 {
+    padding-inline: 16px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  h2 {
+    padding-top: 64px;
+  }
+
+  h3 {
+    padding-block: 32px 12px;
+    color: var(--quiet);
+    font-size: 13px;
+  }
+
+  li {
+    border-bottom: 1px solid var(--line);
+  }
+
+  li a {
+    display: grid;
+    grid-template-columns: 136px 1fr auto;
+    align-items: baseline;
+    gap: 4px 16px;
+    padding: 13px 16px;
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+    letter-spacing: 0.2px;
+    transition: color 0.15s;
+  }
+
+  li .pixel {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .title {
+    color: var(--soft);
+    transition: color 0.15s;
+  }
+
+  .name,
+  .title.main {
+    color: var(--text);
+  }
+
+  .title :global(code) {
+    color: var(--bright);
+    font: 400 13px/1.5 var(--mono);
+  }
+
+  li a:is(:hover, :focus-visible),
+  li a:is(:hover, :focus-visible) .title {
+    color: var(--text);
+  }
+
+  li a:focus-visible {
+    outline-offset: -3px;
+    border-radius: 8px;
+  }
+
+  @media (max-width: 640px) {
+    li a {
+      grid-template-columns: 1fr auto;
+    }
+
+    .title {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+</style>
