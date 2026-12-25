@@ -12,6 +12,7 @@ import { lastChange, listPosts } from '@/lib/posts';
 import { PROJECTS, projects } from '@/lib/projects';
 import { listReleases, postOf, releaseAnchor } from '@/lib/releases';
 import { projectSchema } from '@/lib/schema';
+import { shareCard } from '@/lib/share-cards';
 import { path, postPath, projectPath } from '@/lib/urls';
 
 export const getStaticPaths = (async () => {
@@ -41,6 +42,7 @@ const updated = [...posts.map(lastChange), ...(latest ? [latest.date] : [])].toS
   title={repository ? `${name}: what it is, its releases and articles` : `${name}: what it is, before its first release`}
   description={`${name} ${summary}`}
   to={projectPath(key)}
+  card={await shareCard(`projects/${key}`)}
   schema={projectSchema(project, latest)}
   updated={updated}
 >

@@ -1,6 +1,6 @@
 /**
  * Serves a finished build the way GitHub Pages does: base path, gzip, ten-minute cache, 404 page,
- * byte ranges for video. Usage: node tools/serve.mjs [folder] [port]
+ * byte ranges for video. Usage: node tools/serve.mjs [folder] [port]. Port 0 takes a free one.
  */
 import { createReadStream } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -24,6 +24,7 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
   '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
@@ -68,7 +69,7 @@ const listFiles = async () => {
 
 const handle = async (request, response) => {
   const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
-  if (pathname === '/' || pathname === base) {
+  if (base && (pathname === '/' || pathname === base)) {
     response.writeHead(301, { Location: `${base}/` }).end();
     return;
   }
@@ -88,4 +89,6 @@ createServer((request, response) => {
     if (!response.headersSent) response.writeHead(400);
     response.end();
   });
-}).listen(Number(port), '127.0.0.1', () => console.log(`http://127.0.0.1:${port}${base}/`));
+}).listen(Number(port), '127.0.0.1', function () {
+  console.log(`http://127.0.0.1:${this.address().port}${base}/`);
+});

@@ -1,15 +1,18 @@
 /** Builds the site in a copy of the source, to prove what reaches the public. */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { site } from '../src/site.config.ts';
+import { checkAddresses } from '../tools/check-addresses.ts';
 import { brokenLinks } from '../tools/check-links.ts';
 import { EARLY } from '../src/lib/projects.ts';
 import { missingProjects } from '../tools/check-projects.ts';
+import { sharingProblems, sitePages } from '../tools/check-sharing.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const copy = mkdtempSync(join(tmpdir(), 'blog-test-'));
@@ -29,6 +32,7 @@ const valid =
 
 const note = (fields = '') =>
   `---\nproject: skim\nversion: 1.10.0\ndate: 2026-01-02\ntitle: "Reads \`code\` faster"\nurl: https://github.com/dean0x/skim/releases/tag/v1.10.0\ndraft: false\n${fields}---\n`;
+const oldAddresses = (pages: readonly string[]) => writeFileSync(join(copy, 'src/old-addresses.json'), JSON.stringify({ pages, files: ['rss.xml', 'og/about.png'] }));
 const card = (attribute: string) => `${post(valid)}\nimport LinkCard from '@post/LinkCard.astro';\n\n<LinkCard ${attribute} />\n`;
 const releases = join(copy, 'src/content/releases');
 const themes = join(copy, 'src/content/themes');
@@ -49,11 +53,25 @@ const build = (...options: string[]) => {
 };
 
 const checkLinks = (dist: string) => assert.deepEqual(brokenLinks(dist), []);
+const checkSharing = (dist: string) => assert.deepEqual(sharingProblems(dist), []);
 
-test('the real posts and releases build, drafts too, and each link in them has a target', () => {
+test('the real posts and releases build, drafts too, each link has a target, and each page has what a network shows', () => {
   const { status, output } = build('--mode', 'drafts', '--outDir', 'dist-drafts');
   assert.equal(status, 0, output.slice(-2000));
   checkLinks(join(copy, 'dist-drafts'));
+  checkSharing(join(copy, 'dist-drafts'));
+});
+
+test('on a server that acts like GitHub Pages, each page, each file and each address from before the move works', async () => {
+  const server = spawn(process.execPath, [join(root, 'tools/serve.mjs'), join(copy, 'dist-drafts'), '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    const [line] = (await once(server.stdout, 'data', { signal: AbortSignal.timeout(10_000) })) as [Buffer];
+    const { opened, problems } = await checkAddresses(new URL(line.toString('utf8').trim()).origin);
+    assert.deepEqual(problems, []);
+    assert.ok(opened > 400, `only ${opened} addresses opened`);
+  } finally {
+    server.kill();
+  }
 });
 
 test('drafts stay out of the public build, in every file', () => {
@@ -62,6 +80,7 @@ test('drafts stay out of the public build, in every file', () => {
     rmSync(folder, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
   }
+  oldAddresses(['', 'about/']);
   const theme = (name: string, question: string, more: string, body?: string) =>
     post(`name: ${name}\nquestion: ${question}\ndescription: "A description that is long enough for the schema of the blog."\n${more}`, body);
   writeFileSync(join(themes, 'safety.md'), theme('Safety', 'What can an agent break?', 'order: 5'));
@@ -206,8 +225,67 @@ test('a link card shows its target, on the page and in the Markdown file, but no
   assert.match(markdown, /\[Public post\]\(https:\/\/[^)]*\/posts\/public-post\/\): A description/);
 });
 
+test('an old page takes the reader to its new address and shows the same card, and an old file is a real copy', () => {
+  const read = (file: string) => readFileSync(join(copy, 'dist', file), 'utf8');
+  const [old, page] = [read('blog/about/index.html'), read('about/index.html')];
+  assert.ok(old.includes(`<script>location.replace("${site.base}/about/" + location.search + location.hash)</script>`));
+  assert.ok(old.includes(`<noscript><meta http-equiv="refresh" content="0; url=${site.base}/about/"></noscript>`));
+  assert.ok(old.includes(`<link rel="canonical" href="${site.origin}${site.base}/about/">`));
+  assert.ok(!old.includes('noindex') && old.includes(`<a href="${site.base}/about/">`));
+  for (const name of ['og:title', 'og:url', 'og:image', 'twitter:card']) {
+    const tag = new RegExp(`<meta (?:name|property)="${name}" [^>]*>`);
+    assert.equal(tag.exec(old)?.[0], tag.exec(page)?.[0], name);
+  }
+  assert.equal(read('blog/rss.xml'), read('rss.xml'));
+  assert.ok(existsSync(join(copy, 'dist/blog/og/about.png')));
+});
+
+test('the feed has the new address of an article, and the id from before the move', () => {
+  const feed = readFileSync(join(copy, 'dist/rss.xml'), 'utf8');
+  assert.ok(feed.includes(`<link>${site.origin}${site.base}/posts/public-post/</link>`));
+  assert.ok(feed.includes('<guid isPermaLink="false">https://dean0x.github.io/blog/posts/public-post/</guid>'));
+  assert.equal(feed.match(/<guid/g)?.length, feed.match(/<item>/g)?.length);
+});
+
 test('each link goes to a full https address, a page of the site or a part of a page', () => {
   checkLinks(join(copy, 'dist'));
+});
+
+test('each public page has a title, a text, a link and a picture of its own for the networks', () => {
+  const dist = join(copy, 'dist');
+  checkSharing(dist);
+  const picture = (page: string) => /<meta property="og:image" content="[^"]*\/og\/([^"?]+)\.png\?v=/.exec(readFileSync(join(dist, page), 'utf8'))?.[1];
+  const names = ['index', 'about', 'releases', 'themes/context', 'projects/skim'];
+  assert.deepEqual(names.map((name) => picture(name === 'index' ? 'index.html' : `${name}/index.html`)), names);
+  assert.equal(picture('posts/public-post/index.html'), 'public-post');
+});
+
+test('the check finds a page without a picture, a wrong picture and an old version mark', () => {
+  const dist = join(copy, 'dist-sharing');
+  const page = join(dist, 'posts/public-post/index.html');
+  const image = join(dist, 'og/public-post.png');
+  cpSync(join(copy, 'dist'), dist, { recursive: true });
+  const [html, png] = [readFileSync(page, 'utf8'), readFileSync(image)];
+  writeFileSync(page, html.replace(/<meta property="og:image" [^>]*>/, ''));
+  assert.match(sharingProblems(dist).join('\n'), /^posts\/public-post\/index\.html: no og:image$/m);
+  writeFileSync(page, html);
+  writeFileSync(image, Buffer.concat([png, Buffer.from('changed')]));
+  assert.match(sharingProblems(dist).join('\n'), /the version mark of .* does not belong to the picture/);
+  writeFileSync(image, 'not a picture');
+  assert.match(sharingProblems(dist).join('\n'), /is not a PNG, not 1200x630/);
+  rmSync(image);
+  assert.match(sharingProblems(dist).join('\n'), /is not in the build/);
+});
+
+test('the share links of a post hold its title and its full address', () => {
+  const html = readFileSync(join(copy, 'dist/posts/public-post/index.html'), 'utf8');
+  const links = [...html.slice(html.indexOf('id="share"')).matchAll(/<a href="([^"]+)" target="_blank"/g)].map(([, href = '']) => new URL(href.replaceAll('&amp;', '&').replaceAll('&#38;', '&')));
+  const address = `${site.origin}${site.base}/posts/public-post/`;
+  assert.deepEqual(links.map(({ host }) => host), ['x.com', 'www.linkedin.com', 'bsky.app']);
+  const [x, linkedin, bluesky] = links;
+  assert.deepEqual([...x!.searchParams], [['text', 'Public post'], ['url', address], ['via', 'Deanshrn']]);
+  assert.deepEqual([...linkedin!.searchParams], [['url', address]]);
+  assert.deepEqual([...bluesky!.searchParams], [['text', `Public post\n${address}`]]);
 });
 
 test('the X account is on each page, on the About page, in the command menu and in the data for search and sharing', () => {
@@ -215,7 +293,7 @@ test('the X account is on each page, on the About page, in the command menu and 
   const url = 'https://x.com/deanshrn';
   const files = readdirSync(dist, { recursive: true, encoding: 'utf8' });
   const read = (file: string) => readFileSync(join(dist, file), 'utf8');
-  for (const page of files.filter((file) => file.endsWith('.html'))) {
+  for (const page of sitePages(dist)) {
     const html = read(page);
     const footer = html.slice(html.lastIndexOf('<footer'));
     assert.match(footer, new RegExp(`<a[^>]* href="${url}"[^>]*>@Deanshrn<`), `${page} has no X link in the footer`);
@@ -236,7 +314,7 @@ test('the X account is on each page, on the About page, in the command menu and 
 
 test('each page says how to reuse the articles, with a link to the license', () => {
   const dist = join(copy, 'dist');
-  for (const page of readdirSync(dist, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'))) {
+  for (const page of sitePages(dist)) {
     const html = readFileSync(join(dist, page), 'utf8');
     const footer = html.slice(html.lastIndexOf('<footer'));
     assert.match(footer, /with the name Dean Sharon and a link, not for business use:&nbsp;<a[^>]* href="https:\/\/creativecommons\.org\/licenses\/by-nc\/4\.0\/"[^>]*>CC BY-NC 4\.0</, page);
@@ -282,6 +360,15 @@ test('a theme of a public post without its text stops the build', () => {
   const { status, output } = build();
   assert.notEqual(status, 0);
   assert.match(output, /themes\/prompts-as-code\.md: a post has this theme/);
+});
+
+test('an old address without a page stops the build', () => {
+  writeFileSync(join(posts, 'public-post.md'), post(valid));
+  oldAddresses(['posts/gone/']);
+  const { status, output } = build();
+  oldAddresses(['']);
+  assert.notEqual(status, 0);
+  assert.match(output, /old-addresses\.json: "posts\/gone\/" is not in the build/);
 });
 
 test('a link card to a post that does not exist stops the build', () => {

@@ -1,0 +1,136 @@
+---
+/** Ways to pass a post on. The links work without JavaScript and load nothing from the networks. */
+import { absolute } from '@/lib/urls';
+import { site } from '@/site.config';
+
+interface Props {
+  title: string;
+  /** Path of the page without the base path. */
+  to: `/${string}`;
+}
+const { title, to } = Astro.props;
+const url = absolute(to);
+const query = (fields: Readonly<Record<string, string>>): string =>
+  Object.entries(fields).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&');
+const networks = [
+  { name: 'X', href: `https://x.com/intent/post?${query({ text: title, url, via: site.x.handle.slice(1) })}` },
+  { name: 'LinkedIn', href: `https://www.linkedin.com/sharing/share-offsite/?${query({ url })}` },
+  { name: 'Bluesky', href: `https://bsky.app/intent/compose?${query({ text: `${title}\n${url}` })}` },
+];
+---
+
+<section id="share" aria-labelledby="share-title" data-share={url} data-title={title}>
+  <h2 id="share-title">Share this article</h2>
+  <ul>
+    <li class="needs-js">
+      <button type="button" data-share-copy><span class="icon"></span><span class="idle">Copy link</span><span class="done">Copied</span></button>
+    </li>
+    {networks.map(({ name, href }) => (
+      <li><a href={href} target="_blank" rel="noopener"><span class="sr">Share on </span>{name}<span class="sr"> (opens a new tab)</span></a></li>
+    ))}
+    <li hidden data-share-more><button type="button">More<span class="sr"> ways to share</span></button></li>
+  </ul>
+  <p class="sr" role="status" data-share-status></p>
+</section>
+
+<style>
+  section {
+    margin-bottom: 40px;
+    scroll-margin-top: 96px;
+  }
+
+  h2 {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  :is(a, button) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--soft);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    letter-spacing: 0.3px;
+    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+  }
+
+  :is(a, button):hover {
+    border-color: var(--field);
+    background: var(--chip);
+    color: var(--text);
+  }
+
+  .icon {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19'/%3E%3C/svg%3E");
+    width: 14px;
+    height: 14px;
+  }
+
+  [data-done],
+  [data-done]:hover {
+    color: var(--success);
+  }
+
+  [data-done] .icon {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5L20 6.5'/%3E%3C/svg%3E");
+  }
+
+  /* Both words keep their place, so that the row does not move. */
+  button:has(.done) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+
+  .idle,
+  .done {
+    grid-area: 1 / 2;
+    text-align: left;
+  }
+
+  .done,
+  [data-done] .idle {
+    visibility: hidden;
+  }
+
+  [data-done] .done {
+    visibility: visible;
+  }
+
+  /* The five fit in one row on a phone of 390 px. */
+  @media (max-width: 440px) {
+    ul {
+      gap: 6px;
+    }
+
+    li {
+      flex: 1 0 auto;
+    }
+
+    :is(a, button) {
+      gap: 6px;
+      justify-content: center;
+      width: 100%;
+      padding-inline: 8px;
+      letter-spacing: 0;
+    }
+  }
+
+  @media print {
+    section {
+      display: none;
+    }
+  }
+</style>

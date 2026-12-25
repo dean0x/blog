@@ -57,7 +57,7 @@ const links = defineHastPlugin({
       const href = node.properties['href'];
       if (typeof href !== 'string') return;
       if (/^https?:/.test(href)) ctx.setProperty(node, 'className', ['out']);
-      else if (/^\/(?!\/)/.test(href)) ctx.setProperty(node, 'href', site.base.replace(/\/$/, '') + href);
+      else if (/^\/(?!\/)/.test(href)) ctx.setProperty(node, 'href', site.base + href);
     },
   },
 });

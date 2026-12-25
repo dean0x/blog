@@ -3,7 +3,7 @@ import { isoDate } from '@/lib/dates';
 import { countWords, lastChange, publishedOn, type Post } from '@/lib/posts';
 import { projects, type Project } from '@/lib/projects';
 import type { Theme, ThemePage } from '@/lib/themes';
-import { absolute, postPath, projectPath, shareImagePath, themePath } from '@/lib/urls';
+import { absolute, postPath, projectPath, themePath } from '@/lib/urls';
 import { site } from '@/site.config';
 
 type Node = Readonly<Record<string, unknown>>;
@@ -93,7 +93,7 @@ export const themeSchema = ({ theme, posts, updated }: ThemePage): Node => {
   );
 };
 
-export const postSchema = (post: Post, theme?: Theme): Node => {
+export const postSchema = (post: Post, image: `/${string}`, theme?: Theme): Node => {
   const url = absolute(postPath(post.id));
   const { kind, project } = post.data;
   return graph(
@@ -104,7 +104,7 @@ export const postSchema = (post: Post, theme?: Theme): Node => {
       url,
       headline: post.data.title,
       description: post.data.description,
-      image: { '@type': 'ImageObject', url: absolute(shareImagePath(post.id)), width: 1200, height: 630 },
+      image: { '@type': 'ImageObject', url: absolute(image), width: 1200, height: 630 },
       datePublished: publishedOn(post).toISOString(),
       dateModified: lastChange(post).toISOString(),
       ...(kind && { articleSection: kind }),

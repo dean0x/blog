@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import satori from 'satori';
 import sharp from 'sharp';
 import { markPaths } from '@/lib/marks';
+import { SITE_URL, site } from '@/site.config';
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -27,7 +28,7 @@ const box = (style: Record<string, string | number>, children: string | Box[]): 
   props: { style: { display: 'flex', ...style }, children },
 });
 
-export const shareImage = async ({ title, label }: { title: string; label: string }): Promise<Uint8Array<ArrayBuffer>> => {
+const draw = async (title: string): Promise<Uint8Array<ArrayBuffer>> => {
   const { inter, pixel } = await assets;
   const small = { fontFamily: 'Departure Mono', fontSize: 26, color: '#c3cbdc', textTransform: 'uppercase' };
   const svg = await satori(
@@ -49,7 +50,7 @@ export const shareImage = async ({ title, label }: { title: string; label: strin
         box({ fontSize: title.length > 60 ? 46 : 56, lineHeight: 1.18, letterSpacing: '-0.022em', maxWidth: 1000 }, title),
         box({ ...small, marginTop: 32, justifyContent: 'space-between', alignItems: 'center' }, [
           box({}, 'Dean Sharon'),
-          box({}, label),
+          box({}, new URL(SITE_URL).host + site.base),
         ]),
       ],
     ) as Parameters<typeof satori>[0],
@@ -64,4 +65,13 @@ export const shareImage = async ({ title, label }: { title: string; label: strin
   );
   const png = await sharp(Buffer.from(svg)).png({ palette: true, effort: 8 }).toBuffer();
   return new Uint8Array(png);
+};
+
+const drawn = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
+/** The page needs the image for its version mark, and the image file needs it too. Each title is drawn one time. */
+export const shareImage = (title: string): Promise<Uint8Array<ArrayBuffer>> => {
+  const image = drawn.get(title) ?? draw(title);
+  drawn.set(title, image);
+  return image;
 };

@@ -6,6 +6,7 @@ import interUrl from '@/assets/fonts/inter.woff2?url&no-inline';
 import type { MarkdownHeading } from 'astro';
 import Footer from '@/components/Footer.astro';
 import Header from '@/components/Header.astro';
+import { shareCard, type ShareCard } from '@/lib/share-cards';
 import { serializeSchema } from '@/lib/structured-data';
 import { absolute, path } from '@/lib/urls';
 import { site } from '@/site.config';
@@ -15,17 +16,18 @@ interface Props {
   description: string;
   /** Path of the page without the base path, for the canonical link. */
   to: `/${string}`;
-  image?: `/${string}`;
-  imageAlt?: string;
+  /** The picture that a network shows with a link to the page. */
+  card?: ShareCard;
   schema?: object;
-  article?: { published: Date; modified: Date; tags: readonly string[]; markdown: `/${string}` };
+  article?: { published: Date; modified: Date; tags: readonly string[]; minutes: string; markdown: `/${string}` };
   island?: { title: string; headings: readonly MarkdownHeading[] };
   updated?: Date | undefined;
   indexed?: boolean;
 }
 
-const { title, description, to, image = '/og/index.png', imageAlt = site.title, schema, article, island, updated, indexed = true } = Astro.props;
+const { title, description, to, card = await shareCard('index'), schema, article, island, updated, indexed = true } = Astro.props;
 const canonical = absolute(to);
+const picture = absolute(card.image);
 // A browser that knows these rules prepares a page of this site when the pointer rests on its link. No script runs.
 const ahead = JSON.stringify({
   prerender: [{ where: { and: [{ href_matches: path('/*') }, { not: { href_matches: path('/*.*') } }] }, eagerness: 'moderate' }],
@@ -40,7 +42,9 @@ const structured = schema && serializeSchema(schema);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {indexed ? <link rel="canonical" href={canonical} /> : <meta name="robots" content="noindex" />}
+    <meta name="author" content={site.author} />
+    {indexed && <link rel="canonical" href={canonical} />}
+    <meta name="robots" content={indexed ? 'max-image-preview:large' : 'noindex'} />
     <script is:inline>
       document.documentElement.className = 'js';
       try {
@@ -50,21 +54,36 @@ const structured = schema && serializeSchema(schema);
     <link rel="preload" href={interUrl} as="font" type="font/woff2" crossorigin />
     <script is:inline type="speculationrules" set:html={ahead} />
     <meta name="theme-color" content="#070a10" />
-    <link rel="icon" href={path('/favicon.svg')} type="image/svg+xml" />
+    <link rel="icon" href={path('/favicon.svg')} type="image/svg+xml" sizes="any" />
+    <link rel="icon" href={path('/icons/96.png')} type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href={path('/icons/180.png')} />
+    <link rel="manifest" href={path('/site.webmanifest')} />
     <link rel="alternate" type="application/rss+xml" title={site.title} href={path('/rss.xml')} />
     {article && <link rel="alternate" type="text/markdown" title="Markdown version" href={path(article.markdown)} />}
     <meta property="og:site_name" content={site.title} />
+    <meta property="og:locale" content={site.locale} />
     <meta property="og:type" content={article ? 'article' : 'website'} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={absolute(image)} />
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:image:alt" content={card.alt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content={site.x.handle} />
     <meta name="twitter:creator" content={site.x.handle} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={picture} />
+    <meta name="twitter:image:alt" content={card.alt} />
+    {/* Slack shows these two lines below the text. */}
+    {article && <meta name="twitter:label1" content="Written by" />}
+    {article && <meta name="twitter:data1" content={site.author} />}
+    {article && <meta name="twitter:label2" content="Length" />}
+    {article && <meta name="twitter:data2" content={article.minutes} />}
+    {article && <meta property="article:author" content={absolute('/about/')} />}
     {article && <meta property="article:published_time" content={article.published.toISOString()} />}
     {article && <meta property="article:modified_time" content={article.modified.toISOString()} />}
     {article?.tags.map((tag) => <meta property="article:tag" content={tag} />)}

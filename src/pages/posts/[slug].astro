@@ -5,6 +5,7 @@ import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { render } from 'astro:content';
 import Mark from '@/components/Mark.astro';
 import RelatedPosts from '@/components/RelatedPosts.astro';
+import Share from '@/components/Share.astro';
 import ThemeLink from '@/components/ThemeLink.astro';
 import Base from '@/layouts/Base.astro';
 import { fullDate, isoDate, longDate, monthYear } from '@/lib/dates';
@@ -13,7 +14,8 @@ import { listThemes, themeOf } from '@/lib/themes';
 import { isEarly, projects } from '@/lib/projects';
 import { listReleases, releaseAnchor } from '@/lib/releases';
 import { postSchema } from '@/lib/schema';
-import { markdownPath, path, postPath, projectPath, shareImagePath } from '@/lib/urls';
+import { shareCard } from '@/lib/share-cards';
+import { markdownPath, path, postPath, projectPath } from '@/lib/urls';
 import { site } from '@/site.config';
 
 export const getStaticPaths = (async () => {
@@ -30,6 +32,8 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const { post, newer, older, theme, related } = Astro.props;
 const { title, seoTitle, description, date, written, updated, tags, draft, project, version } = post.data;
 const release = releaseName(post);
+const card = await shareCard(post.id);
+const minutes = `${readingMinutes(post.body ?? '')} min read`;
 const hasNote = (await listReleases()).some(({ data }) => data.project === project && data.version === version);
 const sameDay = written !== undefined && isoDate(written) === isoDate(date);
 // A post with one date shows it in the line below the title. Two dates need a sentence.
@@ -46,10 +50,9 @@ const neighbours = [
   title={seoTitle ?? title}
   description={description}
   to={postPath(post.id)}
-  image={shareImagePath(post.id)}
-  imageAlt={title}
-  schema={postSchema(post, theme)}
-  article={{ published: publishedOn(post), modified: lastChange(post), tags, markdown: markdownPath(post.id) }}
+  card={card}
+  schema={postSchema(post, card.image, theme)}
+  article={{ published: publishedOn(post), modified: lastChange(post), tags, minutes, markdown: markdownPath(post.id) }}
   island={{ title: typeset(title), headings: sections }}
   updated={lastChange(post)}
   indexed={!draft}
@@ -70,10 +73,11 @@ const neighbours = [
       )}
       <p class="meta pixel">
         {!later && <><time datetime={isoDate(date)}>{fullDate(date)}</time><span aria-hidden="true">/</span></>}
-        <span>{readingMinutes(post.body ?? '')} min read</span>
+        <span>{minutes}</span>
         {updated && <><span aria-hidden="true">/</span><span>Updated <time datetime={isoDate(updated)}>{fullDate(updated)}</time></span></>}
         {project && isEarly(project) && <><span aria-hidden="true">/</span><span>{projects[project].name} is not released yet</span></>}
         {draft && <><span aria-hidden="true">/</span><strong>Draft</strong></>}
+        <span aria-hidden="true">/</span><a href="#share">Share</a>
       </p>
     </header>
     <div class="grid">
@@ -85,6 +89,7 @@ const neighbours = [
     <footer class="grid">
       <div class="end">
         <RelatedPosts posts={related} />
+        <Share title={typeset(title)} to={postPath(post.id)} />
         <div class="sign">
           <Mark size={44} reveal />
           <p>
@@ -139,6 +144,17 @@ const neighbours = [
 
   .dates time {
     white-space: nowrap;
+  }
+
+  .meta a {
+    color: inherit;
+    text-decoration: underline 1px dotted;
+    text-underline-offset: 4px;
+    transition: color 0.3s;
+  }
+
+  .meta a:hover {
+    color: var(--text);
   }
 
   .meta strong {
