@@ -99,4 +99,4 @@ $ npx devflow-kit init
 
 The first command deletes your copy at once. It doesn't ask, and it doesn't make a backup, so save the folder somewhere else if you may want it again. Your version stays installed until the second command replaces it.
 
-`devflow uninstall` is more careful with your copies. It asks before it removes `~/.devflow`, where they are, and the default answer is no.
+`devflow uninstall` is more careful with your copies. It asks before it removes `~/.devflow`, where they are, and the default answer is no. With no terminal, as in a scheduled job, a full uninstall only starts with `--yes`, and then it leaves your copies where they are.

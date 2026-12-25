@@ -39,7 +39,7 @@ After the code is written, a test agent works through the plan. For each line it
 | State | When |
 | --- | --- |
 | `VERIFIED-CI` ✓ | a `ci` line, claimed as passed, every Actions run on that commit is green, and at least one of them ran tests |
-| `ATTESTED-LOCAL` ✓ | claimed as passed, with the expected exit code of the local command, or checked by hand, or on a commit without any Actions run |
+| `ATTESTED-LOCAL` ✓ | claimed as passed, with the expected exit code of the local command, or checked by hand, like a test that was seen to fail before the code was there, or on a commit without any Actions run |
 | `STALE` | the claim is for an older commit, and one of the line's files has changed since |
 | `FAILED` | claimed as failed, a wrong exit code of the local command, or for a `ci` line a red run on that commit |
 | `UNVERIFIED` | no claim, a skip, green runs without a test in them, or the text of the line was changed after the claim |

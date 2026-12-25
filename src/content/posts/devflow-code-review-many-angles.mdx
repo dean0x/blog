@@ -46,7 +46,7 @@ Then it writes the whole diff to a file, `diff.patch`, and every reviewer gets t
 
 A reviewer loads the skill for its topic, reads the patch and the code around it, and writes a report. For each finding it has to say three things.
 
-Where it is: in lines that you changed (blocking), in code that you touched (should fix), or somewhere older. Older problems only get in if they're critical, and they never block.
+Where it is: in lines that you changed (blocking), in code that you touched (should fix), or somewhere older. Older problems only get in if they're critical, and they never block. A script checks that the file is in the reviewed commit and that the line is inside it. If the reviewer can't correct a wrong location, the finding stays in the report, with `Needs a check:` and the reason under its title.
 
 How bad it is, from CRITICAL to LOW.
 
@@ -95,6 +95,8 @@ No new commits since last review. Use --full for a full re-review.
 ```
 
 `--full` takes the whole branch again. That's worth it after a large rework, because in the short form no reviewer gets the older part of the diff, even if a new commit changes what it means.
+
+After three finished rounds, the command starts no reviewer, not even with `--full`. It lists up to ten findings that are still open and counts the rest. Then it tells you to rethink the approach or ask a person to look. `--another-round` gives you one more. The count goes by the name of the branch, so one that you keep for many pull requests gets there too.
 
 ## How to get to 20
 
