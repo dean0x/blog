@@ -75,9 +75,12 @@ If you have files from before 3.31.0, run `npx devflow-kit init` after the updat
 
 ## Switches
 
-```bash
-npx devflow-kit knowledge list        # the files of this repo
-npx devflow-kit knowledge --disable   # stop the writing, on this machine
+```bash title="The files of this repo"
+npx devflow-kit knowledge list
+```
+
+```bash title="Stop the writing, on this machine"
+npx devflow-kit knowledge --disable
 ```
 
 After `--disable`, existing files still get read. To keep new ones out of Git, add `.devflow/features/` to your `.gitignore`.

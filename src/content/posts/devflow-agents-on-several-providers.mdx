@@ -75,7 +75,10 @@ The other direction exists: Claude first, and another provider when Claude's lim
 
 ```bash
 npx devflow-kit agents --set review --model sonnet --fallback sol
-npx devflow-kit agents --set review --fallback default   # remove it
+```
+
+```bash title="Remove it"
+npx devflow-kit agents --set review --fallback default
 ```
 
 The substitute can be a model from Codex or Kimi, up to three in a row, and it receives the full request. Start with Codex: that switch has run against the real service, though a made-up limit error set it off, and the one to Kimi hasn't. For the main conversation there's no such command, only a rule that you write into a file, and [that has its own post](/posts/claude-code-and-codex-together/).
@@ -90,9 +93,12 @@ The use counts against your plan at the provider. `carbon` and `neon` need a pai
 
 ## Back to Claude
 
-```bash
-npx devflow-kit agents --set review --model default   # one agent
-npx devflow-kit proxy --disable                       # all of them, choices stay saved
+```bash title="One agent"
+npx devflow-kit agents --set review --model default
+```
+
+```bash title="All of them, choices stay saved"
+npx devflow-kit proxy --disable
 ```
 
 After `--disable`, the agents have the Claude models they came with. Sessions that are still open keep sending to the relay, which `--disable` has stopped, so restart them.

@@ -22,12 +22,12 @@ The relay is [subswitch](https://github.com/dean0x/subswitch), a small proxy tha
 
 ## One rule for one model
 
-The list is a `primary` rule on a model name. This one says that Opus 5.5 runs on Claude, and on `gpt-6.2-sol` when the Claude limit is reached:
+The list is a `primary` rule on a model name. This one says that Opus 5.6 runs on Claude, and on `gpt-6.2-sol` when the Claude limit is reached:
 
 ```json title="~/.config/subswitch/config.json"
 {
   "modelRedirects": {
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "primary": "anthropic",
       "fallbacks": [
         { "target": "codex:gpt-6.2-sol" }
@@ -37,7 +37,7 @@ The list is a `primary` rule on a model name. This one says that Opus 5.5 runs o
 }
 ```
 
-Write the model name exactly as Claude Code sends it. A rule for `opus` doesn't match `claude-opus-5-5`. The list can hold up to three targets, on Codex, Kimi or Together. Only Codex has had a live check so far. Agents on another model need a rule of their own.
+Write the model name exactly as Claude Code sends it. A rule for `opus` doesn't match `claude-opus-5-6`, and a rule for 5.5 doesn't match 5.6 either. The list can hold up to three targets, on Codex, Kimi or Together. Only Codex has had a live check so far. Agents on another model need a rule of their own.
 
 You can check a rule before any request goes out. This only reads the config:
 
@@ -45,7 +45,7 @@ You can check a rule before any request goes out. This only reads the config:
 $ subswitch models --client claude-code --json | jq '.modelRedirects'
 [
   {
-    "source": "claude-opus-5-5",
+    "source": "claude-opus-5-6",
     "kind": "primary",
     "claudeModel": null,
     "enabled": true,
@@ -81,7 +81,7 @@ $ subswitch limits --json
 
 It leaves out prompts, tool contents and sign-ins.
 
-If a session must never go back and forth, there's a stricter form, a [named route](https://github.com/dean0x/subswitch#wave-1-explicit-routes): once the work has moved to Codex, it stays there until the session ends. In 0.15.1, Claude can refuse requests on a route from Claude Code, so start with the rule.
+If a session must never go back and forth, there's a stricter form, a [named route](https://github.com/dean0x/subswitch#wave-1-explicit-routes): once the work has moved to Codex, it stays there until the session ends. It refuses pictures, though, and its Claude side hasn't run against the real service yet, so start with the rule.
 
 ## What it can cost you
 
@@ -91,7 +91,7 @@ If a session must never go back and forth, there's a stricter form, a [named rou
 - **A different model.** The agent that finishes the task isn't the one that started it, and the new one can have a smaller context window.
 
 <Aside kind="warning" title="Where the text goes">
-After a switch to Codex, OpenAI gets the conversation and the results of the tools.
+After a switch to Codex, OpenAI gets the conversation and the results of the tools. Since 0.16.0 that includes the pictures, also the ones from before the switch.
 </Aside>
 
 ## Try the rule

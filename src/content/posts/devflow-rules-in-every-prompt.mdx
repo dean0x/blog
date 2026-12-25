@@ -74,9 +74,12 @@ If something must never happen, neither will do. A rule is text, and the docs sa
 
 The five come with a normal devflow install. To change one, put [your own version](/posts/devflow-keep-your-own-version-of-a-skill/) in its place. An empty file doesn't count as one, so write at least the line you want to keep.
 
-```bash
-npx devflow-kit rules --list       # which ones are installed
-npx devflow-kit rules --disable    # remove all of them
+```bash title="Which ones are installed"
+npx devflow-kit rules --list
+```
+
+```bash title="Remove all of them"
+npx devflow-kit rules --disable
 ```
 
 The Go rule at the top isn't in the default install. It comes with the plugin for Go, or you copy the block from here.

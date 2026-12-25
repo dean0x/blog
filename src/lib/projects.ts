@@ -48,7 +48,7 @@ const entries = {
     name: 'subswitch',
     repository: github('subswitch'),
     language: 'TypeScript',
-    summary: 'is a local bridge between Claude Code and Codex. It sends a subagent to the model you name and keeps your own subscriptions.',
+    summary: 'is a local relay for Claude Code. It sends a subagent to the model you name, at OpenAI, Kimi or Cursor for example, on the subscriptions you have.',
   },
   tokenmeter: {
     name: 'tokenmeter',

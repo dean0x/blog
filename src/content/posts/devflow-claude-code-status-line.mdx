@@ -90,8 +90,14 @@ The HUD also keeps a small file for each session in `~/.devflow/costs/`, with th
 
 If you already have a status line of your own, devflow's `init` leaves it where it is, and `hud --enable` asks before it replaces it. You can also add a forecast for the week. It puts something like `→ 80% by reset` behind the 7-day bar, from about five hours into a new week.
 
-```bash
-npx devflow-kit init --hud-only    # the status line, without the commands and agents
-npx devflow-kit hud --forecast     # add the forecast
-npx devflow-kit hud --disable      # take it out again
+```bash title="The status line, without the commands and agents"
+npx devflow-kit init --hud-only
+```
+
+```bash title="Add the forecast"
+npx devflow-kit hud --forecast
+```
+
+```bash title="Take it out again"
+npx devflow-kit hud --disable
 ```

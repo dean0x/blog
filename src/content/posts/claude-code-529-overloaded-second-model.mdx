@@ -1,0 +1,103 @@
+---
+title: "Claude Code says 529 Overloaded: let a second model answer"
+date: 2026-12-02
+written: 2026-12-25
+theme: limits-and-cost
+related: [claude-code-and-codex-together, claude-code-subagent-on-kimi-cursor-or-together, claude-code-weekly-limit-what-will-this-task-use]
+checkAgain: 2027-03-25
+seoTitle: "Claude Code 529 overloaded error: how to keep working"
+description: "A 529 means Claude is out of capacity, not that you hit your limit. With one rule in subswitch, the request goes to a second model, and you can keep working."
+kind: feature
+project: subswitch
+version: "0.12.0"
+tags: [subswitch, claude-code, codex, errors]
+draft: false
+---
+
+import Aside from '@post/Aside.astro';
+
+```text title="Claude Code"
+API Error: Repeated 529 Overloaded errors. The API is at capacity — this is
+usually temporary. Try again in a moment. If it persists, check https://status.claude.com.
+```
+
+Anthropic has more requests than it can handle right now, from all its users together. You haven't reached your usage limit, and [a 529 doesn't count against your quota](https://code.claude.com/docs/en/errors#api-error-repeated-529-overloaded-errors). Claude Code has already retried several times before it shows you this. You can wait, or type `/model sonnet`, because [another Claude model may still have room](#another-claude-model-may-be-enough).
+
+For the next time, there's [subswitch](https://github.com/dean0x/subswitch), a small relay of mine that runs on your own machine. When Claude answers with a 529, it sends the same request to a model from another company, for example to GPT on your ChatGPT plan. Your session can carry on, and the next request tries Claude again.
+
+## Another Claude model may be enough
+
+Capacity is counted per model. When Opus is full, `/model sonnet` may get you going again. Claude Code can also do that by itself, if you start it with a list:
+
+```bash
+claude --fallback-model sonnet,haiku
+```
+
+It then uses the next model on the list [for the current turn](https://code.claude.com/docs/en/model-config#fallback-model-chains), and your next message goes to your main model first again. That needs no other tool and no other company, so try it first.
+
+The list doesn't help when you've used up your plan, because Claude Code doesn't switch on rate-limit errors. A rule in subswitch covers both cases, and its second model doesn't depend on Anthropic's capacity.
+
+## Before you let GPT step in
+
+The usual choice is Codex, OpenAI's coding agent. You need the Codex CLI and a ChatGPT plan, and you sign in once with `codex login`. There's no API key. The requests count toward the limits of that plan.
+
+Kimi and Together AI can take that place too, and [they have their own setup](/posts/claude-code-subagent-on-kimi-cursor-or-together/). Together costs money: it bills every request that it answers to your API key, with the full conversation as input.
+
+subswitch switches at the first 529 and doesn't wait for Claude Code's retries. So a short overload, which a retry might have solved, also uses the second model.
+
+A switch in the middle of a task can also stop the run. The second model asks for a tool, but the result goes to Claude with the next request. Claude can refuse a result that it didn't ask for, and then you see its error. If that was a subagent, start it again.
+
+<Aside kind="warning" title="Your conversation goes to another company">
+With a Codex model in the rule, OpenAI gets the whole conversation at each switch: your messages, the results of the tools, and the pictures, including those from earlier turns. Claude's own thinking is left out. The rule covers every project that runs through this relay. If OpenAI must not see one of them, set `"enabled": false` in each rule, and check that `subswitch doctor` shows `off` for it and no `live redirect:` line. Then start a new session before you work on it.
+</Aside>
+
+## Add the overload to the rule
+
+Put this in your own config. A config file in a project folder can't set it.
+
+```json title="~/.config/subswitch/config.json"
+{
+  "modelRedirects": {
+    "claude-opus-5-6": {
+      "primary": "anthropic",
+      "fallbacks": [{ "target": "codex:gpt-6.2-sol" }],
+      "triggers": ["limit", "overload"]
+    }
+  }
+}
+```
+
+If you already have a `primary` rule, add the `triggers` line and check the name on the left. `overload` is the 529. `limit` is your used-up plan, and it has to stay in the list. With Kimi as the second model, add `"providers": { "kimi": {} }` to the file. A Together model needs `"metered": true` next to its `target`, or subswitch refuses the rule.
+
+The name on the left must be the full one that Claude Code sends, not `opus`. Today `opus` means `claude-opus-5-6`, and `/status` shows which model you're on. When `opus` moves on to a newer model, the rule stays behind, so add an entry for the new name. Subagents on the same model follow the rule too. For Sonnet, add a second entry with `claude-sonnet-5-6`.
+
+New to subswitch? You need Node 22.15 or a later 22, or 24 and up, and Claude Code signed in with your Claude plan, not with an API key. Sign in with `codex login`, then run `npx subswitch init` in your project folder and answer its questions. Keep the port 4141 that it suggests, because the next command doesn't read another one from the project folder. Then start the relay:
+
+```bash
+npx subswitch serve --detach
+```
+
+From then on, the relay has to run. While it's stopped, Claude Code in that project reaches no model at all, Claude included. After a restart of your computer, run the same command again.
+
+Now check the rule, with `npx` in front if you didn't install subswitch:
+
+```console title="Only the line about the rule"
+$ subswitch doctor
+  redirect:           claude-opus-5-6 → anthropic; fallbacks: codex:gpt-6.2-sol; triggers: limit, overload
+```
+
+`doctor` also checks your Codex sign-in, and it fails if there isn't one.
+
+The relay reads the changed file by itself. Wait a second, then start a new Claude Code session, and the rule is on. If `doctor` shows a line with `live redirect:`, the relay still has the old rules. If the line stays, stop the relay and start it again, but not while a session is busy.
+
+## Claude gets the next request
+
+After a usage limit, subswitch stays with the second model until the tool calls of that task are done, because a limit lasts. An overload can be over at any moment. So the next request goes to Claude first, even in the middle of a task, and switches again only if there's another 529. So far, this switch has only been tried with a made-up 529, because a real one doesn't come on demand.
+
+If you're signed out of Codex, you get Claude's 529 as before, and Claude Code retries as usual. If the second model itself fails, you see its error instead.
+
+The relay writes a log. After the next overload, this finds the requests that went to the second model. `status=200` means that it answered. For the port 4141:
+
+```bash
+grep fallbackTo= ~/.cache/subswitch/relay/4141/relay.log
+```
