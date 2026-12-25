@@ -4,6 +4,7 @@ import Early from '@/components/Early.astro';
 import Base from '@/layouts/Base.astro';
 import { EARLY, projects, RELEASED, releasedNames } from '@/lib/projects';
 import { aboutSchema } from '@/lib/schema';
+import { shareCard } from '@/lib/share-cards';
 import { path, projectPath } from '@/lib/urls';
 import { site } from '@/site.config';
 ---
@@ -12,6 +13,7 @@ import { site } from '@/site.config';
   title={`About ${site.author}`}
   description={`Dean Sharon is a founder and CTO who ships open-source tools for coding agents: ${releasedNames}.`}
   to="/about/"
+  card={await shareCard('about')}
   schema={aboutSchema()}
 >
   <div class="grid">

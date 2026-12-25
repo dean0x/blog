@@ -1,4 +1,4 @@
-/** Reading progress, contents, copy buttons and heading links of a post or a theme. */
+/** Reading progress, contents, copy buttons, heading links and the share menu of a post or a theme. */
 const root = document.documentElement;
 const island = document.querySelector<HTMLDetailsElement>('[data-island]');
 const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-island] ol a')];
@@ -38,19 +38,22 @@ if (island) {
   queue();
 }
 
-const copy = async (text: string, control: HTMLElement): Promise<void> => {
+/** True when the text is on the clipboard. */
+const copy = async (text: string, control: HTMLElement): Promise<boolean> => {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    return; // No permission: the button does not claim success.
+    return false; // No permission: the button does not claim success.
   }
-  const label = control.getAttribute('aria-label') ?? '';
+  const label = control.getAttribute('aria-label');
   control.dataset['done'] = '';
   control.setAttribute('aria-label', 'Copied');
   setTimeout(() => {
     delete control.dataset['done'];
-    control.setAttribute('aria-label', label);
+    if (label === null) control.removeAttribute('aria-label');
+    else control.setAttribute('aria-label', label);
   }, 2500);
+  return true;
 };
 
 /** A terminal block gives its commands. Other blocks give their lines, without the removed ones. */
@@ -70,6 +73,26 @@ document.addEventListener('click', (event) => {
 
   if (island?.open && (!island.contains(target) || target?.closest('ol a'))) island.open = false;
 });
+
+const share = document.querySelector<HTMLElement>('[data-share]');
+if (share) {
+  const { share: url = '', title = '' } = share.dataset;
+  const status = share.querySelector('[data-share-status]');
+  share.querySelector<HTMLElement>('[data-share-copy]')?.addEventListener('click', async ({ currentTarget }) => {
+    if (!(currentTarget instanceof HTMLElement) || 'done' in currentTarget.dataset) return;
+    const copied = await copy(url, currentTarget);
+    if (status) status.textContent = copied ? 'Link copied' : 'The browser did not copy the link';
+  });
+
+  // The share menu of the device itself, where it has one.
+  const more = share.querySelector<HTMLElement>('[data-share-more]');
+  if (more && 'share' in navigator) {
+    more.hidden = false;
+    more.addEventListener('click', () => {
+      navigator.share({ title, url }).catch(() => undefined); // The reader closed the menu.
+    });
+  }
+}
 
 if (document.querySelector('[data-footnote-ref]') && matchMedia('(hover: hover)').matches) {
   void import('@/scripts/notes').then(({ showNotes }) => showNotes());

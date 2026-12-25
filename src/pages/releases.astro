@@ -5,6 +5,7 @@ import { dayMonth, isoDate, monthName } from '@/lib/dates';
 import { projects, RELEASED } from '@/lib/projects';
 import { groupByMonth, listReleases, releaseAnchor } from '@/lib/releases';
 import { releasesSchema } from '@/lib/schema';
+import { shareCard } from '@/lib/share-cards';
 import { path, projectPath } from '@/lib/urls';
 
 const releases = await listReleases();
@@ -23,7 +24,7 @@ const rules = filters
   .join('');
 ---
 
-<Base title="Releases of my open-source tools" description={description} to="/releases/" schema={releasesSchema(description)} updated={releases[0]?.data.date}>
+<Base title="Releases of my open-source tools" description={description} to="/releases/" card={await shareCard('releases')} schema={releasesSchema(description)} updated={releases[0]?.data.date}>
   <div class="grid">
     <div class="releases">
       <h1 class="headline">Releases</h1>

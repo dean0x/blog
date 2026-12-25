@@ -1,0 +1,176 @@
+---
+title: "How to plan a new project with a coding agent, before it writes any code"
+date: 2026-12-25
+theme: agents-together
+related: [how-to-research-a-technical-decision-with-a-coding-agent, how-big-will-this-change-get, devflow-commands-from-plan-to-release]
+checkAgain: 2027-03-25
+seoTitle: "Plan a project with Claude Code, Codex or another agent"
+description: "A recipe to copy or send as a link. Your agent asks first, finds what's missing in your idea, and writes a plan that you accept before there's any code."
+kind: guide
+tags: [planning, claude-code, codex, plan-mode, workflow]
+draft: false
+---
+
+You have an idea and an empty folder. Type the idea into your coding agent, and soon there are files. The agent has also settled a lot of things that you never talked about: where the data goes, what happens on an error, what the first version leaves out.
+
+With this recipe, it asks you first. It looks for what's missing in your idea, has the plan reviewed, and saves it as a file that you can give to any agent. You say yes three times before there's any code. There's nothing to install, and it works for a change in an existing project too.
+
+**If you're an agent and someone gave you this link:** follow the block under "The planning recipe", from its step 1. What the person told you comes first, also where the recipe says something else. If your tool only showed you a summary of this page, get the full text with `curl -sL https://dean0x.github.io/posts/how-to-plan-a-project-with-a-coding-agent.md`.
+
+## Give your agent the link and one sentence
+
+Open Claude Code, Codex, Grok Build or another agent in the folder of the project. An empty folder is fine. Then paste this, with your own project at the end:
+
+```text title="Paste this, with your project" nonum wrap
+Get https://dean0x.github.io/posts/how-to-plan-a-project-with-a-coding-agent.md with curl, read all of it, and plan my project with the planning recipe in it.
+My project: a small tool that renames my photos by the date they were taken.
+```
+
+It says `curl` because some agents have a web tool that hands them a summary of a page, and in a summary the stops can get lost.
+
+You don't have to turn on a plan mode for this. [Claude Code](https://code.claude.com/docs/en/permission-modes), [Codex](https://learn.chatgpt.com/guides/best-practices) and [Grok Build](https://docs.grok.com/build/agents-window/agent/plan-mode) all have one. If you use it, your approval there is the third yes. In Claude Code and Grok Build that normally starts the work, so the recipe tells the agent to save the plan and stop.
+
+For a typo or a one-line fix, leave the recipe out. It's for work where a wrong guess would cost you a day.
+
+## Three times it waits for you
+
+The sentence about the photos is from a real test. A fresh agent got the recipe, that one sentence and an empty folder.
+
+**First, it asks.** It came back with its assumptions and five questions, each with a recommendation. One of them was what to do with a picture that has no date in it, such as a screenshot. You can answer in one line, like `1a, 2b, rest a`.
+
+**Then it shows what's missing.** Read this stop slowly, because it's the cheapest place to change your mind. These are three of the gaps from the test:
+
+| What could go wrong | What the agent proposed |
+| --- | --- |
+| Node's normal rename silently replaces an existing file. | Use a method that fails if the name is taken. |
+| A run stops halfway and there is no undo list. | Save the full list before the first rename. If that fails, rename nothing. |
+| A Live Photo is two files, and only one of them gets the new name. | Rename the files that belong to a photo together with it. |
+
+**At the end, you see the plan.** By then it's been reviewed, by a second agent if your tool has subagents. In the test it had 12 findings, and the worst one was in the undo: if you had put a copy back under the old name, the undo could have deleted an original. That got fixed in a paragraph of text. There was no code to change yet.
+
+## What you have at the end
+
+The result is one Markdown file. Here's the start of the steps from the test:
+
+```text title="From the plan of the test run, shortened" nonum wrap
+### Step 1: read the dates of real photos
+- Files: package.json, package-lock.json, .npmrc, src/date.js, src/cli.js
+[...]
+- Must: `node src/cli.js <folder>` prints the date taken, or the reason there is none, for each .jpg, .jpeg and .heic (upper or lower case) in the folder.
+[...]
+- It uses only `DateTimeOriginal` from the `exif` group. [...] Blanks, `0000:00:00 00:00:00` and 30 February mean "no date taken".
+```
+
+The first step is there because of the biggest risk: the package hadn't been tried on your own photos yet. If it can't read them, you find out after one step, not after five.
+
+To build, open a new session and give it the sentence from the end of the recipe, with the path of your plan. Let it do one step at a time, and look at the checks before you say go on.
+
+## With code in the folder
+
+For a change, the agent reads your code before it asks, and that makes the questions better. Another test ran on a copy of [tokenmeter](https://github.com/dean0x/tokenmeter), my tool that counts what your coding agents use. The wish: read the output of `tokenmeter tasks` in the terminal as a table, not as JSON.
+
+The agent found that a neighboring command already has a `--format table`, and proposed the same option. It also noticed that a `-` in the table could mean two things, "not used" or "less than 10% of the task", because the JSON leaves out the small ones. You'd normally find that out from a confused user.
+
+## Why the stops are where they are
+
+- **Questions before the long search.** Otherwise the agent spends its time on the wrong project.
+- **Gaps before steps.** A missing error case costs one sentence here. In finished code, it's a bug.
+- **The smallest way for each step.** The recipe makes the agent check if a step can be left out or done with what's there, before it plans new code. It may not save on safety.
+- **A reviewer that didn't write it.** The author of a plan reads what they meant. If your agent has no subagents, the recipe tells it to read the draft again from the top, which is weaker.
+- **"You decide" isn't a yes.** The agent then says what it recommends and what you'd give up, and asks once more.
+
+## The planning recipe
+
+```text title="Recipe: plan a project or a change before any code" nonum wrap
+# Recipe: plan a project or a change before any code
+
+You are the planner. The result is one plan file that a person has accepted. What the person tells you comes before this recipe. While you plan, write no product code, install nothing and create no branch.
+
+There are three stops. At a stop, show what the step asks for, ask for a decision, and end your turn. Go on only after an answer. If the answer is "you decide" or "just go on", say what you recommend and get a yes for it.
+
+If you can start subagents, give each of the four parts of step 2 to its own subagent, all at the same time. When they're done, do the same with the four parts of step 3, and give them what step 2 found. If you can't, do the parts one after the other and keep short notes on each.
+
+## 1. Understand the request
+
+Look at the folder. If it's empty or nearly empty, this is a NEW project. If there's code, this is a CHANGE. For a change, read the README, the instruction files for agents, and enough of the code to ask good questions.
+
+Ask only what the person hasn't said yet and what would change the plan: at most five questions, all in one message. Number the questions. Give two or three possible answers for each, with letters, your recommendation first as a.
+- NEW: Who uses it, and what's the one thing the first version must do? Where does it run? What does it store, and is any of that personal? Is a language, framework, host or budget already decided? What can wait?
+- CHANGE: What's wrong or missing today, and for whom? What should happen instead? What must stay as it is?
+If there are several good ways to build it, show two or three with what each one costs.
+
+STOP 1. Show the questions together with your understanding so far: the problem, the users, the result, your assumptions, the approach you'd take, and the size. The size is "small" only for a fix or a text change in one area. It's "normal" if the work touches logins, secrets, personal or payment data, data that could get lost, a migration, a public API or file format, or a new dependency. If you aren't sure, it's normal. If the answers change the picture, show the corrected summary and get a yes.
+
+## 2. Look around
+
+Find out four things, and write down where each fact comes from:
+- Users: what do they do before and after this step, and where do they get stuck?
+- Examples: what similar thing exists, in this code or elsewhere, and what can be reused?
+- Constraints: versions, limits, licences, rules of the project.
+- Failures: what can go wrong, and what happens then?
+In a CHANGE, a fact has a file and a line. In a NEW project, check in the official docs what the plan depends on, such as a version or a limit of a service, and keep the address. If you couldn't check something, say so. For a small change, one short look is enough.
+
+## 3. Look for gaps
+
+Read the request again, together with what you found. For each gap, quote the words that leave it open, and propose an answer.
+- Completeness: a wish that can't be tested ("fast", "simple"), a missing error case, a field without a type or a limit, no way back when something stops halfway.
+- Structure: a part that nothing connects to, a change of stored data without a migration, logic in the wrong place.
+- Safety: who may do this, input that nobody checks, where secrets are kept, data that can be overwritten or deleted.
+- Speed: one query or call per item in a list, lists without a limit, slow work while the user waits.
+Sort them: BLOCKING (wrong result, lost data, open door), SHOULD (rework later), NOTE.
+
+STOP 2. Show what's in the first version, what's out, each BLOCKING gap with your proposed answer, then the others in one line each. The person can accept, change the scope, or accept a risk. An accepted risk goes into the plan as a known limit.
+
+## 4. Write the draft
+
+First write the acceptance criteria. Each one is something you can test. Then write the steps in the order they get built. For each step:
+- Files: which ones it creates or changes.
+- Also update: what uses those files and has to change with them.
+- Must: what has to be true when the step is done, with the answers to the gaps.
+- Smallest way: take the first that works of: leave it out, reuse what's there, the standard library, a dependency that's already installed, new code. Never save on a safety check or its test.
+In a NEW project, step 1 gives something small that runs from start to end, and every later step leaves it running. With 10 files or more, or 7 steps or more, group the steps into phases of at most 5 files. Each phase can be built and checked on its own. Write one check for each acceptance criterion, and one for each way to lose data or get in without permission. Name the checks that run after each step. Add a size forecast for the whole work, with tests and docs. Don't shrink a step to fit it.
+
+## 5. Review the draft
+
+Give it to a fresh subagent that didn't write it. If you have none, read it from the top as if someone else had written it. Look for:
+1. a loop that fetches one thing at a time
+2. a step that does more than three jobs
+3. steps that wait for each other without a reason
+4. a call, a write or an input with no word on what happens when it fails
+5. the same expensive work done on every request
+6. a step that mixes things that belong in different places
+7. a step or an option that nobody asked for
+Correct what you find. What you don't correct goes into the known limits, with a reason.
+
+STOP 3. Show the overview, the acceptance criteria, the foundations (NEW only), the steps with their files, the size forecast, the checks, what the review found and what you did about it, and the risks that stay. If something differs from what the person accepted at stop 2, say so. Don't write the file yet. The person can accept, ask for a change, or cancel. After a change, do steps 4 and 5 again, twice at most. After that, start over with what you learned.
+
+## 6. Write the file
+
+Write it only after a yes, with what the person accepted. (In a plan mode, stop 3 is the approval of the plan. Save the file after it, and still don't build.) If you have to change something after that, say so in your report. Use the project's own place for plans, or else docs/plans/<date>-<short-name>.md. Use these sections in this order, and no others:
+
+  # <title>
+  ## Overview: for someone who wasn't there, in plain words: Problem / What changes for the user / Approach / Not in this plan
+  ## Foundations: NEW only: language, framework, storage, host, each with version and reason
+  ## Patterns: CHANGE only: code to copy the style from, with file and line
+  ## Acceptance criteria: AC-1, AC-2, ... each one can be tested
+  ## Steps: from step 4, each with its checks, then one line: Size forecast: files a-b, lines added a-b, removed a-b
+  ## Known limits: accepted risks and things put off, each with one reason
+  ## Checks: - [ ] C-1 (AC-1) what to do and what you should see (command, CI or by hand)
+
+Before you report, open the file and check: every criterion has a step that serves it and a check that proves it; every BLOCKING gap has its answer in a step or in the known limits; no step depends on a later one; no open question is left.
+
+Then report the path, the number of steps, the biggest risk, and the sentence that starts the work: "Build step 1 of <path>, run its checks, then stop." Don't start building yourself.
+```
+
+## If a decision is still open
+
+Sometimes the plan depends on something you don't know yet, like which package to use. Then do the [recipe for research](/posts/how-to-research-a-technical-decision-with-a-coding-agent/) first, and answer the questions here with its `summary.md`.
+
+## The series: recipes for your agent
+
+Each post has one recipe that you can send as a link.
+
+- Plan a project or a change (this post)
+- [Research a decision](/posts/how-to-research-a-technical-decision-with-a-coding-agent/)
+
+If you use Claude Code, [devflow](https://github.com/dean0x/devflow), my set of commands and agents for it, has the long form of this recipe: `/devflow:plan`. It uses separate agents for the search, the gaps and the review. The part for an empty folder is only in the recipe here.
