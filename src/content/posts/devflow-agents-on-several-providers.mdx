@@ -47,7 +47,7 @@ There's a form without the list, too:
 npx devflow-kit agents --set review --provider codex --model sol
 ```
 
-It checks the name against a saved list of models, and right after the first `proxy --enable` that list can be empty. If the command refuses, open `npx devflow-kit agents` once. That fills it.
+It checks the name against a saved list of models. If that list is still empty and the relay runs, the command fills it first.
 
 All other agents stay where they are. The code agent is three entries, `code`, `fix` and `refactor`, so set each one that you want to move. The only entry that can't leave Claude is `memory`, a background job.
 

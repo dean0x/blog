@@ -44,7 +44,7 @@ You can put the same scale into a review prompt of your own. The useful part is 
 | 60 to 79% | into the suggestions, at most three per reviewer |
 | below 60% | nowhere, the reviewer drops it |
 
-In the second check, the same reviewer looks if the code already handles the problem. LOW findings skip it.
+In the second check, the same reviewer looks if the code already handles the problem. LOW findings skip it. A line number that turns out wrong doesn't cost a finding its score. If the reviewer can't correct it, the report says `Needs a check:` and why.
 
 The verdict counts blocking findings, the ones in lines you changed, and suggestions aren't part of that. If the only finding is a HIGH one at 80%, the verdict is `CHANGES REQUESTED`. At 79% the same finding is a suggestion, under a verdict that says `APPROVED`.
 
