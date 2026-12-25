@@ -1,0 +1,103 @@
+---
+title: "Agents write machine code now, where a machine can check the result"
+date: 2026-12-25
+written: 2026-12-25
+theme: review-and-quality
+related: [ai-kills-research-in-2027, how-to-make-a-coding-agent-check-its-own-code, claude-code-says-tests-passed]
+checkAgain: 2027-03-25
+seoTitle: "Can AI write machine code? Yes, with a check behind it"
+description: "AI agents write assembly that's faster than the compiler's, where a proof backs it up. See where that holds, and use the same trick on a function in your repo."
+kind: essay
+tags: [ai-agents, testing, assembly, formal-verification]
+draft: false
+---
+
+An agent [rewrote the checksum loop of `unzip`](https://tacitresearch.com/blog/proved-faster-machine-code/) in Arm assembly, the readable form of machine code. By its maker's own measurement, extracting an archive got 1.6 times as fast. You don't have to take the agent's word for the new loop. It came with a proof that it does the same as the old one, and a program checked that proof.
+
+So yes, AI can write machine code. For now it's useful where a machine can prove or check the result, and nearly nowhere else.
+
+That condition works for ordinary code too. Give the agent a check that a machine runs and that the agent can't change, and then give it more freedom. There's a prompt for that below, for one function in your repo.
+
+## The proof comes first
+
+The `unzip` rewrite is from Tacit Research, a startup, and it measured on one kind of server. What the agent has to prove is fixed before it starts. On any call that the old function handles, the new one must return the same results, leave the memory in the same state and make the same system calls. Inside, the agent may do what it likes.
+
+So there's no need to write down what the function should do. The old code already says it. The agent also tried to speed up ten AWS routines that were already tuned by hand. For one of them it couldn't prove that its version was the same, and the report says so.
+
+Amazon went further. It asked Claude to write ML-KEM, a cryptography standard, [directly in assembly](https://www.amazon.science/blog/trusting-the-bytes-automated-formal-verification-at-the-machine-code-level), with a proof against the standard. By Amazon's numbers, it runs 1.2 to 1.6 times as fast as the tuned library that the authors help maintain. The main gain is from hash computations that Claude grouped across functions. Another part is catching up, because the library had no version at all for one family of processor instructions.
+
+The authors don't trust the agent with the proof either. A script could be bent by "an LLM seeking the quickest route to 'proved'", they write. So they record each step and replay it in independent checkers.
+
+## Let your old function be the judge
+
+You probably can't get a proof for your TypeScript this afternoon. You can get a judge: the old function, run next to the new one on many random inputs. Random inputs can miss a difference, where a proof covers them all, but you can have this today.
+
+This works for a pure function, where the same input always gives the same output and nothing else changes. A parser, a sort, a price calculation.
+
+```markdown title="Prompt for your coding agent" wrap
+Make one pure function in this repo faster. The old version is the judge.
+Function: <name, or "suggest three and let me pick">
+
+Step 1: build the judge. Don't write a faster version yet.
+- Copy the function to judge/, with every helper from this repo that it uses. The copy must not import from the rest of the repo.
+- Write a script in judge/ that makes 100,000 random inputs from a seed and gives each one to the old and the new function, as separate copies. The new function is the one in the repo, imported from its normal place. Compare the return value, any error, and whether the input was changed.
+- Read the callers to see what real inputs look like. Mix in the odd ones: empty, one element, very long, duplicates, NaN, negative zero, emoji, Unicode spaces, broken data.
+- Without a seed as an argument, pick a new one. Always print the seed. At the first difference, print the shortest input you can find that shows it and both results, and exit with 1.
+- If all are the same, print the number of inputs, and the time of both functions on inputs like the real ones. Time each one at least 11 times, in turns, and print the middle value.
+- Use what the repo has. Install nothing. Set a time limit for each run.
+- Run it with the function unchanged. Then break the function on purpose, show me that the judge sees it, and undo that.
+Stop here. Show me the list of input kinds and the output. I'll commit judge/ myself.
+
+Step 2: after my commit, make the function faster.
+- Same name, same parameters. Inside, change what you like, but don't edit a helper that other code uses.
+- Don't touch judge/. If you think it's wrong, stop and tell me.
+- After each try, run the judge and the existing tests. Five tries at most. If none is both the same and faster, put the old function back and say so.
+- Report the last output of the judge, what you changed, and which inputs it doesn't cover.
+```
+
+After step 1, commit the folder and keep the hash. At the end, run the judge yourself:
+
+```bash title="Before step 2, and after it"
+git add judge && git commit -m "Add the judge" -- judge && git rev-parse HEAD
+# after step 2, with the hash from above and your own run command:
+git restore --source=<hash> -- judge
+git ls-files --others judge   # must print nothing
+node judge/compare.mjs
+```
+
+The agent could still edit the folder, but that wouldn't help it. `git restore` puts your files back, `git ls-files` lists any file that was added, and the new seed makes inputs that the agent hasn't seen.
+
+## A judge only knows its inputs
+
+Here's a small run of this on a function made up for this post. It counts words by splitting at white space. The rewrite is a plain loop with a typical shortcut, put in on purpose: any character code up to 32 is a space. On 200,000 random strings of letters, digits and normal white space, the judge found no difference, and the new one took about half the time. Then Unicode went into the mix:
+
+```text title="Old and new, first difference"
+DIFFERENT  seed=403472897 run=1
+input  "\u00a0"
+old    {"value":0}
+new    {"value":1}
+```
+
+That's a lone non-breaking space. The old function sees no word there, and the new one counts it as one.
+
+With the shortcut fixed, both mixes came out the same. The new function was still about twice as fast on the plain strings, but slower on text full of Unicode. So time it on what your users send.
+
+For a whole program instead of one function, [compare the old and new versions on real files](/posts/tests-passed-but-the-code-is-wrong/).
+
+## Keep the compiler
+
+The best model can also write the raw bytes. In [one recent study](https://arxiv.org/abs/2611.35246), Claude Opus 5.5 got small programs as nothing but bits, plus a sentence or two on what to change. It solved 94 of 100 tasks, and the next best model 33. The programs have about 1.5 kilobytes, and each change was one line of source. On real changes to Toybox, a set of Linux commands, it got about six in ten runs right, with tools to read the file.
+
+With the source and a compiler, all five models tested that way solved at least 95 of the 100 tasks. So if you have the source, that's still the way to go.
+
+Speed alone isn't a reason to skip the compiler either. Amund Tveit had Gemini 4 write [a small math function in raw Arm code](https://amund.blog/ai-raw-arm64-machine-code-dont-skip-compiler), and on 4,096 numbers it ran 13 times as fast as the simple Swift version. Then the same idea went into the Swift code, and the compiler's version was just as fast. That's one function on one laptop, but it shows that the gain came from the idea.
+
+## Read the judge first
+
+A proof can also be about the wrong thing. [Rattle](https://github.com/anthropics/rattle), Anthropic's new language, can prove a program down to its bytes. But the proof starts after the first translation step, and that step "[silently miscompiles some programs](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md)", as its own docs say. It's a research preview, and the team lists the holes itself.
+
+Graydon Hoare, who created Rust, is just as open about [Millipede](https://github.com/graydon/millipede), an experimental language written by models, with about 2,000 theorems. "It is truly unclear to me how to do QA on something I substantially don't understand," Hoare writes. The models tested it in several ways, and Hoare isn't telling anyone to rush out and use it.
+
+What a person can still read is the statement. When Google DeepMind's agents [proved security properties of Signal's machine code](https://arxiv.org/abs/2612.26424), the proofs came to about 4 million lines. What a person has to read and trust is about 15,000 lines on Signal, and about as many on the basics, such as how machine code behaves.
+
+For your function, that part is the `judge` folder. Read it before you commit it, and start with the list of inputs.

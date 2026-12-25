@@ -85,6 +85,10 @@
   text-indent: calc(-33px - 1ch);
 }
 
+.start {
+  white-space: pre;
+}
+
 .wrap.num .l::before {
   text-indent: 0;
 }
@@ -132,9 +136,14 @@
   color: var(--danger);
 }
 
-/* A diff has its signs in the text. */
+/* A diff has its signs in the text. An empty number column would let the line break before the sign. */
+.wrap.num [data-lang='diff'] :is(.ins, .del) {
+  counter-increment: line;
+  text-indent: -1ch;
+}
+
 .num [data-lang='diff'] :is(.ins, .del)::before {
-  content: '';
+  content: none;
 }
 
 .code .c {
