@@ -77,7 +77,7 @@ crates/mds-cli/src/build/lock.rs:1: [top] //! Read a lock manifest without follo
 crates/mds-cli/src/build/lock.rs:20: [top] #[must_use = "a locked build must stop when the manifest cannot be read"]
 ```
 
-Source files come before tests, tests before docs, and a file with one of the words in its name goes up. After that it's the number of matching lines.
+Source files come before tests, and tests before docs. Since 3.16.0, a file goes up if it defines a name with two or more of the words, and then if its own name has one of them. After that it is the number of matching lines.
 
 Pick words that are in the code, because skim compares text and not meaning. `"lock file changes"` doesn't find `lock.rs`: the file says "differ", and never "changes". Add `-w` for whole words, or "lock" also matches "clock".
 
