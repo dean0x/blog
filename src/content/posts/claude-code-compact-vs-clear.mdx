@@ -2,6 +2,7 @@
 title: "Claude Code: compact or clear? How to keep your decisions with either one"
 date: 2026-12-24
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [reduce-claude-code-token-usage, claude-code-large-codebase]
 checkAgain: 2027-03-24
@@ -24,7 +25,7 @@ In a test with two long sessions, each with more than 190,000 tokens, the summar
 
 ## What you said stays
 
-Both sessions prepare the same new feature for [mdscript](https://github.com/dean0x/markdown-script), a compiler for prompts. Claude read 16 of its source files. Between the files, the prompts gave it decisions, all invented for the test: a branch name, an error code, a code freeze. Four were changed later. Four ideas were dropped, each with a reason.
+Both sessions prepare the same new feature for [Markdown Script](https://github.com/dean0x/markdown-script), a compiler for prompts. Claude read 16 of its source files. Between the files, the prompts gave it decisions, all invented for the test: a branch name, an error code, a code freeze. Four were changed later. Four ideas were dropped, each with a reason.
 
 Then came the questions. What's the folder called now? Why isn't SQLite the store? The changed decisions were right every time, with `/compact` and with the notes. The two misses in the table are a number that was only in a file.
 
@@ -78,4 +79,4 @@ There's also a way between the two. In `/rewind`, pick a message and choose "Sum
 
 Claude Code compacts by itself. On the current models with a window of a million tokens, [the docs](https://code.claude.com/docs/en/model-config) say about 367,000. That can happen in the middle of a task, so the docs' advice is to run `/compact` yourself at a break in the work.
 
-`/context` shows how far away you are, and `/autocompact 500k` moves the limit.
+`/context` shows how far away you are, and `/autocompact 500k` moves the limit for the model you're on. When you change to a new model, set it again.

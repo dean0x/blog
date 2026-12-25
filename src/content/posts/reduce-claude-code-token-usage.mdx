@@ -2,6 +2,7 @@
 title: "How to reduce Claude Code token usage: what each change saves, from 98% to nothing"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: limits-and-cost
 related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-opus-vs-sonnet, claude-code-hooks-example]
 checkAgain: 2027-01-23
@@ -40,15 +41,15 @@ In 173 finished tasks in my repos, 95% of the tokens were old conversation, read
 
 On Opus 5.6 and Sonnet 5.6, reading a token from the cache costs [5% of the normal input price](https://platform.claude.com/docs/en/about-claude/pricing). That sounds like nothing. But with 150,000 tokens in the conversation, each request then costs as much as 7,500 new input tokens before anything new is in it. A request goes out every time Claude has used its tools, too, and not only when you type.
 
-A break is worse. The cache lasts five minutes or an hour, depending on your setup. Come back later than that, and all 150,000 tokens are written to the cache again, at 1.25 or 2 times the input price. That's as much as 25 or 40 of those requests.
+A break is worse. By default, the cache lasts an hour in your main conversation on a subscription, and five minutes for agents, on usage credits and with an API key. Come back later than that, and all 150,000 tokens are written to the cache again, at 1.25 or 2 times the input price. That's as much as 25 or 40 of those requests.
 
 So if the old conversation has nothing to do with the next task, use `/clear`, which costs nothing. `/compact` has to read the conversation before it can shorten it. That's cheap while the cache is warm and expensive after a long break.
 
 ## Effort: check whether you ever raised it
 
-Since Opus 5.5 and Sonnet 5.5, the default effort is `medium`. If you never touched it, there's nothing to take back here. There is if you once saved `xhigh`, or if one of your agent files asks for it.
+Opus 5.6 and Sonnet 5.6 start at `medium`, even if you had saved another level for 5.5. So there's something to take back if you've raised it on 5.6, or if an agent file, a project setting or `CLAUDE_CODE_EFFORT_LEVEL` asks for `xhigh`. On Opus 5.6 that buys little: in [Anthropic's launch numbers](https://www.anthropic.com/news/claude-opus-5-6), it scores 56% on the coding tasks of FrontierCode 2.0 at `medium` and 57.6% at `xhigh`, for $1.35 and $3.12 a run.
 
-How much, you can see in [a comparison by Anthropic](https://claude.dev/blog/spending-your-effort/) on hard coding tasks. Fable 5.1 used about 73,000 tokens in the median attempt at `low` and 222,000 at `max`. So the lowest level took a third of the tokens, and it passed about a third less often. Lower the effort for a job where a miss is cheap, and leave it up where it isn't.
+How far the levels can be apart in tokens, you can see in [Anthropic's comparison](https://claude.dev/blog/spending-your-effort/) with Fable 5.1 on hard coding tasks. The median attempt used about 73,000 at `low` and 222,000 at `max`. So the lowest level took a third of the tokens, and it passed about a third less often. Lower the effort for a job where a miss is cheap, and test a higher level on your own work before you keep it.
 
 `/effort medium` sets the level and saves it as your default for that model. To change only this session, open `/effort` and press `s`. For one agent, it's two lines in its Markdown file:
 
@@ -61,11 +62,11 @@ effort: high
 ---
 ```
 
-An agent on Sonnet is cheaper because its tokens are. In [our own runs](/posts/claude-code-opus-vs-sonnet/), Sonnet 5.5 used hardly fewer of them than Opus.
+An agent on Sonnet is cheaper because its tokens are. In [our own runs](/posts/claude-code-opus-vs-sonnet/), Sonnet 5.5 used hardly fewer of them than Opus, and Anthropic says that Sonnet 5.6 costs around 10% more than 5.5 in Claude Code at the default effort.
 
 ## Files: the outline before the whole thing
 
-If Claude only has to find a function, it doesn't need the bodies of all the others. `skim cache.rs --mode=signatures` prints the functions of a 1,479-line file from [mdscript](https://github.com/dean0x/markdown-script) without them, and that's the 88% in the table, by skim's own token count.
+If Claude only has to find a function, it doesn't need the bodies of all the others. `skim cache.rs --mode=signatures` prints the functions of a 1,479-line file from [Markdown Script](https://github.com/dean0x/markdown-script) without them, and that's the 88% in the table, by skim's own token count.
 
 For one language, a pattern gets you most of the way. This one is for Rust, and its list is about as short:
 
@@ -104,7 +105,7 @@ Leaving an agent out saves all of its tokens. Which ones you can leave out is [a
 /context
 ```
 
-On a paid plan, `/usage` lists what drew on your limit on this machine, and recommends a change for some habits behind at least 10% of it. Press `w` for the last seven days. That share is how much of your usage the row is about, and not what the change would save. `/context` shows what fills the conversation right now. If that's a long `CLAUDE.md` or a pile of MCP servers, shorten the one and switch off the others.
+On a paid plan, `/usage` lists what drew on your limit on this machine, and recommends a change for some habits behind at least 10% of it. That share is how much of your usage the row is about, and not what the change would save. Press `w` for the last seven days. If the footer offers `f to fix`, press `f`: Claude Code sets the effort by itself, and Claude is told to show you every other change first. `/context` shows what fills the conversation right now. If that's a long `CLAUDE.md` or a pile of MCP servers, shorten the one and switch off the others.
 
 For a single command, compare the sizes:
 

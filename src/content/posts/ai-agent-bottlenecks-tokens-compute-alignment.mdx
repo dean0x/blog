@@ -2,6 +2,7 @@
 title: "Tokens, compute, alignment: what stops you from running more agents"
 date: 2026-12-24
 written: 2026-12-24
+updated: 2026-12-25
 theme: agents-together
 related: [claude-code-agents-talk-to-each-other, claude-code-agent-teams-cost, dark-factory-ai-software-development]
 checkAgain: 2027-03-24
@@ -22,7 +23,7 @@ I think the big labs are at the third one now. They don't have the token problem
 
 If you haven't hit this one yet, it's your next one: having enough tokens to run agents 24/7, and a lot of them.
 
-The subscriptions weren't made for that. When Anthropic announced weekly limits in July 2025, it gave this as a reason: "Some of the biggest Claude Code fans are running it [continuously in the background, 24/7](https://x.com/AnthropicAI/status/1949898511287226425)."
+The subscriptions weren't made for that. When Anthropic announced weekly limits in July 2025, it gave this as a reason: "Some of the biggest Claude Code fans are running it [continuously in the background, 24/7](https://x.com/AnthropicAI/status/1949898511287226425)." Pro, Max and Ultra all have [a weekly limit](https://support.claude.com/en/articles/11145838-using-claude-code-with-your-pro-max-or-ultra-plan) today. At a company, the budget runs out instead. By April 2026, Uber had spent its whole AI coding budget for the year, and by June it had [a cap of $1,500 a month](https://simonwillison.net/2026/Jun/3/uber-caps-usage/) per employee and coding tool.
 
 Splitting the work makes the bill bigger, too, because every agent has [a conversation of its own](/posts/claude-code-agent-teams-cost/).
 
@@ -54,7 +55,7 @@ What the labs publish fits this. Anthropic's most used internal agent platform h
 
 You can hit two of them in one project, and in the other order. Scott Chacon of GitButler [ported Git to Rust with agents](https://blog.gitbutler.com/true-grit). His machines had trouble with memory and CPU, and in the last days his subscription tokens ran out too.
 
-The next bottleneck can also be a person. OpenAI writes: "The agents were fast, but we had a system bottleneck: [human attention](https://openai.com/index/open-source-codex-orchestration-symphony/)." That one isn't on my list, and it makes the next two questions harder.
+The next bottleneck can also be a person. OpenAI writes: "The agents were fast, but we had a system bottleneck: [human attention](https://openai.com/index/open-source-codex-orchestration-symphony/)." OpenAI also [quizzed its researchers](https://openai.com/index/human-oversight-of-ai-research) on what their agents had done. For the decisions they rated most important, 51% of the answers were right. Guessing gives 33%. One possible reason, OpenAI writes, is that the agent had disclosed only 60% of those decisions. This bottleneck isn't on my list, and it makes the next two questions harder.
 
 ## A protocol, or let it happen?
 
@@ -62,7 +63,7 @@ Do you create a protocol? Or do you let things happen organically?
 
 Organic can work without any messages. What one termite has built tells the next one where to go on. The biologist Pierre-Paul Grassé [named this stigmergy](https://pespmc1.vub.ac.be/Papers/Stigmergy-varieties.pdf) in 1959. Agents in one repository have something similar: the code, the open branches and the failing tests show what's left to do.
 
-Cursor [tried agents that were all equal](https://cursor.com/blog/scaling-agents). At first they coordinated through one shared file with locks, and twenty agents got as much done as two or three, because most of the time they waited. Cursor replaced the locks. The agents were still all equal, and now they "avoided difficult tasks and made small, safe changes instead." A hierarchy worked better: planners, workers and a judge.
+The team behind Grok Build (formerly Cursor) [tried agents that were all equal](https://cursor.com/blog/scaling-agents). At first they coordinated through one shared file with locks, and twenty agents got as much done as two or three, because most of the time they waited. The team replaced the locks. The agents were still all equal, and now they "avoided difficult tasks and made small, safe changes instead." A hierarchy worked better: planners, workers and a judge.
 
 So, a protocol? In [a simulated test by Anthropic](https://www.anthropic.com/research/multi-agent-governance), eight agents got requests that had to be carried out exactly once. Sonnet 5.5 managed that for 20% of them. With one added sentence in the prompt, it was 100% in the simplest version of the test. The same post warns about the other direction: "agents add rules far more readily than they retire them."
 
@@ -72,9 +73,9 @@ I don't have the answer. In these examples a little structure helps, and the wro
 
 ## How do you steer the collective?
 
-With one agent, you read what it does and correct it. With a thousand, you can't read it all.
+With one agent, you read what it does and correct it. With a thousand, you can't read it all. Anthropic calculated that in May 2026, an engineer would need [over 10 workweeks](https://www.anthropic.com/institute/scaling-agents) to read what their agents write in one.
 
-Cursor's answer is to put the effort into the start. What was scarce, they write, was "[the right description of intent](https://cursor.com/blog/agent-swarm-model-economics)." But intent can also get lost on the way. In my nine minutes, the session did what it should do when I say stop. It was wrong about who had said it.
+The Grok Build team's answer is to put the effort into the start. What was scarce, they write, was "[the right description of intent](https://cursor.com/blog/agent-swarm-model-economics)." But intent can also get lost on the way. In my nine minutes, the session did what it should do when I say stop. It was wrong about who had said it.
 
 A vote doesn't tell you that they got it right, either. In [a study from October](https://arxiv.org/abs/2610.35930), agents that debated gave more answers that were wrong and unanimous than agents that each thought again alone.
 

@@ -2,6 +2,7 @@
 title: "Before Claude Code deletes your files, make rm go to the trash"
 date: 2026-02-25
 written: 2026-12-23
+updated: 2026-12-25
 theme: safety
 related: [security-recap-nov-27-dec-11-2026, claude-code-hooks-example]
 checkAgain: 2027-03-23
@@ -19,7 +20,9 @@ import Aside from '@post/Aside.astro';
 
 If Claude Code has just deleted your files, look in Git first. What you committed is still there, unless the delete took the `.git` folder too, and `git restore <path>` brings it back. `/rewind` only helps if Claude had edited the file with its own tools earlier in that conversation: [a file that only shell commands touched isn't tracked](https://code.claude.com/docs/en/checkpointing). For the rest you need a backup, because `rm` has no undo.
 
-What you can change is the next time. You can forbid `rm`, and then the agent can't clean up its own temp files. You can approve each delete by hand, and then you're the slow part of the session. [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, has a third way: let the agent delete, and make `rm` move the files to the trash.
+What you can change is the next time. In auto mode, the built-in start mode in the terminal, a second model looks at a delete before it runs, unless one of your allow rules covers it. By default it should [stop one that destroys files from before the session](https://code.claude.com/docs/en/permission-modes#what-the-classifier-blocks-by-default). But that's a judgment call, and if it's wrong once, the files are gone.
+
+You can forbid `rm`, and then the agent can't clean up its own temp files. You can approve each delete by hand, and then you're the slow part of the session. [devflow](https://github.com/dean0x/devflow), my set of commands and agents for Claude Code, has another way: let the agent delete, and make `rm` move the files to the trash.
 
 ```console title="A Claude Code session on macOS"
 $ ls
@@ -99,7 +102,7 @@ The loop in the middle leaves out files that don't exist. `rm -f` on such a file
 
 ## The other half is a list of refusals
 
-The trash helps with files in your project. It isn't an answer to a recursive delete of your home folder. For that, devflow can add a deny list to Claude Code's settings. It has 170 entries, for example:
+The trash helps with files in your project. It isn't an answer to a recursive delete of your home folder. Claude Code has its own stop for that one, but it [can miss some commands](https://code.claude.com/docs/en/permission-modes#critical-paths). devflow can also add a deny list to Claude Code's settings. It has 170 entries, also for commands like `mkfs` and `shred`. These four are about `rm`:
 
 ```json title="devflow, managed-settings.json"
 "Bash(rm -rf /*)",

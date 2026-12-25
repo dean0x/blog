@@ -2,6 +2,7 @@
 title: "Multi-agent orchestration in Claude Code: which agents can you leave out?"
 date: 2026-10-16
 written: 2026-12-23
+updated: 2026-12-25
 theme: agents-together
 related: [claude-code-subagent-model, ai-code-review-bottleneck, claude-code-agents-talk-to-each-other]
 checkAgain: 2027-03-23
@@ -20,7 +21,9 @@ The one with zero out of 70 is called Polish. Its job is to read the code that a
 
 That chain is [devflow](https://github.com/dean0x/devflow), my commands and agents for Claude Code that take a change from a plan to a pull request, with checks in between. Agents add up in such a chain: our median full task runs 46 of them, and [each one is on the bill](/posts/claude-code-agent-teams-cost/).
 
-You pick how many checks you want with one of three levels. `full` runs every one, `standard` is the default, and `lean` runs the fewest.
+Claude Code has [five ways](https://code.claude.com/docs/en/agents) to run tasks in parallel: subagents, agent view, agent teams (off by default), projects and dynamic workflows. A workflow is a script, and you can [save it as a command](https://code.claude.com/docs/en/workflows) that runs the same steps on every branch. devflow is a chain that's already built. The question in the title fits all of them.
+
+In devflow, you pick how many checks you want with one of three levels. `full` runs every one, `standard` is the default, and `lean` runs the fewest.
 
 ## Which reviewers found the severe bugs
 
@@ -46,12 +49,12 @@ For a normal code change:
 | `/devflow:plan` | two rounds of four explorers, four agents that look for gaps, three planners | two explorers, two gap agents, one planner | same as `standard` |
 | `/devflow:code-review` | every focus | no TypeScript focus, and Dependencies only if a file like `package.json` changed | Security, Testing and Reliability |
 | `/devflow:implement`, Polish | runs | off | off |
-| `/devflow:implement`, check against the request | up to two rounds of fixes, each checked again | one check, one round of fixes | same as `standard` |
+| `/devflow:implement`, check against the request | up to two rounds of fixes, each checked again | one check, one round of fixes, a second check only for security points | same as `standard` |
 | `/devflow:implement`, self-review | runs | runs | skipped if only the README, the changelog or Markdown files in `docs/` changed |
 | `/devflow:resolve`, Polish | runs | off | off |
-| `/devflow:resolve`, fixes | everything that triage marks as "fix now" | security, critical, high and severe medium findings, and medium ones that only need a text change | same as `standard` |
+| `/devflow:resolve`, fixes | everything that triage marks as "fix now" | security, critical and high findings; from 80% confidence, medium ones that are severe or only need a text change; below 80%, medium and low ones with a real effect | same as `standard` |
 
-Two notes on `/devflow:resolve`. A fault that was there before your branch isn't fixed at `standard` or `lean`, unless it's a security finding. And the real findings that stay unfixed are listed in a summary file on your machine. With compliance on, they also go into one backlog issue.
+Two notes on `/devflow:resolve`. A fault that was there before your branch isn't fixed at `standard` or `lean`, unless it's a security finding. And the real findings that stay unfixed are listed in a summary file on your machine. With compliance on, they also go into one backlog issue, except the ones with the verdict No Effect.
 
 `lean` also adds something. If your project has a script named `lint-pack`, the validation step runs it at that level. It's your script, and devflow has a template for it that you can copy.
 
@@ -73,7 +76,7 @@ If you've turned on a compliance framework, that focus keeps its own trigger at 
 
 The three focuses for `lean` are the first group in the table above. They had 45 of the 67 severe findings, about two thirds, so in those reviews, `lean` would've missed about a third. Take it for the changes where you can live with that.
 
-Take `full` when a wrong result is expensive. It's the only level that checks the code against the request again after a fix. At the other two, a wrong fix there has to be caught by the build, the tests or the code review.
+Take `full` when a wrong result is expensive. It's the only level that checks the code against the whole request again after a fix. At the other two, only the security points get that, and any other wrong fix has to be caught by the build, the tests or the code review.
 
 This sets the default for your machine:
 

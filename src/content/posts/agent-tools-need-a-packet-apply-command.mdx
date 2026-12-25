@@ -2,6 +2,7 @@
 title: "If you build for agents, you need a packet apply command"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: prompts-as-code
 related: [agent-software-must-be-malleable, ai-code-review-bottleneck]
 description: "A user changed your prompt, and you changed it too. How to merge the two, what to do when the same line changed twice, and who gets the last word."
@@ -12,7 +13,7 @@ draft: false
 
 I ship text. A skill, a role, a rule: a Markdown file that tells an agent how to work. The user, or the user's agent, edits that file so it fits how they work. Then I release a new version of the same file. Whose text wins?
 
-Until December 22, the upgrade in one of my own tools gave the user two choices: keep your text, or take mine. Either way, one of the two changes didn't make it into the file.
+The simple upgrade gives the user two choices: keep your text, or take mine. Either way, one of the two changes doesn't make it into the file.
 
 If you build for agents, you need a packet apply command. You haven't heard of it, so here's how it works, from the easy case to the hard one.
 
@@ -87,6 +88,6 @@ An agent that's allowed to edit the live file can still skip all of this. The re
 
 ## Start with the copies
 
-I shipped this on December 22, in the tool with the two choices. The part that can't wait is the copy of each shipped text. For a file that was installed before I kept copies, there's nothing to compare with. The user keeps their text and gets a packet without the first part.
+One of my own tools upgrades the role text of its main agent this way. The part that can't wait is the copy of each shipped text. For a file without that copy, there's nothing to compare with. The user keeps their text and gets a packet without the first part.
 
 devflow doesn't have the command, so an upgrade [leaves your own copy of a skill as it is](/posts/agent-software-must-be-malleable/). But every release is a tag in its repo, and you can do the merge by hand. If you took your copy with 3.10.0, `git show v3.10.0:src/assets/skills/testing/SKILL.md` in a clone of [devflow](https://github.com/dean0x/devflow) prints the text that you started from. Run it again with the tag of the new release, and you have all three files for `git merge-file`.

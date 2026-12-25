@@ -2,6 +2,7 @@
 title: "Search your old Claude Code sessions, or let Claude do it"
 date: 2026-12-18
 written: 2026-12-24
+updated: 2026-12-25
 theme: context
 related: [claude-code-compact-vs-clear, devflow-decisions-and-pitfalls, lessons-from-past-claude-code-sessions]
 checkAgain: 2027-03-24
@@ -16,7 +17,7 @@ draft: false
 
 import Aside from '@post/Aside.astro';
 
-Claude Code [deletes old transcripts](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) after 30 days, unless you change the setting. The reason for last month's build fix goes with them, and so do the two things that didn't work.
+Claude Code [deletes old transcripts](https://code.claude.com/docs/en/claude-directory#cleaned-up-automatically) after 30 days, unless you change the setting or work in the desktop app. The reason for last month's build fix goes with them, and so do the two things that didn't work.
 
 I built [archive](https://github.com/dean0x/archive) to keep those sessions and search them. Set it up once in a project:
 
@@ -43,7 +44,9 @@ Claude has two read-only tools for that. `search` finds the place, and `show` re
 
 ## Or look yourself
 
-In a terminal, you search for the words themselves. Take two that must have been in the text:
+To reopen a session that Claude Code still has, press `/` in the `/resume` list and type a word to filter it. In the VS Code extension, the search in the session list also finds text in messages, if the setting `claudeCode.newLook` is on.
+
+For everything in the archive, there's a command. You search for the words themselves. Take two that must have been in the text:
 
 ```bash
 archive recall search integration timeout --since 2026-11-01

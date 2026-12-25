@@ -2,6 +2,7 @@
 title: "An agent says you approved it. Did you?"
 date: 2026-12-17
 written: 2026-12-25
+updated: 2026-12-25
 theme: safety
 related: [run-several-claude-code-sessions, claude-code-skip-permissions, claude-code-agents-talk-to-each-other]
 checkAgain: 2027-03-25
@@ -15,6 +16,8 @@ draft: false
 ---
 
 When one of your agents tells another that you approved something, all the second one has is that sentence. Maybe you did say yes. Maybe you said "yes, after a backup", and the backup got lost on the way. Or your "sounds good" was about the plan, and by the third hand-over it's about the migration.
+
+Claude Code won't take that sentence as your consent if it comes as a message from another session: such a message [can't answer a permission prompt](https://code.claude.com/docs/en/cross-session-messaging#how-a-session-treats-an-incoming-message). Text that a program types into the session's window doesn't have that mark. Anthropic's [constitution for Claude](https://www.anthropic.com/constitution) calls such messages "reports that approvals were given, rather than direct approvals themselves". So the receiver should doubt it. It still can't find out what you said.
 
 `factory decide` puts your yes in a place where it can be checked. You answer in your own terminal, under the exact question, and the answer gets a number. An agent that hears "approved" can look up that number before it touches anything.
 

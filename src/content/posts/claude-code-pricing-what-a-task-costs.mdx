@@ -2,9 +2,10 @@
 title: "Claude Code pricing: a small task costs about $8, a full one about $84"
 date: 2026-12-23
 written: 2026-12-23
+updated: 2026-12-25
 theme: limits-and-cost
 related: [claude-code-weekly-limit-what-will-this-task-use, reduce-claude-code-token-usage, claude-code-opus-vs-sonnet]
-checkAgain: 2027-01-23
+checkAgain: 2027-01-04
 seoTitle: "Claude Code pricing: what a finished task costs"
 description: "What a finished task costs in Claude Code at API prices, by size and by step, and how much of a subscription week it takes. From our own merged work."
 kind: guide
@@ -14,7 +15,7 @@ draft: false
 
 A small task costs us about $8 in Claude Code at API prices, from the first prompt to the merge. A full one, with a plan, a build, a review and the fixes, costs about $84. If you're on a subscription, you don't pay that bill, but the Claude part of those tokens comes out of your week.
 
-Claude Code has no price of its own. You [pay for a plan](https://claude.com/pricing), $20 a month for Pro, $100 for Max and $200 for Ultra, or you pay per token through the API. Neither tells you what one task costs. Anthropic gives an [average of around $13](https://code.claude.com/docs/en/costs) per developer and active day in companies, and says that 90% of users stay below $30 a day.
+Claude Code has no price of its own. You [pay for a plan](https://claude.com/pricing), $20 a month for Pro, $100 for Max and $200 for Ultra, or you pay per token through the API. Max and Ultra also include $100 and $200 of [API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) a month, but those don't pay for Claude Code. Neither the plan nor the API tells you what one task costs. Anthropic gives an [average of around $13](https://code.claude.com/docs/en/costs) per developer and active day in companies, and says that 90% of users stay below $30 a day.
 
 ## Two kinds of task
 
@@ -55,13 +56,15 @@ In the tasks that ran only on Claude, almost all of it goes to the conversation 
 | output | 26% |
 | new input | under 0.1% |
 
-Every request sends the whole conversation again. Most of it comes from the cache, at a small part of the input price, but it adds up over a long task. These are [the prices](https://platform.claude.com/docs/en/about-claude/pricing) of 23 December 2026, per million tokens:
+Every request sends the whole conversation again. Most of it comes from the cache, at a small part of the input price, but it adds up over a long task. These are [the prices](https://platform.claude.com/docs/en/about-claude/pricing) of 25 December 2026, per million tokens:
 
 | Model | Input | Cache write, 5 min | Cache write, 1 hour | Cache read | Output |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Opus 5.6 | $4 | $5 | $8 | $0.20 | $20 |
 | Sonnet 5.6 | $2 | $2.50 | $4 | $0.10 | $10 |
 | Haiku 5.5, prompt up to 100,000 tokens | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
+
+If the prompt is over 100,000 tokens, the whole request costs five times as much on Haiku.
 
 Take an Opus conversation that holds 100,000 tokens and runs for 50 more requests, with 1,000 tokens of output each. Writing it to the one-hour cache costs $0.80 once. Reading it 50 times costs $1.00, and the output costs $1.00. That's $2.80 before the conversation grows any further. With 300,000 tokens in it, the same 50 requests cost $6.40, for the same output.
 
@@ -73,7 +76,7 @@ A full week on my account is worth about $1,800 to $2,500 at API prices, and one
 
 Anthropic doesn't publish how many tokens a week holds, so this can change. Max has 5 times the weekly usage of Pro, and Ultra has 10 times, so on a smaller plan the same task takes a larger share.
 
-If you measure your own week now, you'll get about twice as much for one percent. Until 3 January, an [offer by Anthropic](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion) counts usage at half.
+If you measure your own week, leave out the time from 21 December 2026 to 3 January 2027, 4 pm PT. An [offer by Anthropic](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion) counts usage at half in it on most paid plans, so one percent comes out at about twice as much.
 
 ## Get the number for your own task
 
