@@ -1,0 +1,138 @@
+---
+title: "Which of your open Claude Code sessions is waiting for you? One command tells you"
+date: 2026-12-26
+written: 2026-12-26
+theme: agents-together
+related: [run-several-claude-code-sessions, claude-code-context-usage-all-sessions, claude-code-compact-vs-clear]
+checkAgain: 2027-03-26
+seoTitle: "List all running Claude Code sessions, and message one"
+description: "See the Claude Code sessions open in all your terminals, with what each one is asking and what it said last. Then send one of them its next task from where you are."
+kind: feature
+project: factory
+version: "0.8.0"
+tags: [factory, claude-code, tmux, cli]
+draft: false
+---
+
+Behind one of your other terminal tabs, a Claude Code session has asked you something, and it does nothing until you answer. `factory look` tells you which one it is and what it wants to know:
+
+```console title="factory 0.9.0, example data"
+$ factory look
+checkout-form waiting 4m 96k input needed | Keep the old address as a redirect? | Before I change them, I need one decision.
+login-bug waiting 26m 71k permission prompt | The fix needs a new migration.
+docs-search idle 3m 143k The branch is pushed.
+release-notes idle 2h 38k The draft is in notes/january.md.
+busy: image-upload 1m 212k
+```
+
+These can be sessions that you opened by hand, in any terminal and any folder. [factory](https://github.com/dean0x/factory) is my command-line tool for running a team of Claude Code sessions, but for this command you don't need a team or any setup. You install it and type `factory look`.
+
+And when `docs-search` is free, you can give it the next task without going there:
+
+```console title="Example data"
+$ factory send docs-search 'Add the new filter to the docs page.'
+SENT docs-search
+```
+
+`SENT` means that factory found your text in that session's own log. So you know it arrived.
+
+## How to read a line
+
+The sessions that wait for you are on top. After them come the idle ones, with the latest answer first. Their turn is over, and most are ready for something new. But a question that Claude wrote as normal text ends the turn too, so read the last sentence before you send a new task. The busy ones share a line at the bottom, because they don't need you.
+
+Each line has the name, the state, the age of the last answer and the size of the context in tokens. Then you get the reason for the wait and the question, if there is one, and the last sentence that Claude wrote. In the list above, `checkout-form` needs a decision, `login-bug` needs a permission, and `docs-search` is done, with 143,000 tokens in its context. For a permission, you see that the session waits for one, but not for which command.
+
+You may also see a line that starts with `background:`. Those sessions have given their answer, and something they started is still running.
+
+When one sentence isn't enough, ask for the whole last answer:
+
+```console title="factory 0.9.0, example data"
+$ factory look docs-search --full
+docs-search idle 3m 143k
+Search now ignores accents.
+All 48 tests pass. The branch is pushed.
+```
+
+`--full` shows up to 4,000 characters. `look` only reads what's already on your machine. It doesn't ask the sessions anything, so it uses no tokens and doesn't interrupt anyone.
+
+The names come from Claude Code. If yours don't tell you much, type `/rename docs-search` in a session, or start it with `claude -n docs-search`. If a name has spaces, put it in quotes in the commands here. A `-` in place of a number means that factory couldn't read it, for example because there's no answer yet.
+
+## What Claude Code shows you itself
+
+Claude Code has a screen for this too, [agent view](https://code.claude.com/docs/en/agent-view). You open it with `claude agents`, see which sessions need input, and can reply right there. If you run your sessions in the background, use that. You don't need factory for it, and `factory look` leaves those sessions out.
+
+A session that you have open in another terminal isn't in agent view until you move it to the background, with `/background` for example. Its JSON output does have the open ones. If you have `jq`, this gives you the names of those that wait:
+
+```bash
+claude agents --json |
+  jq -r '.[] | select(.status == "waiting") | "\(.name)  \(.waitingFor)"'
+```
+
+`factory look` starts from the same list. It adds what you'd otherwise go to the window for: the question itself, the last answer and how old it is, and how many tokens are in the context.
+
+Both have one gap: a session that you've just opened by hand isn't on the list while it still asks if you trust the folder.
+
+If you only want the token counts, or you also use Codex or Kimi, [`tokenmeter sessions`](/posts/claude-code-context-usage-all-sessions/) is the better table. It goes by which logs changed in the last half hour. `look` goes by what's open, so a session that has waited for you since yesterday is still on it.
+
+## Give one of them the next task
+
+For `send`, the session has to run in tmux, because factory types the text into its pane. `look` doesn't need that. So start the sessions that you want to reach like this:
+
+```bash
+tmux new -s docs
+claude -n docs-search
+```
+
+`Ctrl-b`, then `d`, leaves tmux, and the session goes on. If you use more than one tmux server, `send` only reaches the panes of the one you're in.
+
+What you send counts as typed by you. Claude Code can also [pass messages between sessions](https://code.claude.com/docs/en/cross-session-messaging): you ask Claude in one window to tell the other one something. That works without tmux, and it's the better way to hand over a finding. But the other Claude is told that the message comes from a session and not from you, and a command like `/compact` in it doesn't run. With `factory send`, the session gets your own words, as if you were sitting there. A command such as `/compact` can run too, but then the answer can be `UNCONFIRMED`. So only send what you'd type there yourself, and be careful with text that you copied from somewhere else.
+
+Look at the input box first if you left something half-written in it. `send` clears that line before it types, and your draft can be gone.
+
+If a question or a permission prompt is open, `send` types nothing and says so. That way, your next task doesn't end up as the answer to "Delete these files?". Go to that window and answer it there.
+
+## Did it arrive?
+
+A `send` ends with one of these:
+
+| Answer | What happened | What you do |
+| --- | --- | --- |
+| `SENT` | The text is in the session's log | Nothing |
+| `QUEUED` | The text is in the session's queue, and its turn comes later | Nothing |
+| `NOT SENT` | Nothing was typed, and the reason is in the line | Fix that, then send again |
+| `UNCONFIRMED` | It may have arrived, but there's no proof | Don't send it again. Run `factory look docs-search` |
+
+The last one is the reason to read the answer. If you send the same task twice, the session may do it twice.
+
+## A long task, or a fresh start
+
+The text is one line of up to 4,000 characters. Put it in single quotes, or your shell runs what's inside `$()` and backticks before factory sees it. For anything longer, or a text with an apostrophe in it, write a file:
+
+```bash
+factory send docs-search --file next.md
+```
+
+The session then gets one line that tells it to read that file, with the full path, and to do what it says.
+
+If the next task has nothing to do with the last one, [start it with an empty context](/posts/claude-code-compact-vs-clear/):
+
+```bash
+factory send docs-search --clear --file next.md
+```
+
+It waits up to 30 seconds for the session to be idle, types `/clear`, checks that a new session has started, and then sends the task. If the session is still busy after that, nothing is cleared. If only the first half worked, you get `CLEARED docs-search, text NOT SENT`, and you send the task again without `--clear`. For `CLEAR UNCONFIRMED`, run `factory look docs-search` first.
+
+`/clear` doesn't touch your files, and `/resume` gets the old conversation back. But the new one doesn't know what was left open, and `--clear` doesn't check for work that isn't pushed. So look at that first.
+
+If you'd like one session to hand out the work and keep an eye on the others, that's [the rest of factory](/posts/run-several-claude-code-sessions/).
+
+## See your own list
+
+You need macOS or Linux (on Windows, WSL), Node 22 and Claude Code 2.1.224 or later. For `send`, you also need tmux 3.0:
+
+```bash
+npm install --global @dean0x/factory
+factory look
+```
+
+Start with the first line that says `waiting`, and answer that session. Then look for a question mark in the idle ones.
