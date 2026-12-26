@@ -7,7 +7,7 @@ theme: agents-together
 related: [multi-agent-orchestration-claude-code, claude-code-agents-talk-to-each-other, ai-code-review-bottleneck]
 checkAgain: 2027-02-16
 seoTitle: "Run multiple Claude Code sessions from one place"
-description: "Tell one Claude Code session what you want, and it hands out the work and watches the others. Each worker gets its own branch, and the questions for you wait in one list."
+description: "Tell one Claude Code session what you want, and it hands out the work and watches the others. Each worker gets its own branch or a folder that you pick, and the questions for you wait in one list."
 kind: guide
 project: factory
 version: "0.2.0"
@@ -19,7 +19,7 @@ With four Claude Code sessions open, you're the one who decides what each of the
 
 With [factory](https://github.com/dean0x/factory), my command-line tool, you run the whole team from one conversation. One session is the coordinator, and you tell it what you want. It starts the workers with their tasks and keeps an eye on who's stuck. If a question is yours to answer, it goes on a list, where you'll find it when you have a minute.
 
-Each worker is a normal Claude Code session on your machine that you can open and type in. It has its own copy of the project and its own branch, so two of them never write to the same files.
+Each worker is a normal Claude Code session on your machine that you can open and type in. In a project, it has its own copy and its own branch, so two of them never write to the same files. You can also give a worker [a folder that you already have](#a-worker-in-your-own-folder).
 
 ## Try Claude Code's own ways first
 
@@ -29,7 +29,7 @@ One of these may be all you need:
 - **[Projects](https://code.claude.com/docs/en/claude-projects)**, in public beta and not on every account yet, have a coordinator. You write in one conversation, and Claude starts the threads and keeps track of them. They run in the cloud, unless you let Claude run one on your computer.
 - **[Agent teams](https://code.claude.com/docs/en/agent-teams)** have a lead on your own machine. One session starts teammates for a task and hands out the work, and they message each other. They're experimental and off by default.
 
-factory fits when the work needs your own machine and goes on for longer than one task. Each worker keeps its own branch, the open questions are in one list, and one command brings the team back after a restart.
+factory fits when the work needs your own machine and goes on for longer than one task. Each worker in a project keeps its own branch, the open questions are in one list, and one command brings the team back after a restart.
 
 ## From one repo to the first worker
 
@@ -78,6 +78,18 @@ It runs in the pane %3 of the window workers.
 
 `Ctrl-b`, then `n`, takes you to the window with all the workers. `Ctrl-b`, then `d`, leaves tmux. The workers keep going.
 
+## A worker in your own folder
+
+Some work isn't in a repo that factory can clone, like a folder of notes. From version 0.9.0 on, you can start a worker right there. The factory has to be running, and you type this in the factory folder:
+
+```bash
+factory worker new notes --in ~/work/notes
+```
+
+There's no copy and no branch here, so the worker changes your real files. The folder doesn't have to be a Git repo, but if it isn't one, make a backup first. factory itself writes only `.claude/settings.local.json` there, with its hooks and its status line, and it saves your old file before that. Your home folder is refused.
+
+If Claude Code asks about the folder, answer it in the worker's pane. Then tell the coordinator what the worker `notes` should do. If two workers share a folder, they can get in each other's way. And if a worker opens a pull request from such a folder, merge it on GitHub, because `factory pr merge` doesn't find its item by the branch. Then record the merge with `factory item record ID --ref PR --project PROJECT`.
+
 ## Questions wait for you in a list
 
 The coordinator can file a question with its options. You see it in `factory board` as `D-3`. Read it and answer it in the factory folder:
@@ -109,7 +121,11 @@ If you also use [tokenmeter](/posts/claude-code-weekly-limit-what-will-this-task
 
 Run `factory start` again in the factory folder. It brings back tmux, the coordinator and the workers, and their old conversations continue. Claude Code may ask the coordinator or a worker again whether it can use a folder. That session waits for your answer in its pane, and from version 0.8.1 on, `factory look` shows you which one it is. In an older version, look at each pane once. For the end of the day there's `factory shutdown`.
 
-When a worker is done, `factory dismiss alpha` shows what it would remove, and `factory dismiss alpha --yes` does it. If the work isn't pushed yet, or its item on the list is still open, it asks you first, and files with changes that aren't committed stop it. The branch stays in the clone. The worker's folder goes, and with it the files that Git ignores, such as a local `.env`.
+A clear or a compact is a smaller loss. From version 0.9.0 on, a session can save short notes with `factory note "..."`, and factory's instructions tell it to read the last ones afterwards. The notes of a worker last until you dismiss it.
+
+When a worker is done, `factory dismiss alpha` shows what it would remove, and `factory dismiss alpha --yes` does it. If the work isn't pushed yet, or its item on the list is still open, it asks you first, and files with changes that aren't committed stop it. The branch stays in the clone. The worker's copy goes, and with it the files that Git ignores, such as a local `.env`.
+
+A folder of your own stays, with everything in it. The last `dismiss` there puts your old settings file back, and if you've changed that file in the meantime, only factory's entries go. It doesn't check for work that isn't committed or pushed, because all of that stays where it is.
 
 If the coordinator does something in a way you don't like, [change its instructions](/posts/edit-agent-instructions-keep-updates/). An update of factory keeps your text.
 

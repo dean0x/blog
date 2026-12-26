@@ -2,7 +2,7 @@
 title: "Correct Claude Code twice, and have it remember the third time"
 date: 2026-12-18
 written: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 theme: context
 related: [search-claude-code-session-history, devflow-decisions-and-pitfalls, devflow-rules-in-every-prompt]
 checkAgain: 2027-03-24
@@ -70,6 +70,7 @@ After a few days of work, see what it found, and correct it where it's wrong:
 | `archive notes` | lists the active notes, with their IDs |
 | `archive notes mock` | lists only those with this word |
 | `archive notes --full <id>` | shows one note with its reason |
+| `archive curation status` | says why the last answer of the model, or a note in it, was refused |
 | `archive curation retire <id>` | takes it out |
 | `archive curation pin <id>` | keeps the background job from changing it |
 | `archive curation promote <id>` | makes it a skill for the project |
@@ -84,7 +85,7 @@ devflow also has [a curation of its own](/posts/devflow-decisions-and-pitfalls/)
 curation asks a model what's worth keeping. It sends selected parts of your sessions, earlier ones too, through your own Claude Code, after the secrets that archive recognizes are removed. That counts toward your usage. You can't turn it off on its own: only `archive uninstall` stops it, together with the archive.
 </Aside>
 
-It normally waits until you've written at least five new messages. Then it runs at most once in 30 minutes, and 10 times a day for each project. `archive doctor` shows the calls and the tokens of each day. You choose the model by its ID, for example:
+It normally waits until you've written at least five new messages. Then it runs at most once in 30 minutes, and 10 times a day for each project. `archive doctor` shows the calls and the tokens of each day. From Claude Code 2.1.354 on, most calls take two turns and use about 2,000 more input tokens. A call with a correction uses about twice the input. You choose the model by its ID, for example:
 
 ```bash
 archive init --curator-model claude-haiku-5-5
