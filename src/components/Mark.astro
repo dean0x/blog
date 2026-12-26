@@ -14,7 +14,7 @@ const { size, draw = false, reveal = false } = Astro.props;
 
 <svg width={size} height={size} viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
   {markPaths.map((d) => <path d={d} />)}
-  {(draw || reveal) && <path class:list={['slot', { reveal }]} d={slotLine} pathLength="1" fill="none" stroke="currentColor" stroke-width="5.4" />}
+  {(draw || reveal) && <path class:list={['slot', { reveal }]} d={slotLine} pathLength="1" fill="none" stroke="currentColor" stroke-width="6.4" />}
 </svg>
 
 <style>

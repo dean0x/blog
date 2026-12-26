@@ -22,7 +22,7 @@ const bold = readFile(resolve('src/assets/og/InterDisplay-Bold.ttf'));
 
 /** The mark without the empty edge of its grid, so that it stands on the same left line as the title. */
 const logo = `data:image/svg+xml;base64,${Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="400" viewBox="6 4 36 40" fill="#e7eefb">${markPaths.map((d) => `<path d="${d}"/>`).join('')}</svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="3 3 42 42" fill="#e7eefb">${markPaths.map((d) => `<path d="${d}"/>`).join('')}</svg>`,
 ).toString('base64')}`;
 
 type Style = Record<string, string | number>;
@@ -51,7 +51,7 @@ const grid = box({
   maskImage: 'radial-gradient(ellipse 550px 208px at 87% 0%, #000 0%, rgba(0,0,0,0.60) 50%, transparent 100%)',
 });
 
-const masthead: Box = { type: 'img', props: { src: logo, style: { width: 58, height: MARK, marginLeft: 4, marginBottom: GAP } } };
+const masthead: Box = { type: 'img', props: { src: logo, style: { width: MARK, height: MARK, marginLeft: 4, marginBottom: GAP } } };
 
 const draw = async (tree: Box, size: { width: number; height?: number } | { height: number }): Promise<string> =>
   satori(tree as Parameters<typeof satori>[0], { ...size, fonts: [{ name: 'Inter Display', data: await bold, weight: 700 }] });
