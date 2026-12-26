@@ -1,0 +1,121 @@
+---
+title: "How many rounds of AI code review are enough? What 309 of ours show"
+date: 2026-12-25
+written: 2026-12-26
+theme: review-and-quality
+related: [devflow-code-review-many-angles, ai-code-review-false-positives, how-to-fix-code-review-findings-with-a-coding-agent]
+checkAgain: 2027-03-26
+seoTitle: "How many rounds of AI code review are enough?"
+description: "If your AI code review finds something new every time, don't wait for a clean round. A stop rule to paste, the numbers behind it, and a command that counts for you."
+kind: feature
+project: devflow
+version: "3.34.0"
+tags: [devflow, claude-code, code-review]
+draft: false
+---
+
+The review finds seven problems. You get them fixed and run it again, and now there are four new ones. If you plan to go on until it finds nothing, you could be at it for days: in our saved reviews, all 27 rounds after the second one had a blocking finding, and 25 of them a HIGH or CRITICAL one.
+
+So decide where it ends before you start:
+
+- **Go on** only if the last round found something that breaks the change.
+- **Stop after three rounds**, even if it isn't clean. Three is our choice, not a number from the data.
+- **Then a person** looks at what's still open.
+
+[devflow](https://github.com/dean0x/devflow), my harness for Claude Code, does the counting for you. After three finished rounds, `/devflow:code-review` starts no reviewer. It lists what's still open and leaves the next step to you. If you use another reviewer, there's a version to paste further down.
+
+## The clean round that doesn't come
+
+devflow saves a summary of every review. These are the ones from six of our public repos where a script could read the counts. They're from March to December 2026, and all the second and later rounds are from before September:
+
+| Round | Reviews | Blocking findings, middle case | Reviews with a HIGH or CRITICAL one |
+| --- | ---: | ---: | ---: |
+| 1 | 214 | 7 | 169 |
+| 2 | 68 | 4 | 52 |
+| 3 | 21 | 5 | 19 |
+| 4 | 5 | 8 | 5 |
+
+One branch had a fifth round, with six blocking findings. "Blocking" means in lines that the branch changed, a HIGH one is enough for `CHANGES REQUESTED`, and a CRITICAL one for `BLOCK MERGE`.
+
+The rows aren't the same branches. A branch that gets a third round is one that gave trouble in the first two, so the lower rows are the hard cases. In the 21 branches where we can compare all three, the middle case went from 8 to 6 to 5.
+
+And the 4 in round two aren't what's left of the 7. From the second round on, the review normally reads only the commits since the last one, and those are mostly repairs. It's a smaller diff, and there's still something in it.
+
+## Why stop at three, then?
+
+Our numbers don't pick three. Of 233 branches, only five went further, and in all five the fourth round had a HIGH or CRITICAL finding again. Some of the late ones deserve a fix, too: from round three on, about three out of four findings got one (all findings here, not only the blocking ones). If you stop there, you leave some real problems open, so somebody has to read the list.
+
+What does change is how many get turned down. In the reports that we can compare, it was 9% of the findings in the first round, 12% in the second and 16% in the third. ([Turned down often means true, but not worth a change](/posts/ai-code-review-false-positives/).)
+
+Three is the point where devflow says "rethink the approach, or ask a person to look", because a fourth list of findings doesn't tell you if the approach is wrong.
+
+## When the review reads its own repairs
+
+[Pull request 151](https://github.com/dean0x/skim/pull/151) in skim, my tool that shortens what coding agents read, is the branch with five rounds. The blocking findings went 7, 5, 7, 5, 6.
+
+After round three, a commit moved [some repeated code into a shared function](https://github.com/dean0x/skim/commit/fd8a288f). Round four then had a HIGH finding about a line break in that function, and it was turned down: the old line break had been the bug. In round five, a HIGH finding said that the Go tests didn't use the new function yet. That one got fixed.
+
+Another HIGH finding was about the wording of a hint. It came up in round three and was turned down, and [an eight-line comment in the code](https://github.com/dean0x/skim/commit/1a16d44c) said why. In round five it was back, still HIGH, and was turned down again.
+
+It can go much further without a limit. David Vornholt told his loop to stop after two rounds without a finding, and [ended it by hand in round 39](https://david.vornholt.online/posts/review-loop-ran-for-46-hours), after about 46 hours. By his count, about 260 of the 289 findings were in code that the loop itself had written.
+
+## What you see at the stop
+
+The fourth time, the command looks at the saved rounds before it starts any agent, so nothing gets committed, pushed or reviewed. You get this:
+
+```text title="Example data: the first and last line are from the command, the list is made up" nonum wrap
+REVIEW STOPPED: 3 finished rounds (limit 3).
+
+Still open:
+- Deferred: src/refunds/queue.ts:88, the function is 140 lines long
+- Escalated: src/refunds/api.ts:41, the new field changes the public response
+False positives in the last round: 17%
+
+Rethink the approach, or ask a person to look. --another-round starts one more.
+```
+
+It names up to ten findings with file and line, and counts the rest. If you've already run `/devflow:resolve` on the last round, the list has what that run put off, couldn't fix or sent to a person, and you see the share of false positives. If you haven't, it has the findings of the review itself.
+
+A few things to know about the count:
+
+- It goes by the name of the branch. One that you keep for many pull requests gets there too.
+- `--full` reviews the whole branch again, but it doesn't lift the limit.
+- `--another-round` gives you one round. For the next one, you type it again.
+- A round is finished when its summary is saved. If a report can't be saved, the command says so and prints the line to run again.
+
+The reports of all rounds stay in `.devflow/docs/reviews/`, one folder per round. A colleague can start from there, and so can a new session.
+
+## Read where the open findings are
+
+- **In code that an earlier fix wrote:** look at that fix. Taking it back can be shorter than repairing it again.
+- **The same finding for the second time:** it needs a decision. Fix it, or write the reason next to the code and close it.
+- **A new, real bug in another place each time:** the change is probably too big for one review. Split it, and review the parts.
+- **Only small things:** merge.
+
+If you know what the fourth round should check, `--another-round` is fine. After a large rework, add `--full`, because the short form doesn't read the older part of the branch.
+
+## Without devflow
+
+Put this in `CLAUDE.md`, `AGENTS.md` or the prompt that starts your review loop:
+
+```text title="Stop rule for a review loop" nonum wrap
+Review rounds
+- A blocker is a wrong result in normal use, lost data, a security hole or a broken interface. Nothing else starts another round.
+- Save each round as docs/reviews/<branch>/round-<n>.md: the findings, and what happened to each one. Count these files before you start a round.
+- From round 2 on, review only the commits since the last round. Give the reviewer the findings that were turned down, with the reason.
+- Start another round only if the last one found a blocker and its fix changed what the code does.
+- After round 3, stop, even if blockers are open. Fix nothing more. List what is open with file and line, and say which findings are in code that an earlier fix wrote. Propose one: take a fix back, change the approach, split the change, or accept it.
+- Only a person can allow round 4.
+```
+
+The files matter, because a new session doesn't remember how many rounds the last one did.
+
+## Let it count for you
+
+Install devflow, and open a new Claude Code session on your branch. The limit is there from version 3.34.0:
+
+```console
+$ npx devflow-kit init
+```
+
+Type `/devflow:code-review`, then `/devflow:resolve`, which [gives every finding a verdict before it fixes anything](/posts/how-to-fix-code-review-findings-with-a-coding-agent/). Then look at the verdict of the review. If it says `APPROVED`, with or without comments, one round was enough. If it says `CHANGES REQUESTED` or `BLOCK MERGE`, run it again after the fixes, and it reads only the new commits. [What happens inside one round](/posts/devflow-code-review-many-angles/) has its own post.

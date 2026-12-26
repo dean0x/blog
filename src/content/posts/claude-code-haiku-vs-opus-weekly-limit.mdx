@@ -1,0 +1,129 @@
+---
+title: "Does Haiku use less of your Claude Code weekly limit than Opus?"
+date: 2026-12-26
+written: 2026-12-26
+theme: limits-and-cost
+related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-pricing-what-a-task-costs, claude-code-subagent-model]
+checkAgain: 2027-01-04
+seoTitle: "Claude Code weekly limit: Haiku vs Opus"
+description: "The same tokens cost 6 to 30 times less on Haiku than on Opus. What that probably means for your Claude week, and how to look at your own tasks."
+kind: feature
+project: tokenmeter
+version: "0.16.0"
+tags: [tokenmeter, claude-code, limits, models]
+draft: false
+---
+
+Probably, and by a lot. At Anthropic's prices, the tokens of a typical task of ours cost about 30 times less on Haiku 5.5 than on Opus 5.6. If the prompts are over 100,000 tokens, it's still about 6 times less.
+
+Haiku does count toward your weekly limit, like every other model. How much it counts is the part that Anthropic doesn't publish. Its help page for Claude Code only says that "[Opus costs several times more per turn than Sonnet, and Sonnet more than Haiku](https://support.claude.com/en/articles/14552983-models-usage-and-limits-in-claude-code)". So the price list is the best public guide I know of, and your own usage can tell you if it fits. [tokenmeter](https://github.com/dean0x/tokenmeter), my command-line tool for the limits of coding agents, counts your tokens at those prices and shows you the part of each model.
+
+## The same tokens on three models
+
+Here are two piles of real tokens from our work, as if all of them had run on one model:
+
+| Everything on | One finished task | A month of our Haiku use |
+| --- | ---: | ---: |
+| Opus 5.6 | $11.45 | $1,132 |
+| Sonnet 5.6 | $5.73 | $566 |
+| Haiku 5.5, prompts over 100,000 tokens | $1.97 | $155 |
+| Haiku 5.5, prompts up to 100,000 tokens | $0.39 | $31 |
+
+The task is the middle one of 303 that ran only on Claude and would cost at least $1 on Opus. The month is 1 to 26 December, with every token that went to Haiku in it. Our agents on Haiku run the tests, handle Git and write summaries.
+
+The table assumes that the number of tokens stays the same, and it won't. A weaker model can need more turns, or hand you something that Opus has to repair. There's room for that, though. Even at the higher price, Haiku could use about six times the tokens of that task before it costs as much as Opus.
+
+## Why the gap is 6 for one job and 30 for another
+
+Haiku has two prices, and the length of the prompt decides which one you get. Per million tokens, from [the price list](https://platform.claude.com/docs/en/about-claude/pricing) of 26 December 2026:
+
+| Model | Input | Cache read | Output |
+| --- | ---: | ---: | ---: |
+| Opus 5.6 | $4 | $0.20 | $20 |
+| Haiku 5.5, prompt over 100,000 tokens | $0.50 | $0.05 | $2.50 |
+| Haiku 5.5, prompt up to 100,000 tokens | $0.10 | $0.01 | $0.50 |
+
+Tokens that come from the cache count toward those 100,000. In Claude Code, the prompt is the whole conversation, so once a Haiku session is over the line, every request pays the higher price, even a one-line question. And a long session is mostly cache reads, where Haiku is then only 4 times cheaper than Opus.
+
+By default, a Haiku session [compacts only near 400,000 tokens](https://code.claude.com/docs/en/model-config). So Haiku is at its cheapest in a small conversation of its own, and that's what a subagent normally starts with.
+
+## What that probably means for your week
+
+On my account, [one percent of a normal week](/posts/claude-code-pricing-what-a-task-costs/) is worth about $23 at API prices. If the week follows the price list, the task from the table takes about half a percent on Opus, and less than a tenth of a percent on Haiku. Both are estimates, and on a smaller plan the shares are larger.
+
+One public test used the real meter. In October, AIDive ran [140 small tasks on Haiku 5.5](https://aidive.dev/videos/haiku-5-5-claude-code-routing/), and the five-hour limit stayed at 21%. 21 runs on Opus 5.5 moved it by one point. The weekly number didn't move for either, because the tasks were so small. That fits the prices, but a meter that only shows whole percents can't give you a factor.
+
+If you've already hit the weekly limit, Haiku won't help: it's [shared across all models](https://code.claude.com/docs/en/errors#youve-hit-your-session-limit). Only if the message names the Opus or the Sonnet limit does a switch to Haiku keep you working. On some plans, Fable has a weekly limit of its own as well. Haiku has none that Anthropic names.
+
+## Check it with `/usage`
+
+You don't need a tool for this one, only work that you have to do anyway. It does use up some of your week:
+
+1. Pick a kind of job that Haiku can do too, such as going through logs. Close your other sessions, and leave the Claude apps alone, because they count toward the same limit.
+2. Start with `claude --model opus`, and write down the weekly percent for all models from `/usage`.
+3. Do these jobs until the number has gone up by at least six points, and count them.
+4. Do the same number of similar jobs in a new session with `claude --model haiku`. Before Claude Code 2.1.293, `haiku` means the older and more expensive Haiku 4.5. Stay out of plan mode, because there [`haiku` uses Sonnet](https://code.claude.com/docs/en/model-config).
+
+If Haiku moves the number by one point or not at all, the same work costs less than half as much of your week. Read the bars and not the breakdown below them, which Claude Code [computes on your machine](https://code.claude.com/docs/en/costs) and calls approximate.
+
+Do both halves on the same side of 3 January 2027, 4 pm PT. Until then, an [offer](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion) counts usage at half on most paid plans.
+
+## See which model your tokens go to
+
+`tokenmeter usage` has the tokens of each model, and a weighted count that follows the prices. This is our December:
+
+```console title="tokenmeter 0.16.0, our Claude tokens from 1 to 26 December 2026, shares in percent"
+$ tokenmeter usage | jq -r -f models.jq | column -t
+model              tokens  output  by-price
+claude-opus-5-6    37.2    33.3    46.7
+claude-opus-5-5    48      34.2    43.4
+claude-sonnet-5-5  6.8     8.2     4.4
+claude-sonnet-5-6  4.9     7.6     4
+claude-fable-5-2   0.6     0.7     1.3
+claude-haiku-5-5   2.5     16.1    0.2
+```
+
+Haiku wrote 16% of our output, for 0.2% of the total by price. tokenmeter counts every Haiku prompt at the lower price, so for long ones that's too low. Even if all of ours had been over 100,000 tokens, it would be about 1%. That's our mix, and Opus takes 90% of it. If yours looks like this, another job moved off Opus helps more than anything you change about Haiku.
+
+`models.jq` turns the JSON into this table. You need `jq` for it:
+
+```text title="models.jq"
+def raw: .input + .cache_write + .cache_write_1h + .cache_read + .output;
+def share($all): . / $all * 1000 | round / 10;
+[.data.models[] | select(.subscription == "claude")
+  | {name, raw: (.month | raw), out: .month.output, price: .month.weighted}]
+| (map(.raw) | add) as $raw | (map(.out) | add) as $out | (map(.price) | add) as $price
+| ["model", "tokens", "output", "by-price"],
+  (sort_by(-.price)[] | select(.raw / $raw >= 0.001) | [.name, (.raw | share($raw)), (.out | share($out)), (.price | share($price))])
+| @tsv
+```
+
+## Which jobs to give to Haiku
+
+Give it clear jobs with a short answer: run the tests and report what failed, find files, open a pull request, sum up a log. Planning, review and the code itself stay on the bigger models, and [the choice for 21 agents](/posts/claude-code-subagent-model/) has a full list. Two lines in the agent's file are enough:
+
+```yaml title="The top of an agent file, example"
+---
+name: test-runner
+description: Runs the test suite and reports what failed.
+model: haiku
+autoCompactWindow: 100000
+---
+```
+
+The last line makes the agent compact earlier, so its prompts mostly stay at the lower price. It needs Claude Code 2.1.296 or newer. Don't switch a long Opus conversation to Haiku halfway, because each model has its own cache, and Haiku then has to read everything again as new.
+
+## Try it on your own tasks
+
+```console
+$ npm install --global @dean0x/tokenmeter@0.16.0
+$ tokenmeter collect
+$ tokenmeter usage | jq -r -f models.jq | column -t
+$ echo '{"items":[{"key":"next","tags":{"repo":"my-repo"}}]}' | tokenmeter estimate
+```
+
+`collect` reads the logs that Claude Code leaves on your disk, and with a long history it takes several runs. Versions before 0.16.0 gave the same token the same price on every Claude model, so update first if you have one, and run `collect` once.
+
+The last command gives you a range for the next task, in percent of your week. It learns from your finished tasks, and it needs three that took at least 0.1% of a week each. It also needs [the status line that hands it Claude's percentage](/posts/claude-code-weekly-limit-what-will-this-task-use/). A small Haiku job is under that 0.1%, so look for those in the table by model.
+
+Then set `model: haiku` in one agent file, and look at the table again in a week.
