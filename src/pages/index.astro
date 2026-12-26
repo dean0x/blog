@@ -1,8 +1,7 @@
 ---
-import wide from '@/assets/hero/prompt.webp?url&no-inline';
-import small from '@/assets/hero/prompt-small.webp?url&no-inline';
 import PostList from '@/components/PostList.astro';
 import ProjectNames from '@/components/ProjectNames.astro';
+import Star from '@/components/Star.astro';
 import Themes from '@/components/Themes.astro';
 import Base from '@/layouts/Base.astro';
 import { lastChange, listPosts } from '@/lib/posts';
@@ -16,8 +15,9 @@ const updated = posts.map(lastChange).toSorted((a, b) => b.getTime() - a.getTime
 ---
 
 <Base title={`${site.title}: building software with coding agents`} description={site.description} to="/" schema={indexSchema()} updated={updated}>
-  <div class="hero" aria-hidden="true" style={`--wide:url(${wide});--small:url(${small})`}><div class="shape"></div></div>
+  <div class="hero" aria-hidden="true"><Star /></div>
   <div class="grid page">
+    <button type="button" class="motion needs-js" data-toggle-motion>Pause motion</button>
     <section class="intro">
       <div>
         <h1 class="headline">Building software<br /> with coding agents.</h1>
@@ -46,11 +46,16 @@ const updated = posts.map(lastChange).toSorted((a, b) => b.getTime() - a.getTime
     --intro: clamp(440px, 67dvh, 620px);
   }
 
-  /* Blue light that falls to black at the right, a line grid, and the particle mark. */
+  /* Blue light that falls to black at the right, and the star. */
   .hero {
     --light: light-dark(#2b80ff, #0070ff);
     --night: light-dark(var(--page), #000);
-    --grid: light-dark(rgb(255 255 255 / 40%), rgb(153 204 255 / 17%));
+    /* The marks of the star: the main ones, the brightest, the faint ones, and the marks and the words that the light does not reach. */
+    --glyph: #fff;
+    --glyph-high: #fff;
+    --glyph-low: light-dark(#d5e6ff, #a9cdff);
+    --glyph-off: light-dark(#0b4fc4, #d3daea);
+    --glyph-word: light-dark(#083a96, #d3daea);
     position: absolute;
     inset: 0 0 auto;
     height: min(900px, 100dvh + 60px);
@@ -68,31 +73,14 @@ const updated = posts.map(lastChange).toSorted((a, b) => b.getTime() - a.getTime
       var(--night);
   }
 
-  .hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 30px 30px,
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 30px 30px;
-    mask: linear-gradient(#000 35%, transparent 78%);
-  }
-
-  .shape {
-    position: absolute;
-    --height: min(520px, var(--intro) - 30px);
-    top: calc(var(--intro) - var(--height) - 14px);
-    left: 50%;
-    height: var(--height);
-    aspect-ratio: 960 / 520;
-    translate: -50%;
-    /* White dust, and another color for the box at the lower right that holds the underscore. */
-    background: linear-gradient(light-dark(#0b4fc4, #d3daea) 0 0) 100% 100% / 52% 38% no-repeat, #fff;
-    mask: var(--wide) 0 0 / 100% 100%;
-  }
-
   .page {
     position: relative;
+  }
+
+  .motion {
+    position: absolute;
+    top: calc(var(--intro) - 48px);
+    right: 16px;
   }
 
   .intro {
@@ -135,13 +123,6 @@ const updated = posts.map(lastChange).toSorted((a, b) => b.getTime() - a.getTime
     .page,
     .hero {
       --intro: 590px;
-    }
-
-    .shape {
-      top: 128px;
-      height: 400px;
-      aspect-ratio: 420 / 400;
-      mask-image: var(--small);
     }
 
     .hero {
