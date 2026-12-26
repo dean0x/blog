@@ -52,8 +52,9 @@ const hasReleases = (await listReleases()).length > 0;
         <li><a href={path('/about/')}>About</a></li>
       </ul>
       <ul>
-        <li><a href={site.github}>GitHub</a></li>
-        <li><a href={site.x.url}>{site.x.handle}<span class="sr"> on X</span></a></li>
+        <li><a rel="me" href={site.x.url}>{site.x.handle}<span class="sr"> on X</span></a></li>
+        <li><a rel="me" href={site.github}>GitHub</a></li>
+        <li><a rel="me" href={site.linkedin}>LinkedIn</a></li>
         <li><a href={path('/rss.xml')}>RSS</a></li>
         <li><a href={path('/llms.txt')}>llms.txt</a></li>
       </ul>

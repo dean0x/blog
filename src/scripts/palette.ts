@@ -1,7 +1,7 @@
 import { isThemeSlug } from '@/lib/theme-slugs';
 import { path } from '@/lib/urls';
 import type { Article } from '@/pages/search.json';
-import { site } from '@/site.config';
+import { profiles, site } from '@/site.config';
 import css from '@/styles/palette.css?inline';
 
 export interface PaletteActions {
@@ -157,8 +157,9 @@ const control = (item: Item) => {
   }
   const link = node('a');
   const url = new URL(item.href, location.origin);
-  if (url.origin === location.origin || url.href === site.github || url.href === site.x.url) link.href = url.href;
-  link.rel = 'noopener';
+  const isProfile = profiles.includes(url.href);
+  if (url.origin === location.origin || isProfile) link.href = url.href;
+  link.rel = isProfile ? 'me noopener' : 'noopener';
   link.onclick = () => dialog.close();
   return link;
 };
@@ -237,8 +238,9 @@ const render = ({ toggleTheme }: PaletteActions) => {
     { title: 'Copy page link', icon: 'copy', run: copy },
   ]);
   local('Links', [
-    { title: 'GitHub', icon: 'link', href: site.github },
     { title: `${site.x.handle} on X`, icon: 'link', href: site.x.url },
+    { title: 'GitHub', icon: 'link', href: site.github },
+    { title: 'LinkedIn', icon: 'link', href: site.linkedin },
     { title: 'RSS', icon: 'rss', href: path('/rss.xml') },
   ]);
   if (!titleMatch) group('Articles', articles, marks);

@@ -288,28 +288,40 @@ test('the share links of a post hold its title and its full address', () => {
   assert.deepEqual([...bluesky!.searchParams], [['text', `Public post\n${address}`]]);
 });
 
-test('the X account is on each page, on the About page, in the command menu and in the data for search and sharing', () => {
+test('the profiles on X, GitHub and LinkedIn are together on each page, in the command menu and in the data for search and sharing', () => {
   const dist = join(copy, 'dist');
-  const url = 'https://x.com/deanshrn';
+  const profiles = ['https://x.com/deanshrn', 'https://github.com/dean0x', 'https://www.linkedin.com/in/deanshrn/'];
+  /** The links with rel="me", in the order of the page. */
+  const mine = (html: string): string[] => [...html.matchAll(/<a[^>]* rel="me"[^>]*>/g)].map(([tag]) => /href="([^"]*)"/.exec(tag)?.[1] ?? '');
   const files = readdirSync(dist, { recursive: true, encoding: 'utf8' });
   const read = (file: string) => readFileSync(join(dist, file), 'utf8');
   for (const page of sitePages(dist)) {
     const html = read(page);
     const footer = html.slice(html.lastIndexOf('<footer'));
-    assert.match(footer, new RegExp(`<a[^>]* href="${url}"[^>]*>@Deanshrn<`), `${page} has no X link in the footer`);
+    assert.deepEqual(mine(footer), profiles, `${page} does not have the three profiles in the footer`);
+    assert.match(footer, /<a[^>]* href="https:\/\/x\.com\/deanshrn"[^>]*>@Deanshrn</, page);
+    const links = (html.match(/<a[^>]*>/g) ?? []).filter((tag) => profiles.some((url) => tag.includes(`href="${url}"`)));
+    assert.equal(links.length, mine(html).length, `${page} has a profile link without rel="me"`);
+    assert.equal(links.length % profiles.length, 0, `${page} has a place without all three profiles`);
     for (const name of ['twitter:site', 'twitter:creator']) {
       assert.ok(html.includes(`<meta name="${name}" content="@Deanshrn">`), `${page} has no ${name}`);
     }
     for (const [, sameAs = ''] of html.matchAll(/"sameAs":(\[[^\]]*\])/g)) {
-      assert.deepEqual(JSON.parse(sameAs), [site.github, url], page);
+      assert.deepEqual(JSON.parse(sameAs), profiles, page);
     }
   }
   for (const page of ['index.html', 'about/index.html', 'posts/public-post/index.html']) {
     assert.ok(read(page).includes('"sameAs"'), `${page} has no sameAs`);
   }
-  const about = read('about/index.html');
-  assert.ok(about.slice(about.indexOf('<main'), about.indexOf('</main>')).includes(`href="${url}"`));
-  assert.ok(files.some((file) => file.endsWith('.js') && read(file).includes(url)), 'the command menu has no X link');
+  for (const page of ['about/index.html', 'posts/public-post/index.html']) {
+    const html = read(page);
+    assert.deepEqual(mine(html.slice(html.indexOf('<main'), html.indexOf('</main>'))), profiles, page);
+  }
+  const scripts = files.filter((file) => file.endsWith('.js')).map(read);
+  for (const url of profiles) {
+    assert.ok(read('llms.txt').includes(`](${url})`), `llms.txt does not have ${url}`);
+    assert.ok(scripts.some((script) => script.includes(url)), `the command menu does not have ${url}`);
+  }
 });
 
 test('each page says how to reuse the articles, with a link to the license', () => {
