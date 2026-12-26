@@ -94,7 +94,8 @@ const neighbours = [
         <div class="sign">
           <Mark size={44} reveal />
           <p>
-            Did I get something wrong? Tell me on X, <a href={site.x.url}>{site.x.handle}</a>.<br />
+            Did I get something wrong? Tell me on X, <a rel="me" href={site.x.url}>{site.x.handle}</a>.<br />
+            I’m also on <a rel="me" href={site.github}>GitHub</a> and <a rel="me" href={site.linkedin}>LinkedIn</a>.<br />
             You can also read this article as <a href={path(markdownPath(post.id))}>Markdown</a>, or follow the blog by <a href={path('/rss.xml')}>RSS</a>.
           </p>
         </div>

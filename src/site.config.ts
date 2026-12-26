@@ -19,11 +19,15 @@ export const site = {
   description:
     'Dean Sharon writes about building software with AI coding agents: running engineering with agents, what context costs, and agent config as code.',
   author: 'Dean Sharon',
-  github: 'https://github.com/dean0x',
   x: { handle: '@Deanshrn', url: 'https://x.com/deanshrn' },
+  github: 'https://github.com/dean0x',
+  linkedin: 'https://www.linkedin.com/in/deanshrn/',
   repository: 'https://github.com/dean0x/dean0x.github.io',
   /** For the articles. The code has the MIT license. */
   articleLicense: { name: 'CC BY-NC 4.0', url: 'https://creativecommons.org/licenses/by-nc/4.0/' },
   language: 'en',
   locale: 'en_US',
 } as const;
+
+/** The profiles of the author. Each place that links to one links to all, in this order and with rel="me". */
+export const profiles: readonly string[] = [site.x.url, site.github, site.linkedin];

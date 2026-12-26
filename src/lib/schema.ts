@@ -4,7 +4,7 @@ import { countWords, lastChange, publishedOn, type Post } from '@/lib/posts';
 import { projects, type Project } from '@/lib/projects';
 import type { Theme, ThemePage } from '@/lib/themes';
 import { absolute, postPath, projectPath, themePath } from '@/lib/urls';
-import { site } from '@/site.config';
+import { profiles, site } from '@/site.config';
 
 type Node = Readonly<Record<string, unknown>>;
 
@@ -17,7 +17,7 @@ const person: Node = {
   '@id': personId,
   name: site.author,
   url: absolute('/about/'),
-  sameAs: [site.github, site.x.url],
+  sameAs: profiles,
 };
 
 type Crumb = readonly [name: string, url: string];

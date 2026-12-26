@@ -39,7 +39,7 @@ import { site } from '@/site.config';
         </>
       )}
       <h2 id="elsewhere">Elsewhere</h2>
-      <p>My code is on <a class="out" href={site.github}>GitHub</a>. On X, I am <a class="out" href={site.x.url}>{site.x.handle}</a>. New articles arrive by <a href={path('/rss.xml')}>RSS</a>.</p>
+      <p>On X, I am <a class="out" rel="me" href={site.x.url}>{site.x.handle}</a>. My code is on <a class="out" rel="me" href={site.github}>GitHub</a>, and I’m on <a class="out" rel="me" href={site.linkedin}>LinkedIn</a> too. New articles arrive by <a href={path('/rss.xml')}>RSS</a>.</p>
     </div>
   </div>
 </Base>
