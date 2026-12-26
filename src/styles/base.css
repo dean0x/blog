@@ -205,6 +205,25 @@ a.out::after {
   }
 }
 
+.motion {
+  display: inline-grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color 0.3s, background 0.3s;
+}
+
+.motion:is(:hover, :focus-visible) {
+  color: var(--text);
+  background: var(--hover);
+}
+
 @view-transition {
   navigation: auto;
 }
@@ -230,6 +249,10 @@ a.out::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .motion {
+    display: none;
+  }
+
   *,
   *::before,
   *::after,
