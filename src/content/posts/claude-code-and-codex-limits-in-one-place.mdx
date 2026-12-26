@@ -2,7 +2,7 @@
 title: "Claude Code and Codex limits in one place, and whether each week will last"
 date: 2026-11-20
 written: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 theme: limits-and-cost
 related: [claude-code-weekly-limit-what-will-this-task-use, claude-code-and-codex-together, reduce-claude-code-token-usage]
 checkAgain: 2027-02-24
@@ -45,11 +45,11 @@ def left: if . == null then "-" else "\((. / 1000 - now) / 3600 | floor)h" end;
 
 For Claude alone there's also a ready status line, so the forecast is always on the screen:
 
-```text title="tokenmeter statusline, at the same time"
-Claude wk 80% | 211% by reset, runs out in 15h | today 53.5M, 5m ago
+```text title="tokenmeter statusline, at the same time, shortened"
+Claude wk 80% | 211% by reset, runs out in 15h [...]
 ```
 
-After the first `tokenmeter collect`, today's tokens follow at the end of the line.
+After the first `tokenmeter collect`, the line ends with a count of today's Claude tokens. It's weighted by the price of each model, so it isn't the number of tokens in your logs.
 
 ## Where the percentages come from
 
@@ -63,7 +63,7 @@ Each percentage is as old as the last time you used that program on this machine
 
 If you have several sessions open, one that sits idle goes on reporting its old, lower percentage. So tokenmeter doesn't take a lower number at once. It counts when nothing has confirmed the higher one for 10 minutes, for example after a limit was reset early.
 
-`status` can also show Grok Build (formerly Cursor), Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Grok Build it uses the sign-in that's already on your machine (Grok Build only on a Mac, and its switch is called `cursor_limits`), and for Gemini it runs Google's `agy` program. Devin needs tokenmeter 0.15.0, one version above the one installed below. There, `status` shows the last limit that Devin reported, without a percentage, if you use Devin through subswitch.
+`status` can also show Grok Build (formerly Cursor), Gemini and Kimi. Each has a switch that's off by default, for example `tokenmeter config kimi_limits on`. With it on, `tokenmeter refresh` asks that company for your limits. For Kimi and Grok Build it uses the sign-in that's already on your machine (Grok Build only on a Mac, and its switch is called `cursor_limits`), and for Gemini it runs Google's `agy` program. If you use Devin through subswitch, `status` shows the last limit that Devin reported, without a percentage.
 
 The table has the limit for the whole plan. If your Claude plan also has a weekly limit for one model, as Max and Ultra have for Fable, look at that one in Claude Code. And use it with one Claude account per machine, because the readings don't say which account they belong to.
 
@@ -80,7 +80,7 @@ In the first five hours or so of a week there's no forecast at all. And if you w
 You need Node 22 or newer, and `jq` for the table.
 
 ```bash
-npm install --global @dean0x/tokenmeter@0.14.0
+npm install --global @dean0x/tokenmeter@0.16.0
 ```
 
 If you don't have a status line yet, this goes into the settings of Claude Code:

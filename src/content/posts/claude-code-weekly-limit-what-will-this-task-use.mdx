@@ -2,7 +2,7 @@
 title: "Claude Code weekly limit: how much of it will this task use?"
 date: 2026-11-20
 written: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-26
 theme: limits-and-cost
 related: [reduce-claude-code-token-usage, claude-code-and-codex-together]
 checkAgain: 2027-01-04
@@ -19,18 +19,18 @@ Claude Code tells you how much of your weekly limit is gone, and not how much th
 
 You can ask before you start: describe what's waiting, and [tokenmeter](https://github.com/dean0x/tokenmeter) answers with a range for each task, in percent of your Claude week. It's my command-line tool, and it guesses from the tasks that you've already finished. The tokens come from the logs that Claude Code and Codex leave on your disk.
 
-```console title="tokenmeter 0.14.0, my own finished tasks"
+```console title="tokenmeter 0.16.0, my own finished tasks"
 $ tokenmeter estimate < items.json | jq -r -f columns.jq | column -t
 key        basis    from   low   typical  budget  high
-new-flag   similar  files  0.12  0.31     0.66    1.17
-crash-fix  similar  files  0.04  0.09     0.2     0.35
-huge       wide     files  1.67  4.27     8.98    16.06
-no-idea    wide     all    0.16  0.41     1.24    2.1
+new-flag   similar  files  0.1   0.26     0.53    0.88
+crash-fix  wide     files  0.04  0.1      0.21    0.34
+huge       wide     files  1.26  3.27     6.71    11.07
+no-idea    wide     all    0.12  0.36     1.1     1.59
 ```
 
-The numbers are in percent of my Claude week, so on a smaller plan the same task takes more. I ran this on 25 December 2026, when an offer by Anthropic counted usage at half. In a normal week, each number is about twice as high. `low` and `high` are the ends of the range, and `typical` is the middle case. `budget` is the 80th percentile, for when you'd rather plan too much than too little. The command prints JSON, and `columns.jq` is a small filter that turns it into this table.
+The numbers are in percent of my Claude week, so on a smaller plan the same task takes more. I ran this on 26 December 2026, when an offer by Anthropic counted usage at half. In a normal week, each number is about twice as high. `low` and `high` are the ends of the range, and `typical` is the middle case. `budget` is the 80th percentile, for when you'd rather plan too much than too little. The command prints JSON, and `columns.jq` is a small filter that turns it into this table.
 
-The range is made to hold the real cost for 8 of 10 new tasks, and here you see what that does: for `new-flag`, the high end is almost ten times the low end. That's too wide to plan a week with. `typical` and `budget` are the better hint, and `guide_pct` in the JSON has up to three real costs from the same repo to compare with. For `new-flag` they were 0.22, 0.42 and 1.28.
+The range aims to hold the cost of 8 of 10 new tasks, and here you see what that does: for `new-flag`, the high end is almost nine times the low end. That's too wide to plan a week with. `typical` and `budget` are the better hint, and `guide_pct` in the JSON has the estimated shares of up to three finished tasks from the same repo. For `new-flag` they were 0.22, 0.42 and 0.15.
 
 You can do a rough version by hand. Look at the weekly percentage in `/usage` before and after a few tasks of the same kind, with no other session open. From 21 December 2026 to 3 January 2027, 4 pm PT, that [offer](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion) counts usage at half on most paid plans, so a task measured in those days shows about half its normal share. What you do in the Claude apps [counts toward the same limit](https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work), so leave those alone too.
 
@@ -51,7 +51,9 @@ The other half is history: which tasks are finished, and what they used. `tokenm
 
 ## How the number is made
 
-Tokens aren't equal, so each finished task gets a weighted count first. An output token counts as 5, a token read from the cache as 0.1. tokenmeter also compares its counts with the percent that Claude shows for your week, and so it learns how many weighted tokens make one percent.
+Tokens aren't equal, so each finished task gets a weighted count first. It follows [the official prices](https://platform.claude.com/docs/en/about-claude/pricing) of the models that did the work. On Opus 5.6, an output token counts as much as 5 tokens of new input, and a token read from the cache as 0.05. The same tokens on Sonnet 5.6 count half as much, and on Haiku 5.5 far less. tokenmeter also compares its counts with the percent that Claude shows for your week, and so it learns how many weighted tokens make one percent.
+
+That makes each share an estimate, also for a task that's finished. Anthropic doesn't say how the weekly limit counts, and it may not follow the price list. And tasks that were saved before version 0.16.0 have no list of their models. For those, tokenmeter guesses the mix from the days when they ran. Almost all of my finished tasks are that old.
 
 Then it tries a few ways to predict, and takes the one that did best on the tasks it already knows:
 
@@ -60,7 +62,7 @@ Then it tries a few ways to predict, and takes the one that did best on the task
 - the tasks of the same type
 - all tasks
 
-The `from` column names the winner. A range from your own numbers says `similar`. One that rests on a type or on everything says `wide`, and so does a task that's bigger than anything in the history. Look at `huge`: it has 400 files, and the biggest finished task had 313. tokenmeter doesn't draw the line past what it has seen. It gives you the range for 313 and says `wide`.
+The `from` column names the winner. A range from your own numbers says `similar`. One that rests on a type or on everything says `wide`, and so does a task that's bigger or smaller than what the line was made from. Look at `huge`: it has 400 files, and the biggest finished task had 313. At the other end, `crash-fix` has 2, and the smallest one had 3, because tasks under 0.1% of a week are left out. tokenmeter doesn't draw the line past what it has seen. It gives you the range for 313 or for 3 and says `wide`.
 
 To find the width, tokenmeter predicts your past tasks too, each one only from tasks that had already ended before it started. The misses set how wide the range has to be. With nine or more finished tasks in one repo, the range can also move toward what that repo usually costs.
 
@@ -83,7 +85,7 @@ Three open tasks, probably 12% of the week together, of which 2% is already used
 To turn tokens into a share of the week, tokenmeter has to see Claude's own percentage, which it reads from the Claude Code status line. Connect that first: the README has it under [Alone, as the Claude Code status line](https://github.com/dean0x/tokenmeter#1-alone-as-the-claude-code-status-line). Then ask:
 
 ```console
-$ npm install --global @dean0x/tokenmeter@0.14.0
+$ npm install --global @dean0x/tokenmeter@0.16.0
 $ tokenmeter collect
 $ echo '{"items":[{"key":"next","tags":{"repo":"my-repo"}}]}' | tokenmeter estimate
 ```
