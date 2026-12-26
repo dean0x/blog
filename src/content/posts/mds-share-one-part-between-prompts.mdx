@@ -2,10 +2,10 @@
 title: "One safety rule in three prompts, and one file to change it in"
 date: 2026-05-31
 written: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 theme: prompts-as-code
 related: [prompt-template-with-variables, agent-software-must-be-malleable, prompt-linting]
-description: "Write a rule for your agents once and import it into each prompt. One edit changes it in all of them, and a typo in an import stops the build."
+description: "Write a rule for your agents once and import it into each prompt. One edit changes it in all of them, and if two files use the same name, you get a warning or an error."
 kind: feature
 project: mds
 version: "0.1.0"
@@ -93,13 +93,66 @@ None of these writes a prompt with a hole in it. The exit code isn't 0, so a CI 
 
 For a rule that must not get lost, take the form with `as`, from `reviewer.mds`. `shared.safety` can only come from one file, and two files with the same alias are an error. If you import the rule and forget to use it, `mds lint` reports an `unused-import`.
 
-The other two forms are shorter, because the name `safety` goes straight into the prompt. With the one in `release.mds`, the build stops if there's already a `safety` from another file: `name collision: 'safety' is already defined`. The one in `migrator.mds` replaces the `safety` that's already there, and `mds` prints a warning:
+The other two forms are shorter, because the name `safety` goes straight into the prompt. With the one in `release.mds`, the build stops if there's already a `safety` from another file: `name collision: 'safety' is already defined`. The one in `migrator.mds` lets the build go on.
 
-```text title="Two files that both define safety"
-'safety' from "./_b.mds" (named.mds:2) replaces 'safety' from "./_a.mds" (named.mds:1). To keep both, import one file with `as`.
+## Two files define the same name. Which one is in the prompt?
+
+With `@import { safety }`, it's the last one. Say the company has a strict rule and a project has a relaxed one, and both are called `safety`:
+
+```text title="src/_company.mds"
+@define safety(what):
+Never delete or overwrite {{what}} without a yes from the user.
+@end
 ```
 
-A `@define safety` below the import replaces it too, in both forms and with the same kind of warning. The build still writes the prompt and exits with 0. To stop a CI job there, run [`mds lint`](/posts/prompt-linting/), which exits with 1.
+```text title="src/_project.mds"
+@define safety(what):
+You can delete {{what}} that this branch created.
+@end
+```
+
+This prompt imports first one and then the other:
+
+```text title="src/cleanup.mds"
+@import { safety } from "./_company.mds"
+@import { safety } from "./_project.mds"
+
+You clean up after a merge.
+
+{{safety("files")}}
+```
+
+The project's rule is in line 2, so that's the one you get:
+
+```console title="mds 0.13.0"
+$ mds build src/cleanup.mds -o cleanup.md
+'safety' from "./_project.mds" (src/cleanup.mds:2) replaces 'safety' from "./_company.mds" (src/cleanup.mds:1). To keep both, import one file with `as`.
+Compiled to cleanup.md
+$ cat cleanup.md
+
+You clean up after a merge.
+
+You can delete files that this branch created.
+```
+
+The strict rule is gone from the prompt, and the prompt itself doesn't show it. The warning does: it names both files, and the line of each import. You need `mds` 0.13.0 or later for it. Swap the two lines, and the company's rule is the one that stays.
+
+To have both, give one file a name of its own:
+
+```diff title="src/cleanup.mds"
+ @import { safety } from "./_company.mds"
+-@import { safety } from "./_project.mds"
++@import "./_project.mds" as project
+
+ You clean up after a merge.
+
+ {{safety("files")}}
++{{project.safety("files")}}
+```
+
+Now both sentences are in the prompt, and there's no warning. Read them one after the other, because these two don't agree, and an agent would have to pick one.
+
+A `@define safety` below the import replaces it too, also with the form in `release.mds`, and you get the same kind of warning. In all these cases the build still writes the prompt and exits with 0. To stop a CI job there, run [`mds lint`](/posts/prompt-linting/), which exits with 1.
 
 ## When the prompts share more than a rule
 
