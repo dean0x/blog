@@ -2,7 +2,7 @@
 title: "Claude Code pricing: a small task costs about $8, a full one about $84"
 date: 2026-12-23
 written: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-26
 theme: limits-and-cost
 related: [claude-code-weekly-limit-what-will-this-task-use, reduce-claude-code-token-usage, claude-code-opus-vs-sonnet]
 checkAgain: 2027-01-04
@@ -21,7 +21,7 @@ Claude Code has no price of its own. You [pay for a plan](https://claude.com/pri
 
 These are the medians from 173 tasks that we finished and merged, mostly on my own tools:
 
-| | Small task | Full task |
+| Per task | Small task | Full task |
 | --- | ---: | ---: |
 | Cost | $7.79 | $83.84 |
 | Middle half | $4.26 to $13.08 | $56.86 to $151 |
@@ -35,7 +35,7 @@ In a full task, the build takes 44% of the money, the plan 21%, the fixes 17% an
 
 ## By size, on Claude models only
 
-This is the table to use if you want to guess your own next task. It has only tasks that ran on Claude from start to end, and it shows what each size took out of our week:
+This is the table to use if you want to guess your own next task. It has only tasks that ran on Claude from start to end. The last column is our estimate of the share of a week, worked out from the cost and from [what one percent is worth](#what-a-week-is-worth):
 
 | Lines changed | Middle one | Middle half | Of our week |
 | --- | ---: | --- | ---: |
@@ -74,7 +74,7 @@ So a long conversation is the first thing to cut. [What each change saves](/post
 
 A full week on my account is worth about $1,800 to $2,500 at API prices, and one percent is about $23. That's from seven weeks in a row in which the limit was used up, or within one percent of it. The low end leaves out Fable, which also has a weekly limit of its own. The largest personal plan costs $200 a month.
 
-Anthropic doesn't publish how many tokens a week holds, so this can change. Max has 5 times the weekly usage of Pro, and Ultra has 10 times, so on a smaller plan the same task takes a larger share.
+Anthropic doesn't publish how many tokens a week holds, or if it counts them by the price list, so this is an estimate and it can change. Max has 5 times the weekly usage of Pro, and Ultra has 10 times, so on a smaller plan the same task takes a larger share.
 
 If you measure your own week, leave out the time from 21 December 2026 to 3 January 2027, 4 pm PT. An [offer by Anthropic](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion) counts usage at half in it on most paid plans, so one percent comes out at about twice as much.
 

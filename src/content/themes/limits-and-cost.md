@@ -25,7 +25,7 @@ To see if a week will last, divide the percentage by the hours since the week be
 
 ## How much of it a task takes
 
-The best answer comes from tasks that you've finished. A replay of 198 of mine gave a range for 190 of them, and 82% of those ranges held the real cost. They were very wide, though. Later versions made them narrower, and the pull request for one of those still says that they aren't good enough for planning.
+The best answer comes from tasks that you've finished. tokenmeter, a tool of mine, turns them into a range for the next one, in percent of your week. Its counts follow the price of each model. Anthropic doesn't say if the weekly limit does the same, so the percent is an estimate. An early version, which still counted all Claude models alike, was tried on 198 of my tasks. It gave a range for 190 of them, and 82% of those ranges held what the tool then counted. They were very wide, though. Later versions made them narrower, and the pull request for one of those still says that they aren't good enough for planning.
 
 [How much of the weekly limit will this task use?](/posts/claude-code-weekly-limit-what-will-this-task-use/)
 
