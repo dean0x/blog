@@ -2,10 +2,10 @@
 title: "Search for a name and get the definition first"
 date: 2026-11-13
 written: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 theme: context
 related: [skim-symbol-read-one-declaration, claude-code-grep-vs-lsp, claude-code-large-codebase]
-description: "skim search sorts what it finds: the definition, then the calls with the function around them, then a count of the rest. An agent sees at once what to read next."
+description: "skim search puts the definition first, then the calls. Don't know the name? A few words and a token limit get you the whole functions that fit, and a count of the rest."
 kind: feature
 project: skim
 version: "3.0.0"
@@ -82,6 +82,44 @@ Source files come before tests, and tests before docs. Within each group, a file
 
 Pick words that are in the code, because skim compares text and not meaning. `"lock file changes"` doesn't find `lock.rs`: the file says "differ", and never "changes". Add `-w` for whole words, or "lock" also matches "clock".
 
+## Find a function without its exact name, within 1,500 tokens
+
+How does this repo save a file so that a crash can't leave half of it? You don't know the function, but you know what programmers call that: an atomic write. Give skim those two words, ask for whole definitions with `--def`, and set a limit:
+
+```console title="skim 3.17.0, the first lines"
+$ skim search "atomic write" --def --tokens 1500 2>/dev/null
+bodies: 6 of 13; 7 budget; 2 unparsed files
+  crates/mds-cli/src/write.rs:287-297 atomic_write_file
+  crates/mds-cli/src/write.rs:6151-6165 atomic_write_file_creates_missing_target
+  crates/mds-cli/src/write.rs:6174-6221 atomic_write_file_rename_only_matches_fsync_contract
+  crates/mds-cli/src/write.rs:6231-6247 atomic_write_file_new_file_mode_matches_std_fs_write
+  crates/mds-cli/src/write.rs:6255-6270 atomic_write_file_existing_mode_preserved
+  crates/mds-cli/tests/common/mod.rs:299-299 WRITE_ATOMIC_SEQ
+  crates/mds-cli/src/write.rs:6359-6396 atomic_write_file_refuses_live_symlink_target: budget; use skim FILE --symbol NAME
+def crates/mds-cli/src/write.rs:287-297:
+pub(crate) fn atomic_write_file(
+    target: &WriteTarget,
+    content: &str,
+    durability: Durability,
+    parents: Parents,
+) -> std::result::Result<(), mds::MdsError> {
+    write_below_anchor(target, content, durability, parents, Commit::Replace(None))
+        .map_err(|failure| worded(target, failure))?
+        .synced(target)
+        .map(drop)
+}
+```
+
+The function is on top, and its tests follow, with names that say what it promises. `write.rs` has 6,566 lines, and your agent didn't have to open it to get there.
+
+The first line is the count. 13 definitions have both words in their name, six are printed, and seven didn't fit into 1,500 tokens. skim never prints half a function. It counts the ones it leaves out and names as many of them as the limit allows, so the next step can be [one declaration by name](/posts/skim-symbol-read-one-declaration/), or a larger number.
+
+If no definition has your words in its name, you get the list of files instead. `"crash safe"` ends that way here, and `write.rs` is still the first file in it.
+
+For one exact name with one definition, `--def` works without a limit. A list of words needs `--tokens`.
+
+The limit is for the whole answer, and `--tokens` works without `--def` too. skim counts with OpenAI's encoding for GPT-4, and [Claude counts more](/posts/skim-token-budget-cap-what-a-read-costs/), so leave some room.
+
 ## Next to rg
 
 `-i`, `-w`, `-g` and `-t` do what they do in `rg`. The pattern is plain text, and `-E` turns it into a regex. Stay with `rg` for a list of exact lines or files, for several paths, or for anything with `-A`, `-B`, `-v` or a match over two lines.
@@ -93,26 +131,7 @@ Four things work in another way than you may expect:
 - C and C++ functions are listed as plain references, and Lua and Elixir lines as text, without a definition on top.
 - In a very large file, such as one with 13,000 lines in this repo, skim doesn't label anything. You get all its lines with their numbers, as `rg` would print them.
 
-## Two steps in one
-
-With `--def`, the answer has [the lines of the function](/posts/skim-symbol-read-one-declaration/) in it, if there's only one definition. If there are more, or you only know some words of the name, add a token limit:
-
-```console title="skim 3.17.0, the first lines"
-$ skim search "escape path message" --def --tokens 500 2>/dev/null
-bodies: 2 of 4; 2 budget; 5 weaker; 2 unparsed files
-  packages/mds/src/util/path-chars.ts:90-92 escapePathForMessage
-  crates/mds-core/src/lint/diagnostic.rs:1299-1314 escape_path_for_message
-  crates/mds-core/src/lint/diagnostic.rs:2902-2929 escape_path_for_message_leaves_no_forbidden_char: budget; use skim FILE --symbol NAME
-  crates/mds-core/src/lint/diagnostic.rs:2936-2948 escape_path_for_message_mixed_and_clean_input: budget; use skim FILE --symbol NAME
-def packages/mds/src/util/path-chars.ts:90-92:
-export function escapePathForMessage(path: string): string {
-  return sanitizeControlCharsWire(path).replaceAll(String.fromCodePoint(TAB), escapeCodePoint(TAB));
-}
-```
-
-Three words were enough to find the function in TypeScript and its twin in Rust, and both are printed whole. Two tests with the same words in their names didn't fit into 500 tokens, so skim says where they are. It never prints half a function.
-
-The limit is for the whole answer, and `--tokens` works without `--def` too. skim counts with OpenAI's encoding for GPT-4, and [Claude counts more](/posts/skim-token-budget-cap-what-a-read-costs/), so leave some room.
+## Try it on a name from your own repo
 
 ```console
 $ npm install -g rskim
