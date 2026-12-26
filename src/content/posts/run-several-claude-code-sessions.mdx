@@ -107,7 +107,7 @@ If you also use [tokenmeter](/posts/claude-code-weekly-limit-what-will-this-task
 
 ## After a restart of the computer
 
-Run `factory start` again in the factory folder. It brings back tmux, the coordinator and the workers, and their old conversations continue. Then look at each pane once: Claude Code may ask again whether it can use a folder, and that session waits for your answer. For the end of the day there's `factory shutdown`.
+Run `factory start` again in the factory folder. It brings back tmux, the coordinator and the workers, and their old conversations continue. Claude Code may ask the coordinator or a worker again whether it can use a folder. That session waits for your answer in its pane, and from version 0.8.1 on, `factory look` shows you which one it is. In an older version, look at each pane once. For the end of the day there's `factory shutdown`.
 
 When a worker is done, `factory dismiss alpha` shows what it would remove, and `factory dismiss alpha --yes` does it. If the work isn't pushed yet, or its item on the list is still open, it asks you first, and files with changes that aren't committed stop it. The branch stays in the clone. The worker's folder goes, and with it the files that Git ignores, such as a local `.env`.
 
