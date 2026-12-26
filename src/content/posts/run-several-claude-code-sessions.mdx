@@ -2,7 +2,7 @@
 title: "Run several Claude Code sessions, and talk to only one of them"
 date: 2026-12-17
 written: 2026-12-24
-updated: 2026-12-25
+updated: 2026-12-26
 theme: agents-together
 related: [multi-agent-orchestration-claude-code, claude-code-agents-talk-to-each-other, ai-code-review-bottleneck]
 checkAgain: 2027-02-16
@@ -29,7 +29,7 @@ One of these may be all you need:
 - **[Projects](https://code.claude.com/docs/en/claude-projects)**, in public beta and not on every account yet, have a coordinator. You write in one conversation, and Claude starts the threads and keeps track of them. They run in the cloud, unless you let Claude run one on your computer.
 - **[Agent teams](https://code.claude.com/docs/en/agent-teams)** have a lead on your own machine. One session starts teammates for a task and hands out the work, and they message each other. They're experimental and off by default.
 
-factory fits when the work needs your own machine and goes on for longer than one task. Each worker keeps its own branch, you can put a guard in front of merges and releases, and one command brings the team back after a restart.
+factory fits when the work needs your own machine and goes on for longer than one task. Each worker keeps its own branch, the open questions are in one list, and one command brings the team back after a restart.
 
 ## From one repo to the first worker
 
@@ -41,28 +41,27 @@ cd ~/work/web
 factory init
 ```
 
-`init` proposes a folder next to your repo, `~/work/web-factory`. Your own checkout stays as it is. It asks who approves merges and releases. Keep `owner`: that's you. Then it shows the hook settings for the coordinator and asks again. Say yes to those. They're how factory sees what a session is doing, and how it finds the conversation again after a restart.
+`init` proposes a folder next to your repo, `~/work/web-factory`, and asks you before it creates that folder. Your own checkout stays as it is. In the new folder, it also writes the hook settings for the coordinator, and prints them. They're how factory sees what a session is doing, and how it finds the conversation again after a restart. If Claude Code then asks whether you trust the new folder, answer it there.
 
-`owner` alone doesn't make anybody wait for you. That takes three guards, and in a new factory they're off: the coordinator can merge and release without asking, and all sessions run in Claude Code's auto mode. If you want the last word, turn them on before you start:
+All sessions run in Claude Code's auto mode, and the agents can merge and release without asking you. If you want to be asked, add that to the coordinator's instructions before you start:
 
-```bash
-cd ~/work/web-factory
-factory guard set owner-go on
-factory guard set approval-merge on
-factory guard set approval-release on
+```markdown title="~/work/web-factory/setup/coordinator.md" wrap
+Before each merge and each release, file a question for me with
+`factory request add`. Go on only after I've said yes.
 ```
 
-These are rules for the agents and for factory's own merge command. They don't lock anything on GitHub, so keep your branch protection.
+An agent can still get that wrong. What it can't talk its way around is GitHub: [branch protection](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) can ask for green checks or a review before a merge. The agents work with your GitHub login, so if you're an admin of the repo, also turn on "Do not allow bypassing the above settings".
 
-factory merges a pull request only if it belongs to an item on the work list and its CI checks have passed. With no CI check at all, it refuses. For the list, copy the `board` block from [the example file](https://github.com/dean0x/factory/blob/main/examples/factory.board.yaml) into your `factory.yaml`. You can also skip that today and merge the first one yourself on GitHub.
+The coordinator merges with `factory pr merge`. That command shows red checks and a missing review, but it doesn't stop for them. It does want the pull request to belong to an item on the work list. For the list, copy the `board` block from [the example file](https://github.com/dean0x/factory/blob/main/examples/factory.board.yaml) into your `factory.yaml`. You can also skip that today and merge the first one yourself on GitHub.
 
 Then start it:
 
 ```bash
+cd ~/work/web-factory
 factory start
 ```
 
-You're in tmux, with the coordinator on the left and the work list on the right. If Claude Code asks whether you trust the folder, answer it. Then talk to the coordinator the way you'd talk to Claude Code:
+You're in tmux, with the coordinator on the left and the work list on the right. If Claude Code asks about a folder, answer it right there, because the session waits until you do. Then talk to the coordinator the way you'd talk to Claude Code:
 
 ```text
 Start a worker for the project web. Its task: the login page
@@ -81,20 +80,24 @@ It runs in the pane %3 of the window workers.
 
 ## Questions wait for you in a list
 
-The coordinator can file a question with its options. You see it in `factory board` as `D-3` and answer in a terminal of your own, in the factory folder:
+The coordinator can file a question with its options. You see it in `factory board` as `D-3`. Read it and answer it in the factory folder:
 
-```text title="factory decide D-3 a (example data, shortened)"
-Decision D-3
-Title:    Which database?
+```console title="Example data, shortened"
+$ factory decide read D-3
+...
+Title: Which database?
+Kind: decision
 Question: Which database do we use for the queue?
-Options:
-  a (recommended) (chosen): Use SQLite.
-  b: Use Postgres.
+Option: a: Use SQLite. (recommended)
+Option: b: Use Postgres.
+$ factory decide D-3 a --made-by Ada
+Recorded the answer a for D-3: Which database?
+Given by: Ada
 ```
 
-It asks for a `y`, and the choice stays in the list with both options.
+The answer counts at once, and the question stays on record with both options. You can also just tell the coordinator what you want, and it closes the question for you.
 
-`factory decide` refuses inside a Claude Code session, so an agent doesn't answer for you by mistake. For a small question, you can also tell the coordinator what you want. It closes the question for you, and the entry then says that the coordinator did it. For a merge or a release with the guards on, use `factory decide`, because a plain yes in the chat isn't enough.
+The agents can use `factory decide` too, and `--made-by` holds whatever name somebody typed there. So the record tells you what was decided, but it's no proof that it was you.
 
 ## Everything on one screen
 
@@ -104,11 +107,11 @@ If you also use [tokenmeter](/posts/claude-code-weekly-limit-what-will-this-task
 
 ## After a restart of the computer
 
-Run `factory start` again in the factory folder. It brings back tmux, the coordinator and the workers. Their old conversations continue. For the end of the day there's `factory shutdown`.
+Run `factory start` again in the factory folder. It brings back tmux, the coordinator and the workers, and their old conversations continue. Then look at each pane once: Claude Code may ask again whether it can use a folder, and that session waits for your answer. For the end of the day there's `factory shutdown`.
 
-When a worker is done, `factory dismiss alpha` shows what it would remove. `factory dismiss alpha --yes` does it, in a terminal outside tmux. The branch stays in the clone. The worker's folder goes, and with it the files that Git ignores, such as a local `.env`. Look first whether the branch is pushed, or let factory check that for you: run `factory guard set dismiss on` in the same terminal.
+When a worker is done, `factory dismiss alpha` shows what it would remove, and `factory dismiss alpha --yes` does it. If the work isn't pushed yet, or its item on the list is still open, it asks you first, and files with changes that aren't committed stop it. The branch stays in the clone. The worker's folder goes, and with it the files that Git ignores, such as a local `.env`.
 
-One more guard is worth it on the first day: with `merge-quality`, the coordinator is told to merge only with green CI and a posted review. `factory guard list` shows the rest. After a change, run `factory shutdown` and `factory start`, so that the agents get the new text. If you've [edited the instructions](/posts/edit-agent-instructions-keep-updates/), run `factory upgrade` first.
+If the coordinator does something in a way you don't like, [change its instructions](/posts/edit-agent-instructions-keep-updates/). An update of factory keeps your text.
 
 ## What you need
 

@@ -2,7 +2,7 @@
 title: "You rewrote a prompt that came with factory. The next update works around it"
 date: 2026-12-22
 written: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 theme: prompts-as-code
 related: [agent-tools-need-a-packet-apply-command, run-several-claude-code-sessions, agent-software-must-be-malleable]
 checkAgain: 2027-03-25
@@ -23,22 +23,22 @@ With [factory](https://github.com/dean0x/factory), my command-line tool, you [ru
 
 ## Pick a sentence you disagree with
 
-The coordinator's instructions are in `coordinator/CLAUDE.md`, in your factory folder. One of them says that it should know what each worker's change means for users. Say that isn't enough for you, because the README is always the thing that gets forgotten:
+The coordinator's instructions are in `coordinator/CLAUDE.md`, in your factory folder. One of them says which command it should merge with. Say that isn't enough for you, because the README is always the thing that gets forgotten:
 
 ```diff wrap title="coordinator/CLAUDE.md"
--- Own the loose ends. Know what each worker does and what its work changes for users.
-+- Own the loose ends. Know what each worker does. If users will notice it, the README changes in the same PR.
+-- Use `factory pr merge` for each merge. It records the merge on the board.
++- Use `factory pr merge` for each merge, but only if the README fits the change. It records the merge on the board.
 ```
 
-The file is divided into blocks, each between two comment lines that start with `<!-- factory:`. Leave those lines as they are. You can edit the blocks `coordinator`, `work-rules` and `context`. The block `safety` never gets merged, so don't edit that one. The edit has one cost: if you turn on a guard later, `factory start` no longer writes its rule into this block. [Two more commands do it](#a-guard-is-an-update-too).
+The file is divided into blocks, each between two comment lines that start with `<!-- factory:`. Leave those lines as they are. You can edit the blocks `coordinator` and `context`. Don't edit the block `setup`: it's a copy of `setup/coordinator.md`, a file of your own.
 
 A running coordinator still has the old text. `factory refresh` restarts the coordinator and the workers, each one when it's idle, and their conversations go on. Their background tasks end, though, and you shouldn't type in the sessions until it's done. So wait for a quiet moment, and then run it in a terminal of your own.
 
-If your rule only adds something, put it in `setup/coordinator.md`. An update doesn't write to that file, so there's nothing to merge. After a change there, run `factory upgrade` and then `factory refresh`. The README rule could go there too, if you leave the old sentence as it is. Rewrite the shipped text when you want a sentence gone. For the workers, the file is `setup/roles/worker.md`.
+If your rule only adds something, put it in `setup/coordinator.md`. An update doesn't write to that file, so there's nothing to merge. After a change there, run `factory upgrade` and then `factory refresh`. The README rule could go there too, as a sentence of its own. Rewrite the shipped text when you want a sentence gone. For the workers, the file is `setup/roles/worker.md`.
 
 ## An update that leaves your line alone
 
-You need factory 0.5.0 or later. If you made your factory with an older version, the first update of an edited block may give you [a packet](#you-both-rewrote-it) even if nothing overlaps, because factory has no copy of the text that you started from.
+You need factory 0.8.0 or later. If you made your factory with an older version, the first update of an edited block may give you [a packet](#you-both-rewrote-it) even if nothing overlaps, because factory has no copy of the text that you started from.
 
 Say the next version of factory has better rules for the board, much further down in the same block. I made that version up for this post, and the one after it too, so the output below is example data. Look first:
 
@@ -47,7 +47,7 @@ factory upgrade --dry-run
 ```
 
 ```text wrap title="The line about your block"
-block coordinator: merge the owner text with block coordinator, version 13. The edited text goes to a backup file.
+block coordinator: merge the owner text with block coordinator, version 15. The edited text goes to a backup file.
 ```
 
 The owner is you. Without `--dry-run`, the same command does it and asks nothing about the merge. The new board rules are in, your README rule is where you put it, and the text from before is in `.factory/backups/`. Then run `factory refresh`, so that the coordinator reads it.
@@ -56,10 +56,10 @@ Read the block once after an update. The merge compares lines, so a new rule can
 
 ## You both rewrote it
 
-In the version after that, the sentence about the loose ends has changed in factory too. It now reads:
+In the version after that, the line about merges has changed in factory too. It now reads:
 
-```text wrap title="The new sentence (made up)"
-- Own the loose ends. Know what each worker does, what its work changes for users, and what still needs a test.
+```text wrap title="The new line (made up)"
+- Use `factory pr merge` for each merge. It records the merge on the board and closes the item.
 ```
 
 You and factory have both rewritten the same line, so `factory upgrade` doesn't choose:
@@ -87,7 +87,7 @@ Read .factory/merge/packets/coordinator.json and write the draft
 that it asks for. Take the new version, and keep my README rule.
 ```
 
-The packet says where the draft goes. It's a separate file, so the coordinator doesn't see it yet. In a terminal outside the factory session, you can now check what Claude made of it:
+The packet says where the draft goes. It's a separate file, so the coordinator doesn't work with it yet. In a terminal, you can now check what Claude made of it:
 
 ```bash
 factory packet apply coordinator --dry-run
@@ -95,14 +95,14 @@ factory packet apply coordinator --dry-run
 
 ```text wrap title="Without the lines that stay the same"
 Would apply the draft to block coordinator.
-- - Own the loose ends. Know what each worker does. If users will notice it, the README changes in the same PR.
-+ [new] - Own the loose ends. Know what each worker does and what still needs a test.
-+ [new] - If users will notice a change, the README changes in the same PR.
+- - Use `factory pr merge` for each merge, but only if the README fits the change. It records the merge on the board.
++ [new] - Use `factory pr merge` for each merge. It records the merge and closes the item.
++ [new] - Before a merge, check that the README fits the change.
 2 new lines not in either input.
 1 package line is not in the draft.
 ```
 
-`[new]` marks a line that's neither in your text nor in the new version. Claude wrote it, so read those first. The last count is about the update: its sentence about the loose ends isn't in the draft, because the two new lines say it. If you see a 7 there and expected a 1, the draft has dropped something.
+`[new]` marks a line that's neither in your text nor in the new version. Claude wrote it, so read those first. The last count is about the update: its line about merges isn't in the draft word for word, because the two new lines say it. If you see a 7 there and expected a 1, the draft has dropped something.
 
 If it's right, run it without `--dry-run`:
 
@@ -112,10 +112,8 @@ factory packet apply coordinator
 
 It shows the same text again and asks. Only a yes writes it, and your old block goes to the backups first. With any other answer nothing changes, and the draft is still there tomorrow. After a yes, `factory refresh` gives the coordinator the new text.
 
-The coordinator can't do this for you, because the command refuses inside a factory session. That's a review step and not a lock, though: a session that's allowed to edit `coordinator/CLAUDE.md` can still change the file directly.
+An agent can run this step too. With `--yes`, the command applies the draft and asks nobody. If you want to read these instructions before your coordinator follows them, ask only for the draft, as in the prompt above, and apply it yourself.
 
-## A guard is an update too
+## Without factory
 
-A guard adds rules to the same text, for example that a merge waits for your yes. In a block that you haven't edited, `factory start` puts them in by itself. It doesn't write to an edited one. So after you turn on a guard, run `factory upgrade` and `factory refresh`, or the coordinator never reads the new rule. If that ends in a packet, the rule waits there until you apply it. With the guard `safety-block` on, the block also has to keep the rules of your other guards, or `factory start` can refuse to start.
-
-And if you don't use factory, keep a copy of each instruction file on the day a tool gives it to you. With that copy, your version and the new one, [`git merge-file`](/posts/agent-tools-need-a-packet-apply-command/) does the first half of this for any `CLAUDE.md`.
+If you don't use factory, keep a copy of each instruction file on the day a tool gives it to you. With that copy, your version and the new one, [`git merge-file`](/posts/agent-tools-need-a-packet-apply-command/) does the first half of this for any `CLAUDE.md`.
